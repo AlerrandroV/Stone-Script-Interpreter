@@ -55,8 +55,8 @@ Cada execução do CI compila e testa o `mindstone` nestas plataformas:
 | macOS | arm64 (Apple Silicon), x86_64 (Intel) |
 
 Os binários de Linux precisam da glibc 2.35 ou mais nova (Ubuntu 22.04,
-Debian 12, Fedora 36 e posteriores; riscv64 precisa do Debian 13) e da
-readline. A biblioteca C++ já vem embutida.
+Debian 12, Fedora 36 e posteriores; riscv64 e s390x precisam da glibc 2.41,
+como no Debian 13) e da readline. A biblioteca C++ já vem embutida.
 
 Quando uma tag `v*` é enviada, o CI publica os binários, um `SHA256SUMS` e,
 se a chave Android estiver configurada, o APK assinado, como um Release do

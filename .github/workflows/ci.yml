@@ -72,12 +72,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Debian 12 (glibc 2.36) where it supports the architecture.
+          # Debian 12 (glibc 2.36) where its images still cover the
+          # architecture; Debian 13 for the rest.
           - { arch: armv7, platform: linux/arm/v7, image: "debian:bookworm" }
           - { arch: i386, platform: linux/386, image: "debian:bookworm" }
           - { arch: riscv64, platform: linux/riscv64, image: "debian:trixie" }
           - { arch: ppc64le, platform: linux/ppc64le, image: "debian:bookworm" }
-          - { arch: s390x, platform: linux/s390x, image: "debian:bookworm" }
+          - { arch: s390x, platform: linux/s390x, image: "debian:trixie" }
     steps:
       - uses: actions/checkout@v4
 
