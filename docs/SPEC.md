@@ -8,7 +8,7 @@ escrito do zero, com palavras próprias, a partir de duas referências públicas
 | Fonte | Versão | Papel |
 |---|---|---|
 | Manual oficial, <https://stonestoryrpg.com/stonescript/manual.html> | v4.35.2 (2026-09-25) | Referência principal. Em caso de conflito, prevalece. |
-| <https://stonescriptmanual.com/reference/> | v4.27.2 | Complemento, principalmente para as funções nativas por namespace. |
+| <https://stonescriptmanual.com/reference/> e <https://stonescriptmanual.com/guide/> | v4.27.2 | Complemento: funções nativas por namespace e guias com exemplos. |
 
 O texto dessas fontes não é copiado para o repositório. Os exemplos de código
 deste documento são nossos, salvo trechos de uma linha usados para ilustrar uma
@@ -73,14 +73,16 @@ eventos de ciclo de vida do host são:
 
 ### 2.3 Indentação e blocos
 
-- A indentação define os blocos. [M] Ela é medida em espaços no início da
-  linha.
+- A indentação define os blocos. [M] Ela é o trecho de espaços e tabs no
+  início da linha. O guia complementar diz que valem espaços ou tabs. [M]
 - Um bloco começa quando a indentação aumenta em relação à linha que o abriu, e
   termina quando volta a um nível anterior. A quantidade de espaços por nível
   é livre (o manual usa 1 e 2 espaços), mas um recuo precisa voltar a um nível
   que já existe. [M]/[D]
-- **Tabs na indentação são erro.** [D] O manual não fala de tabs. Rejeitá-los
-  evita ambiguidade de largura.
+- As indentações são comparadas **como texto**, sem converter tab em largura:
+  um nível mais interno precisa começar exatamente com a indentação do nível de
+  fora. Se duas linhas misturam tabs e espaços de um jeito que não dá para
+  comparar (por exemplo, uma com tab e a outra com dois espaços), é erro. [D]
 - Linhas vazias e linhas só de comentário não afetam a indentação. [D]
 
 ### 2.4 Continuação de linha: `^`
@@ -322,7 +324,7 @@ funciona se o host devolver `null` ou `""` quando não há alvo. [M]/[D]
 | string | `"string"` | Imutável. |
 | booleano | `"bool"` | |
 | nulo | `"null"` | |
-| função | `"function"` | Funções são valores, mas a sintaxe só permite chamá-las pelo nome. [D] |
+| função | `"function"` | Funções são valores. O nome de uma função sem `()` é a própria função, e pode ser passado como argumento, por exemplo `button.SetPressed(AoClicar)`. [M] Uma variável ou parâmetro que guarda uma função pode ser chamado com `()`. [D] |
 | objeto | `"object"` | Instâncias de `import`/`new`, objetos do host. |
 | array | ? | Não aparece na lista de `Type()`. [?] |
 
@@ -367,7 +369,9 @@ Sobre strings:
 - `a = b` é verdadeiro se `b` aparece dentro de `a`, sem diferenciar maiúsculas
   e minúsculas. [M] O manual usa `?loc=rocky` e `?loc=Rocky` para o mesmo
   lugar, e documenta `string.Equals` como a comparação exata, que diferencia
-  maiúsculas.
+  maiúsculas. O exemplo `?key=begin`, descrito como "qualquer tecla acabou de
+  ser pressionada", só funciona assim: `key` vale `leftBegin`, `upBegin` etc.,
+  e todos contêm `begin`.
 - Para a comparação, a ordem importa: o lado esquerdo é onde se procura. [D]
 
 ### 5.5 Arrays
@@ -432,7 +436,11 @@ Um identificador é procurado nesta ordem: [D]
 3. estado do jogo e namespaces nativos do host (`hp`, `foe`, `math`, `string`…);
 4. se nada for encontrado, o próprio texto como string (seção 2.7).
 
-Atribuir a um nome do item 3 é erro: o estado do jogo é somente leitura. [M]
+O estado do jogo é somente leitura, e atribuir a ele é erro. [M] Mas objetos do
+host podem ter **propriedades graváveis**, que o host declara como tal. [M]
+Exemplos do guia: `sys.cacheRemoteFiles = !sys.cacheRemoteFiles` e
+`button.text = "Jogar"`. Atribuir a uma propriedade que o host não declarou
+como gravável é erro. [D]
 
 ---
 
@@ -502,10 +510,13 @@ transformações, nesta ordem: [M]/[D]
 
 1. Cada `@expr@` é substituído pelo valor da expressão, convertido em texto. A
    expressão pode ser qualquer `expr` (`@foe.debuffs.GetCount("x")@`,
-   `@this.a@`). [M]
-2. Espaços nas pontas são removidos. [D]
-
-`@@` produz um `@` literal. [D] O manual não diz como escrever `@`. [?]
+   `@this.a@`). [M] Os pares são procurados da esquerda para a direita.
+2. Um `@` **sem par** fica no texto como está. [M] O exemplo de movimento estilo
+   rogue-like desenha o personagem com `` >`@x@,@y@,#ffffff,@ ``: os dois
+   primeiros pares são interpolados, e o último `@` é o próprio desenho.
+3. Se o trecho entre dois `@` não for uma expressão válida, os dois `@` e o
+   trecho ficam no texto como estão. [D]
+4. Espaços nas pontas são removidos. [D]
 
 ### 9.2 Lista de comandos
 
@@ -562,6 +573,9 @@ Regras:
 - Os membros de uma instância são suas variáveis e funções de nível superior:
   `p.LowerLeft(…)`, `v.x`. [M]
 - Importação circular é erro. [D]
+- No jogo, `sys.SetFileUrl(…)` permite importar scripts de uma URL. [M] O
+  interpretador não faz acesso à rede por padrão. Importação remota fica fora
+  da v0.1 e, se entrar, será opcional e desligada por padrão. [D]
 
 ---
 
@@ -586,7 +600,8 @@ Estas dúvidas só se resolvem testando no jogo ou com uma fonte mais detalhada.
 3. **`Type()` de float e de array**: que string devolve?
 4. **Comparação entre número e string**: `?hp = "10"`?
 5. **`var` dentro de função**: reinicializa a cada chamada?
-6. **Escape de `@`** em textos de comando.
+6. **`@` em textos de comando**: o `@` sem par é literal (seção 9.1), mas não
+   está documentado como escrever um par de `@` que não seja interpolação.
 7. **Escapes em strings com aspas**: `\"`, `\\`?
 8. **Ordem de strings** com `<` e `>`: o jogo permite?
 9. **Lista completa de constantes de cor**: o manual cita seis, mas usa
@@ -603,6 +618,10 @@ mesma sintaxe de chamada de funções nativas:
   `screen`, `key`, `loc`, `music`, `ambient`, `player`, `sys`, `te`, `time`,
   `event`, `item`, `BigNumber`.
 - Interface de usuário: `ui` (painéis, textos, botões, animações, canvas).
+  Ela é uma árvore de componentes a partir de `ui.root`, desenhada na ordem em
+  que os componentes foram adicionados. [M] Ela depende de duas coisas que a
+  v0.1 já precisa suportar: propriedades graváveis em objetos do host
+  (`button.text = …`) e funções passadas como valor (`button.SetPressed(f)`).
 - Entrada personalizada: `key` com `leftBegin`, `primaryEnd` etc. [M] Esta
   parte entra logo depois da v0.1, porque é necessária para jogos.
 
@@ -614,6 +633,7 @@ O lexer que já existe em `src/lexer.cpp` foi escrito antes desta especificaçã
 e diverge dela nestes pontos:
 
 - Aceita `.` dentro de identificadores (seção 2.9 pede acesso a membro).
+- Rejeita tabs na indentação (seção 2.3 agora aceita).
 - Não trata `^` (seção 2.4), blocos `ascii` (seção 2.8), palavras com `#`
   (seção 2.7) nem `..` (seção 8.1).
 - Não ignora quebras de linha dentro de `[]` e `()` (seção 2.5).
