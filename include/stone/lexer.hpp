@@ -1,32 +1,35 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "stone/token.hpp"
-
 namespace stone {
 
-// Turns source text into tokens. Indentation is emitted as Indent/Dedent
-// tokens so the parser can work with blocks without re-scanning whitespace.
-// Tab characters are rejected in indentation (report an Error token).
-class Lexer {
-public:
-    explicit Lexer(std::string_view source);
-    std::vector<Token> tokenize();
-
-private:
-    std::string_view src_;
-    std::size_t pos_ = 0;
-    int line_ = 1;
-    int col_ = 1;
-    std::vector<int> indent_stack_{0};
-
-    char peek(std::size_t off = 0) const;
-    char advance();
-    bool at_end() const { return pos_ >= src_.size(); }
-    void handle_line_start(std::vector<Token>& out);
-    void push(std::vector<Token>& out, TokenKind k, std::string text, int line, int col);
+enum class Tok : std::uint8_t {
+    Ident,   // also keywords; the parser tells them apart
+    Int,
+    Float,
+    String,  // text holds the contents without quotes
+    Hash,    // a #word such as #ffffff or #red (SPEC 2.7)
+    Ascii,   // text holds the ascii block index
+    Op,
+    End,
+    Error,   // text holds the message
 };
+
+struct Token {
+    Tok kind = Tok::End;
+    std::string text;
+    std::size_t offset = 0;  // byte offset in the lexed text
+    std::size_t length = 0;
+};
+
+const char* to_string(Tok kind);
+
+// Tokenizes the text of one logical line. Never throws: bad input becomes an
+// Error token and lexing continues. The result always ends with an End token.
+std::vector<Token> lex_line(std::string_view text);
 
 } // namespace stone

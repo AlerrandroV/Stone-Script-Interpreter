@@ -107,6 +107,11 @@ eventos de ciclo de vida do host são:
   vírgula final é permitida. [M] O manual mostra arrays em várias linhas sem
   `^`.
 - Dentro de `(` … `)`, a mesma regra vale. [D]
+- Para evitar que um colchete aberto por engano junte linhas que não deviam, a
+  linha seguinte só continua a instrução se estiver **mais indentada** que ela
+  ou se começar com `]` ou `)`. É o formato que o manual usa. [D]
+- A regra nunca vale para prints e comandos, cujo argumento é texto cru: em
+  `>( OwO`, o `(` é parte do rosto. [D]
 
 ### 2.6 Literais
 
@@ -192,7 +197,12 @@ script      = { line } ;
 line        = [ statement ] NEWLINE ;
 block       = INDENT line { line } DEDENT ;
 (* Só condition, func_decl e for_stmt abrem blocos. Indentação depois de
-   qualquer outra instrução é erro de sintaxe. [D] *)
+   qualquer outra instrução é erro de sintaxe. [D]
+   func_decl só é permitido no nível superior do arquivo, já que as funções
+   são registradas ao carregar (seção 7.1). [D]
+   Uma expressão sozinha numa linha precisa ser uma chamada de função. Uma
+   linha como `a + 1` é erro, porque não teria efeito e quase sempre é engano.
+   [D] *)
 
 statement   = condition
             | var_decl
@@ -206,7 +216,7 @@ statement   = condition
             | incdec
             | command
             | print
-            | expr ;                       (* chamada de função, por exemplo *)
+            | call ;                       (* só chamadas de função [D] *)
 
 condition   = "?" expr NEWLINE block
               { ":?" expr NEWLINE block }
@@ -516,7 +526,9 @@ transformações, nesta ordem: [M]/[D]
    primeiros pares são interpolados, e o último `@` é o próprio desenho.
 3. Se o trecho entre dois `@` não for uma expressão válida, os dois `@` e o
    trecho ficam no texto como estão. [D]
-4. Espaços nas pontas são removidos. [D]
+4. Nos **comandos**, espaços nas pontas são removidos. Nos **prints**, o texto
+   depois do `>` é mantido como está, porque espaços iniciais podem fazer
+   parte do desenho. [D]
 
 ### 9.2 Lista de comandos
 
@@ -629,14 +641,15 @@ mesma sintaxe de chamada de funções nativas:
 
 ## 14. Estado atual da implementação
 
-O lexer que já existe em `src/lexer.cpp` foi escrito antes desta especificação
-e diverge dela nestes pontos:
+| Parte | Estado |
+|---|---|
+| Linhas lógicas: comentários, `^`, colchetes, blocos `ascii` (2.2–2.8) | Implementado (`src/source.cpp`) |
+| Lexer por linha (2.6–2.9) | Implementado (`src/lexer.cpp`) |
+| Parser completo das seções 3, 4, 8, 9.1 e 10 | Implementado (`src/parser.cpp`) |
+| Interpretador | Não iniciado |
+| Host simulado | Não iniciado |
 
-- Aceita `.` dentro de identificadores (seção 2.9 pede acesso a membro).
-- Rejeita tabs na indentação (seção 2.3 agora aceita).
-- Não trata `^` (seção 2.4), blocos `ascii` (seção 2.8), palavras com `#`
-  (seção 2.7) nem `..` (seção 8.1).
-- Não ignora quebras de linha dentro de `[]` e `()` (seção 2.5).
-- Não reconhece `:?` como um token só.
-
-Estes pontos serão corrigidos junto com o parser.
+O parser foi testado contra todos os exemplos de código do manual oficial e do
+site complementar. Todos passam, exceto um exemplo do manual oficial que tem um
+erro de digitação (falta o `>` de um print, na seção de UI sobre
+`absoluteX`/`absoluteY`).

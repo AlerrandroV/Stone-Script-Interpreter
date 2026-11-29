@@ -1,0 +1,19 @@
+// Script objects with new/import, this, and ToString.
+var a = 1
+var origin = new Components/Vector
+var target = new Components/Vector
+var print = import PrintUtil
+
+func TestScope(a)
+  >`0,1,script @this.a@, local @a@
+
+func Describe(v)
+  return "(" + v.x + ", " + v.y + ")"
+
+origin.Init(5, 4)
+target.Init(8, 2)
+target.Subtract(origin)
+TestScope(3)
+
+print.LowerLeft(0, -1, #ffffff, "Health: " + hp)
+>`0,2,Vector = @target@, by hand @Describe(target)@

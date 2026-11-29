@@ -1,0 +1,36 @@
+// ASCII art in prints, in variables and in arrays.
+var fish
+fish = ascii
+###(°_##
+#_/_ o\#
+#´  `'"#
+asciiend
+
+var frames = [ascii
+ O/
+/|
+/ \
+asciiend
+^, ascii
+\O
+ |\
+/ \
+asciiend
+^]
+
+var frame = frames[time / 10 % frames.Count()]
+
+>`0,3,#red,@fish@
+>o-1,-3,#cyan,@frame@
+>h-2,-3,#yellow,ascii
+##_
+#| |
+_|_|_
+asciiend
+>f-2,0,#ff0000,ascii
+##!
+-#·#-
+##¡
+asciiend
+>c0,0,#rainE1,Centered rainbow
+>( ^-^

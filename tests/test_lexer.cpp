@@ -1,59 +1,39 @@
-#include <cstdlib>
-#include <iostream>
-#include <string>
 #include <vector>
 
+#include "check.hpp"
 #include "stone/lexer.hpp"
 
-using stone::TokenKind;
+using namespace stone;
 
-static int failures = 0;
-
-static void check(bool cond, const std::string& what) {
-    if (!cond) {
-        std::cerr << "FAIL: " << what << '\n';
-        ++failures;
+static std::string kinds(const std::string& text) {
+    std::string out;
+    for (const auto& t : lex_line(text)) {
+        if (!out.empty()) out += ' ';
+        out += to_string(t.kind);
+        if (t.kind == Tok::Op || t.kind == Tok::Ident || t.kind == Tok::Int || t.kind == Tok::Float) {
+            out += ':' + t.text;
+        }
     }
-}
-
-static std::vector<TokenKind> kinds(const std::string& src) {
-    std::vector<TokenKind> out;
-    for (const auto& t : stone::Lexer(src).tokenize()) out.push_back(t.kind);
     return out;
 }
 
 int main() {
-    // Conditional with an indented block and an else branch.
-    auto ks = kinds("?loc = caves\n  equip wand\n:\n  equip sword\n");
-    using K = TokenKind;
-    std::vector<K> expect = {
-        K::Question, K::Identifier, K::Operator, K::Identifier, K::Newline,
-        K::Indent, K::Identifier, K::Identifier, K::Newline,
-        K::Dedent, K::Colon, K::Newline,
-        K::Indent, K::Identifier, K::Identifier, K::Newline,
-        K::Dedent, K::End,
-    };
-    check(ks == expect, "conditional block tokens");
+    CHECK_EQ(kinds("?loc = caves"), std::string("Op:? Ident:loc Op:= Ident:caves End"));
+    // A range is not a float.
+    CHECK_EQ(kinds("5..-2"), std::string("Int:5 Op:.. Op:- Int:2 End"));
+    CHECK_EQ(kinds("2.5 * a"), std::string("Float:2.5 Op:* Ident:a End"));
+    CHECK_EQ(kinds("a<=b>=c"), std::string("Ident:a Op:<= Ident:b Op:>= Ident:c End"));
+    CHECK_EQ(kinds("i++"), std::string("Ident:i Op:++ End"));
+    CHECK_EQ(kinds("foe.buffs.count"),
+             std::string("Ident:foe Op:. Ident:buffs Op:. Ident:count End"));
+    CHECK_EQ(kinds("#ffffff"), std::string("Hash End"));
+    CHECK_EQ(kinds("\"a b\""), std::string("String End"));
+    CHECK_EQ(kinds("\"open"), std::string("Error End"));
+    CHECK_EQ(kinds("a ; b"), std::string("Ident:a Error Ident:b End"));
 
-    // Comments and blank lines do not affect indentation.
-    // Blank and comment-only lines must not produce Indent/Dedent.
-    bool bad_indent = false;
-    for (K k : kinds("// hi\n\n  // indented comment\nx\n")) {
-        bad_indent |= (k == K::Indent || k == K::Dedent);
-    }
-    check(!bad_indent, "comments/blank lines do not affect indentation");
-
-    // Tabs in indentation are an error.
-    bool has_err = false;
-    for (K k : kinds("\tx\n")) has_err |= (k == K::Error);
-    check(has_err, "tab indentation is an error");
-
-    // Inconsistent dedent is an error.
-    has_err = false;
-    for (K k : kinds("a\n    b\n  c\n")) has_err |= (k == K::Error);
-    check(has_err, "inconsistent dedent is an error");
-
-    if (failures) { std::cerr << failures << " failure(s)\n"; return EXIT_FAILURE; }
-    std::cout << "lexer tests passed\n";
-    return EXIT_SUCCESS;
+    auto toks = lex_line("  x = 10");
+    CHECK_EQ(toks[0].offset, std::size_t(2));
+    CHECK_EQ(toks[2].offset, std::size_t(6));
+    CHECK_EQ(toks[2].length, std::size_t(2));
+    return finish("lexer");
 }

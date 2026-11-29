@@ -1,0 +1,38 @@
+// A tiny game: walk an @ around the screen with the arrow keys.
+disable hud
+disable player
+
+var x = 10
+var y = 5
+var steps = 0
+var trail = []
+
+func Clamp(v, lo, hi)
+  ?v < lo
+    return lo
+  ?v > hi
+    return hi
+  return v
+
+func Move(dx, dy)
+  trail.Add([x, y])
+  ?trail.Count() > 8
+    trail.RemoveAt(0)
+  x = Clamp(x + dx, 0, screen.w - 1)
+  y = Clamp(y + dy, 0, screen.h - 1)
+  steps++
+
+?key = leftBegin
+  Move(-1, 0)
+:?key = rightBegin
+  Move(1, 0)
+:?key = upBegin
+  Move(0, -1)
+:?key = downBegin
+  Move(0, 1)
+
+for p : trail
+  >`@p[0]@,@p[1]@,#555555,.
+
+>`@x@,@y@,#ffffff,@
+>`0,0,#yellow,Steps: @steps@

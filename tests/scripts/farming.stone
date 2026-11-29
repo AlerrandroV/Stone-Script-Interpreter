@@ -1,0 +1,27 @@
+// Typical farming script: equipment by location, potion when low.
+import UI/MindstoneButton
+
+?loc.begin
+  brew stone + wood
+
+?hp < 7 & item.potion ! empty
+  activate potion
+
+?loc = rocky
+  equip shovel
+:?loc = caves | loc = mine
+  loadout 1
+  ?foe = boss
+    equipL vigor crossbow *7
+    equipR shield
+  :?foe.count > 3 & foe.distance <= 10
+    equip shiny bardiche
+:
+  equipL poison sword
+  equipR vigor shield
+
+/* Speed up harvesting
+   when a tree or boulder is near. */
+?harvest & harvest.distance < 7
+^& harvest.z < 5
+  equip hatchet

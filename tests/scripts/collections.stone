@@ -1,0 +1,33 @@
+// Arrays, loops and string building.
+var scores = [10, 3, 0, 15, -7]
+var names = [
+  "apple",
+  "banana",
+  "cherry",
+]
+var grid = [[1, 2], [3, 4]]
+var total = 0
+var line = ""
+
+total = 0
+for i = 0 .. scores.Count() - 1
+  total = total + scores[i]
+
+scores.Sort()
+?scores.Contains(15) & scores.IndexOf(99) = -1
+  scores.Emplace(0, 100)
+
+line = ""
+for k = 5..-2
+  ?k = 0
+    continue
+  line = line + k
+
+for name : names
+  ?name = "an"
+    >Found @name@
+
+var cell = grid[1][0]
+var avg = 5.0
+avg = total / avg
+>Total @total@, average @avg@, line @line@, cell @cell@
