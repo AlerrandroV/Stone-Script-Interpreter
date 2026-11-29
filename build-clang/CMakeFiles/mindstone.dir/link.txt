@@ -1,1 +1,0 @@
-/usr/bin/clang++ -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O3 -DNDEBUG CMakeFiles/mindstone.dir/src/mindstone.cpp.o -o mindstone  libstone_core.a /usr/lib/x86_64-linux-gnu/libreadline.so 

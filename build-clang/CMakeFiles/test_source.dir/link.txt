@@ -1,1 +1,0 @@
-/usr/bin/clang++ -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -O3 -DNDEBUG CMakeFiles/test_source.dir/tests/test_source.cpp.o -o test_source  libstone_core.a /usr/lib/x86_64-linux-gnu/libreadline.so 
