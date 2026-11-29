@@ -1,0 +1,622 @@
+# Especificação do StoneScript (interpretador independente)
+
+Status: **rascunho v0.1**, para revisão.
+
+Este documento descreve a linguagem que o interpretador implementa. Ele foi
+escrito do zero, com palavras próprias, a partir de duas referências públicas:
+
+| Fonte | Versão | Papel |
+|---|---|---|
+| Manual oficial, <https://stonestoryrpg.com/stonescript/manual.html> | v4.35.2 (2026-09-25) | Referência principal. Em caso de conflito, prevalece. |
+| <https://stonescriptmanual.com/reference/> | v4.27.2 | Complemento, principalmente para as funções nativas por namespace. |
+
+O texto dessas fontes não é copiado para o repositório. Os exemplos de código
+deste documento são nossos, salvo trechos de uma linha usados para ilustrar uma
+regra.
+
+Cada regra tem uma marcação de origem:
+
+- **[M]**: afirmado ou demonstrado pelo manual oficial.
+- **[D]**: decisão nossa, onde o manual é omisso. Pode mudar se aparecer
+  evidência em contrário.
+- **[?]**: dúvida em aberto, listada na seção 12.
+
+---
+
+## 1. Objetivo e modelo de execução
+
+O interpretador roda scripts StoneScript fora do jogo. Ele tem dois usos:
+
+1. **Teste de scripts do jogo**: o estado do jogo (`loc`, `foe`, `hp`…) vem de
+   um host simulado, e os comandos (`equip`, `activate`…) ficam registrados
+   para inspeção.
+2. **Runtime para jogos próprios**: um host que desenha a grade ASCII, lê
+   entrada e expõe as APIs de desenho e UI, de modo que um jogo inteiro possa
+   ser escrito em StoneScript.
+
+### 1.1 Frames
+
+- O script principal executa **inteiro, de cima para baixo, uma vez por
+  frame**. [M]
+- A taxa padrão é **30 frames por segundo**. [M] Fora do jogo, a taxa é
+  configurável pelo host. [D]
+- Se vários comandos de equipamento rodam no mesmo frame, vale o último. [M]
+  No interpretador, isso é responsabilidade do host. Ele recebe todos os
+  comandos na ordem. [D]
+
+### 1.2 Run
+
+Uma **run** é a sequência de frames entre um início e um fim de localização.
+Variáveis declaradas com `var` mantêm valor durante toda a run (seção 6.1). Os
+eventos de ciclo de vida do host são:
+
+| Evento | Efeito |
+|---|---|
+| Nova run | Zera o estado das variáveis. `loc.begin` é verdadeiro no primeiro frame. [M] |
+| Loop (Ouroboros) | Não zera variáveis. `loc.loop` é verdadeiro no primeiro frame. [M] |
+| Recarregar script | Não zera variáveis. [M] |
+
+---
+
+## 2. Estrutura léxica
+
+### 2.1 Codificação e linhas
+
+- O código-fonte é UTF-8. [D] Caracteres não ASCII aparecem em strings e
+  blocos `ascii`. [M]
+- As linhas terminam em `\n`. Um `\r` antes do `\n` é ignorado. [D]
+
+### 2.2 Comentários
+
+- `//` até o fim da linha. [M]
+- `/* ... */` em bloco, podendo cobrir várias linhas. [M] Não aninha. [D]
+
+### 2.3 Indentação e blocos
+
+- A indentação define os blocos. [M] Ela é medida em espaços no início da
+  linha.
+- Um bloco começa quando a indentação aumenta em relação à linha que o abriu, e
+  termina quando volta a um nível anterior. A quantidade de espaços por nível
+  é livre (o manual usa 1 e 2 espaços), mas um recuo precisa voltar a um nível
+  que já existe. [M]/[D]
+- **Tabs na indentação são erro.** [D] O manual não fala de tabs. Rejeitá-los
+  evita ambiguidade de largura.
+- Linhas vazias e linhas só de comentário não afetam a indentação. [D]
+
+### 2.4 Continuação de linha: `^`
+
+- Uma linha cujo primeiro caractere não branco é `^` é **juntada à linha
+  lógica anterior**. O `^` e a indentação antes dele são removidos, e o resto
+  é anexado sem espaço extra. [M]
+- A continuação vale para qualquer construção: condições, expressões, textos
+  de comando e blocos `ascii`. [M]
+
+```
+?loc = caves |
+^loc = mine
+  equip repeating
+```
+
+é o mesmo que `?loc = caves|loc = mine` seguido do bloco.
+
+### 2.5 Quebras dentro de colchetes
+
+- Dentro de `[` … `]`, quebras de linha e indentação são ignoradas, e uma
+  vírgula final é permitida. [M] O manual mostra arrays em várias linhas sem
+  `^`.
+- Dentro de `(` … `)`, a mesma regra vale. [D]
+
+### 2.6 Literais
+
+| Tipo | Forma | Origem |
+|---|---|---|
+| Inteiro | `0`, `42`, `-7` (o `-` é operador unário) | [M] |
+| Float | `5.0`, `0.4`. Exige dígito antes do ponto. | [M]/[D] |
+| String com aspas | `"texto"`. Não aceita quebra de linha. | [M] |
+| Booleano | `true`, `false` | [M] |
+| Nulo | `null` | [M] |
+| Array | `[a, b, c]`, `[]` | [M] |
+| Bloco ASCII | `ascii` … `asciiend` (seção 2.8) | [M] |
+
+Sequências de escape dentro de strings com aspas não estão documentadas. Por
+enquanto, só `\n` tem significado, e apenas no texto de saída dos prints
+(seção 9.3). [?]
+
+### 2.7 Palavras soltas
+
+Uma palavra sem aspas que não é variável, função, palavra-chave nem estado do
+jogo **vale como string com o próprio texto**. [M] O manual usa isso o tempo
+todo:
+
+```
+?loc = caves            // caves vira "caves"
+var color = rainE1      // "rainE1"
+```
+
+Regras:
+
+- A resolução acontece na avaliação, não na análise: se uma variável `caves`
+  existir, `caves` passa a ser a variável. [D]
+- Uma palavra começando com `#` (`#ffffff`, `#red`, `#rainE1`) é sempre uma
+  string. [M]
+- **Texto livre**: no lado direito de `var x = …`, de uma atribuição, ou em um
+  argumento de chamada, se o trecho não formar uma expressão válida, o texto
+  inteiro (sem espaços nas pontas) vira uma string. [M]/[D] O manual mostra
+  `var message = Hello World!` e `Print(Hello World!)`. A regra exata do jogo
+  não está documentada, então este é o ponto mais provável de divergência.
+  [?]
+
+### 2.8 Blocos ASCII
+
+- `ascii` no fim de uma linha lógica abre um bloco cru. As linhas seguintes
+  são lidas literalmente, sem comentários nem indentação, até uma linha que
+  contenha `asciiend`. [M]
+- O valor é uma string com as linhas unidas por `\n`. [M]
+- O bloco pode aparecer como texto de um print, como valor de uma expressão, ou
+  como elemento de array. Depois do `asciiend`, a expressão continua na linha
+  seguinte com `^`. [M]
+
+```
+var frames = [ascii
+ o
+/|\
+asciiend
+^, ascii
+\o/
+ |
+asciiend
+^]
+```
+
+O caractere `#` dentro da arte significa transparência, mas isso é regra de
+desenho do host, não da linguagem. [M]
+
+### 2.9 Identificadores e palavras-chave
+
+- Identificador: letra ou `_`, seguido de letras, dígitos ou `_`. [D]
+- O ponto **não** faz parte do identificador. `foe.buffs.count` é acesso a
+  membro em cadeia (seção 5.1). [D]
+- Palavras-chave: `var`, `func`, `return`, `for`, `break`, `continue`,
+  `import`, `new`, `this`, `true`, `false`, `null`, `ascii`, `asciiend`. [M]
+- Os nomes de comando (seção 9) só são comandos **no início de uma
+  instrução**. [D]
+
+---
+
+## 3. Instruções
+
+```ebnf
+script      = { line } ;
+line        = [ statement ] NEWLINE ;
+block       = INDENT line { line } DEDENT ;
+(* Só condition, func_decl e for_stmt abrem blocos. Indentação depois de
+   qualquer outra instrução é erro de sintaxe. [D] *)
+
+statement   = condition
+            | var_decl
+            | func_decl
+            | for_stmt
+            | "return" [ expr ]
+            | "break"
+            | "continue"
+            | import_stmt
+            | assignment
+            | incdec
+            | command
+            | print
+            | expr ;                       (* chamada de função, por exemplo *)
+
+condition   = "?" expr NEWLINE block
+              { ":?" expr NEWLINE block }
+              [ ":" NEWLINE block ] ;
+
+var_decl    = "var" IDENT [ "=" expr_or_text ] ;
+func_decl   = "func" IDENT "(" [ IDENT { "," IDENT } ] ")" NEWLINE block ;
+for_stmt    = "for" IDENT "=" expr ".." expr NEWLINE block
+            | "for" IDENT ":" expr NEWLINE block ;
+import_stmt = "import" path ;
+path        = IDENT { "/" IDENT } ;
+
+assignment  = lvalue "=" expr_or_text ;
+incdec      = lvalue ( "++" | "--" ) ;
+lvalue      = [ "this" "." ] IDENT { "." IDENT | "[" expr "]" } ;
+
+expr_or_text = expr | RAW_TEXT ;          (* seção 2.7, texto livre *)
+
+command     = CMD_NAME RAW_TEXT ;         (* seção 9.1 e 9.2 *)
+print       = ">" RAW_TEXT ;              (* seção 9.3 *)
+```
+
+`RAW_TEXT` é o resto da linha lógica, sem análise de expressões, com a
+interpolação `@expr@` aplicada na execução.
+
+### 3.1 Condições
+
+- `?expr` executa o bloco indentado se `expr` for verdadeira (seção 4.4). [M]
+- `:?expr` é o else-if, e `:` é o else. Eles ficam no **mesmo nível** de
+  indentação do `?` correspondente. [M]
+- Espaço depois de `?` é permitido: `? !ai.enabled`. [M]
+- Um `?` sem bloco indentado não faz nada. [D]
+
+### 3.2 `=` como atribuição ou comparação
+
+`=` tem dois papéis. A regra é:
+
+- No **início de uma instrução**, `lvalue = …` é atribuição. [M]
+- Em qualquer outro lugar (condições, lados direitos, argumentos), `=` é
+  comparação. [M]/[D] Assim, `var ok = hp = maxhp` atribui a `ok` o resultado
+  de `hp = maxhp`.
+
+### 3.3 `!` como negação ou diferença
+
+- Em posição de prefixo, `!` é negação: `?!ai.enabled`. [M]
+- Entre dois operandos, `!` é "diferente de" (ou "não contém"): `?foe ! poison`.
+  [M]
+
+---
+
+## 4. Expressões
+
+### 4.1 Gramática
+
+```ebnf
+expr        = or_expr ;
+or_expr     = and_expr { "|" and_expr } ;
+and_expr    = cmp_expr { "&" cmp_expr } ;
+cmp_expr    = add_expr [ cmp_op add_expr ] ;
+cmp_op      = "=" | "!" | "<" | ">" | "<=" | ">=" ;
+add_expr    = mul_expr { ( "+" | "-" ) mul_expr } ;
+mul_expr    = unary { ( "*" | "/" | "%" ) unary } ;
+unary       = ( "!" | "-" ) unary
+            | postfix ;
+postfix     = primary { "." IDENT [ args ] | "[" expr "]" | args } ;
+args        = "(" [ expr_or_text { "," expr_or_text } ] ")" ;
+primary     = NUMBER | STRING | "true" | "false" | "null"
+            | IDENT | "this" | array | ascii_block
+            | "new" path | "import" path
+            | "(" expr ")" ;
+array       = "[" [ expr { "," expr } [ "," ] ] "]" ;
+```
+
+### 4.2 Precedência
+
+Da maior para a menor:
+
+| Nível | Operadores | Associatividade | Origem |
+|---|---|---|---|
+| 1 | `.` membro, `[]` índice, `()` chamada | esquerda | [D] |
+| 2 | `!` negação, `-` unário | direita (prefixo) | [D] |
+| 3 | `*` `/` `%` | esquerda | [D] |
+| 4 | `+` `-` | esquerda | [D] |
+| 5 | `=` `!` `<` `>` `<=` `>=` | **não associativa** | [D] |
+| 6 | `&` | esquerda | [M] (`&` antes de `|`) |
+| 7 | `\|` | esquerda | [M] |
+
+O manual só garante a relação entre `&` e `|`, e que parênteses mudam a ordem.
+O restante segue a convenção usual e combina com todos os exemplos do manual,
+como `?time % 8 < 4` e `?hp < maxhp - 5`.
+
+Comparações em cadeia (`a < b < c`) são erro de sintaxe. [D]
+
+### 4.3 Avaliação de `&` e `|`
+
+Curto-circuito: o lado direito só é avaliado se for necessário. [D] O manual
+não diz. Isso importa quando o lado direito chama uma função com efeito.
+
+### 4.4 Verdade
+
+Valores **falsos**: `false`, `null`, `0`, `0.0` e a string vazia `""`. O
+resto é verdadeiro, inclusive arrays vazios e objetos. [D]
+
+O manual usa `?foe`, `?pickup` e `?harvest` para "existe um alvo". Isso
+funciona se o host devolver `null` ou `""` quando não há alvo. [M]/[D]
+
+---
+
+## 5. Valores e tipos
+
+| Tipo | `Type(x)` | Notas |
+|---|---|---|
+| inteiro | `"int"` | 32 bits com sinal. [D] |
+| float | ? | O manual não lista `float` em `Type()`. [?] Internamente é `double`. [D] |
+| string | `"string"` | Imutável. |
+| booleano | `"bool"` | |
+| nulo | `"null"` | |
+| função | `"function"` | Funções são valores, mas a sintaxe só permite chamá-las pelo nome. [D] |
+| objeto | `"object"` | Instâncias de `import`/`new`, objetos do host. |
+| array | ? | Não aparece na lista de `Type()`. [?] |
+
+Os nomes retornados por `Type()` são os do manual. [M]
+
+### 5.1 Acesso a membro
+
+- `a.b` lê o membro `b` do objeto `a`. [M]
+- Objetos do host podem ser **valor e namespace ao mesmo tempo**. `item.left`
+  vale o nome do item quando usado como texto, e também tem `item.left.gp`.
+  O objeto converte para string via `ToString()` (seção 7.3). [M]/[D]
+- Ler um membro que não existe é erro de execução. [D]
+
+### 5.2 Aritmética
+
+- `int op int` dá `int`. Se um dos lados é float, o resultado é float. [M]
+- Divisão de inteiros **arredonda para baixo** (piso). [M] O manual só tem
+  exemplo com positivos, então o comportamento com negativos (piso ou
+  truncamento) precisa de confirmação. [?]
+- Divisão ou módulo por zero é erro de execução. [D]
+- Estouro de inteiro dá a volta (complemento de dois). [D]
+
+### 5.3 `+` com strings
+
+Se um dos lados de `+` é string, o outro é convertido para texto e os dois são
+concatenados. [M] A avaliação é da esquerda para a direita, então
+`1 + 2 + " x"` dá `"3 x"`, e `" x" + 1 + 2` dá `" x12"`. [D]
+
+### 5.4 Comparações
+
+| Operandos | `=` | `!` | `< > <= >=` |
+|---|---|---|---|
+| número e número | igualdade numérica | diferença | ordem numérica |
+| string e string | **contém**, sem diferenciar maiúsculas | não contém | ordem lexicográfica [D] |
+| booleanos | igualdade | diferença | erro [D] |
+| `null` e qualquer | igual só a `null` | | erro [D] |
+| objeto e string | compara `ToString()` como string [D] | | |
+| número e string | converte o número para texto e usa a regra de strings [?] | | |
+
+Sobre strings:
+
+- `a = b` é verdadeiro se `b` aparece dentro de `a`, sem diferenciar maiúsculas
+  e minúsculas. [M] O manual usa `?loc=rocky` e `?loc=Rocky` para o mesmo
+  lugar, e documenta `string.Equals` como a comparação exata, que diferencia
+  maiúsculas.
+- Para a comparação, a ordem importa: o lado esquerdo é onde se procura. [D]
+
+### 5.5 Arrays
+
+Arrays são referências mutáveis, com índice a partir de 0. [M]
+
+| Operação | Efeito |
+|---|---|
+| `a[i]` | Lê a posição `i`. Fora do intervalo é erro. [M]/[D] |
+| `a.Add(v)` | Acrescenta no fim. [M] |
+| `a.Insert(i, v)` | Insere em `i`, deslocando o resto. [M] |
+| `a.RemoveAt(i)` | Remove e devolve o valor em `i`. [M] |
+| `a.Emplace(i, v)` | Substitui o valor em `i`. [M] |
+| `a.Clear()` | Esvazia o array. [M] |
+| `a.Contains(v)` | `true` se `v` está no array. [M] |
+| `a.IndexOf(v)` | Posição da primeira ocorrência, ou `-1`. [M] |
+| `a.Count()` | Número de elementos. [M] |
+| `a.Sort()` | Ordena crescente. Com tipos misturados, a ordem não é definida. [M] |
+
+- `a[i] = v` como instrução **não aparece no manual**, que usa `Emplace`. Vamos
+  aceitar como atalho de `Emplace`. [D]
+- `Contains` e `IndexOf` usam igualdade exata, não a regra "contém" de `=`.
+  [D]
+
+---
+
+## 6. Variáveis e escopo
+
+### 6.1 `var`
+
+- `var x` declara `x`, com valor inicial `null`. [M]/[D]
+- `var x = expr` **só avalia e atribui na primeira vez** que aquela linha
+  executa na run. Nos frames seguintes, a linha não faz nada. [M]
+- O estado de cada declaração fica ligado ao **ponto de declaração** no código,
+  não ao nome. [D]
+- Declarar o mesmo nome duas vezes no mesmo escopo é erro. [D]
+- Usar uma variável antes da sua linha `var` ter executado pela primeira vez
+  faz o nome ser lido como palavra solta (seção 2.7). [D]
+
+### 6.2 Escopos
+
+| Escopo | Conteúdo | Vida |
+|---|---|---|
+| Script | `var` e `func` do nível superior de um arquivo | A run inteira. [M] |
+| Função | Parâmetros, e `var` dentro da função | Uma chamada. [D] |
+| Loop `for` | A variável de iteração | O loop. [M] |
+| Bloco `?` | Não cria escopo. Um `var` dentro de `?` pertence ao script ou à função em volta. [D] | |
+
+- Cada arquivo importado tem o próprio escopo de script, isolado dos outros.
+  [M]
+- Dentro de uma função, nomes sem prefixo procuram primeiro na função e depois
+  no script. `this.x` vai direto ao script. [M]
+- `var` dentro de uma função é reinicializado a cada chamada. [D] O manual não
+  fala disso. [?]
+
+### 6.3 Resolução de nomes
+
+Um identificador é procurado nesta ordem: [D]
+
+1. variáveis locais (loop, função);
+2. variáveis e funções do script;
+3. estado do jogo e namespaces nativos do host (`hp`, `foe`, `math`, `string`…);
+4. se nada for encontrado, o próprio texto como string (seção 2.7).
+
+Atribuir a um nome do item 3 é erro: o estado do jogo é somente leitura. [M]
+
+---
+
+## 7. Funções
+
+### 7.1 Declaração e chamada
+
+- `func Nome(a, b)` seguido de um bloco. [M]
+- As funções são **registradas ao carregar o script**, antes do primeiro
+  frame. Elas podem ser chamadas antes da linha em que foram declaradas. [D]
+- Passar menos argumentos que parâmetros deixa os que faltam em `null`.
+  Passar mais é erro. [D]
+- Os argumentos são passados por valor. Arrays e objetos são referências,
+  então a função pode alterá-los. [D]
+
+### 7.2 Retorno
+
+- `return expr` devolve o valor. `return` sozinho, ou o fim do bloco, devolve
+  `null`. [M]/[D]
+
+### 7.3 `ToString()`
+
+Se um objeto de script define `func ToString()`, esse valor é usado quando o
+objeto vira texto: em `@obj@`, em concatenação e em comparações com strings.
+[M]
+
+### 7.4 Limite de pilha
+
+A profundidade máxima de chamadas é **215**. Passar disso é erro de execução.
+[M] O valor está assim no manual. É baixo, mas é o documentado.
+
+---
+
+## 8. Loops
+
+### 8.1 `for v = a..b`
+
+- `a` e `b` são avaliados **uma vez**, no início. [D]
+- Se `a <= b`, `v` cresce de 1 em 1. Se `a > b`, `v` diminui de 1 em 1. Os dois
+  extremos são incluídos. [M]
+- A cada volta, o loop continua enquanto `v` estiver no intervalo `[a, b]`
+  (ou `[b, a]`). Assim, atribuir um valor fora do intervalo a `v` dentro do
+  corpo encerra o loop, como o manual demonstra. [M]
+- `v` não pode ser declarado antes do loop e só existe dentro dele. [M]
+- Os espaços em volta de `..` são opcionais: `x/2 .. x/2 + 6`. [M]
+
+### 8.2 `for v : arr`
+
+Percorre os elementos de `arr` em ordem. [M] Alterar o array durante o loop tem
+comportamento indefinido. [D]
+
+### 8.3 `break` e `continue`
+
+Funcionam no loop mais interno. [M] Fora de um loop, são erro de sintaxe. [D]
+
+---
+
+## 9. Comandos e prints
+
+Comandos são **efeitos enviados ao host**. Fora do jogo, o host simulado só os
+registra. [D]
+
+### 9.1 Argumento como texto
+
+O resto da linha depois do nome de um comando é **texto cru**, com estas
+transformações, nesta ordem: [M]/[D]
+
+1. Cada `@expr@` é substituído pelo valor da expressão, convertido em texto. A
+   expressão pode ser qualquer `expr` (`@foe.debuffs.GetCount("x")@`,
+   `@this.a@`). [M]
+2. Espaços nas pontas são removidos. [D]
+
+`@@` produz um `@` literal. [D] O manual não diz como escrever `@`. [?]
+
+### 9.2 Lista de comandos
+
+| Comando | Argumento | Origem |
+|---|---|---|
+| `equip`, `equipL`, `equipR` | Critérios de busca separados por espaço, até 7. | [M] |
+| `loadout` | Número. | [M] |
+| `activate` | `potion`, `P`, `left`, `L`, `right`, `R`, ou ID de habilidade. | [M] |
+| `brew` | Ingredientes separados por `+`. | [M] |
+| `play` | Som e tom opcional (padrão 100). | [M] |
+| `disable X` / `enable X` | `abilities`, `banner`, `diagnostics`, `hud [opts]`, `loadout input`, `loadout print`, `npcDialog`, `pause`, `player`. | [M] |
+
+A sintaxe dos critérios de busca (`*7`, `+13`, `-big`, `poison`, `D`, `dL`…) é
+interpretada pelo host, não pela linguagem. [D]
+
+### 9.3 Prints
+
+| Forma | Destino | Origem |
+|---|---|---|
+| `>texto` | Linha de mensagem no topo da tela. | [M] |
+| `>(rosto` | Expressão facial do jogador. | [M] |
+| `>oX,Y,[#cor,]texto` | Relativo ao jogador. | [M] |
+| `>hX,Y,[#cor,]texto` | Relativo ao jogador, na camada da cabeça. | [M] |
+| `` >`X,Y,[#cor,]texto `` | Relativo ao canto superior esquerdo da tela. | [M] |
+| `>cX,Y,[#cor,]texto` | Relativo ao centro da tela. | [M] |
+| `>fX,Y,[#cor,]texto` | Relativo à cabeça do inimigo alvo. | [M] |
+
+Regras:
+
+- A interpolação `@…@` acontece **antes** de separar `X`, `Y` e cor. Assim,
+  coordenadas e cor podem vir de variáveis: `` >`@x@,@y@,#@cor@,Oi ``. [M]
+- `X` e `Y` são inteiros, e podem ser negativos. [M]
+- A cor é opcional. Ela é reconhecida se o terceiro campo começar com `#`. As
+  formas são `#rrggbb`, as constantes `#white`, `#cyan`, `#yellow`, `#green`,
+  `#blue`, `#red`, e `#rainXX`. [M] Um exemplo do manual usa também
+  `#magenta`, então a lista oficial não é completa. [M] Nomes de cor
+  desconhecidos são resolvidos pelo host. [D]
+- O texto pode ser um bloco `ascii`. [M]
+- `\n` no texto quebra a linha na hora de desenhar. [M]
+
+---
+
+## 10. Importação
+
+- `import Caminho/Nome` carrega `Caminho/Nome.txt` a partir da pasta de
+  scripts. [M] Fora do jogo, a pasta é configurável, e a extensão `.stone`
+  também é aceita. [D]
+- **`import`** devolve **sempre a mesma instância** do arquivo, que é executada
+  a cada frame como parte do script que a importou. [M]
+- **`new`** cria uma **instância nova** a cada chamada. O corpo dela executa
+  **uma única vez**, na criação. [M]
+- Ambos podem ser usados como expressão: `var p = import PrintUtil`. Como
+  instrução, `import X` só carrega e executa. [M]
+- Os membros de uma instância são suas variáveis e funções de nível superior:
+  `p.LowerLeft(…)`, `v.x`. [M]
+- Importação circular é erro. [D]
+
+---
+
+## 11. Erros
+
+- **Erros de sintaxe** impedem o script de carregar, e são relatados com
+  arquivo, linha e coluna. [D]
+- **Erros de execução** interrompem **o frame atual**. Eles são relatados com
+  linha e coluna, e o próximo frame roda normalmente. [D] No jogo, os erros
+  recentes aparecem numa lista, e o script continua ativo. [M]
+
+---
+
+## 12. Dúvidas em aberto
+
+Estas dúvidas só se resolvem testando no jogo ou com uma fonte mais detalhada.
+
+1. **Texto livre** (seção 2.7): em que situações exatamente o jogo trata o lado
+   direito de `var`/atribuição, ou um argumento, como texto cru?
+2. **Divisão inteira com negativos**: piso ou truncamento? Por exemplo,
+   `-5 / 2` dá `-3` ou `-2`?
+3. **`Type()` de float e de array**: que string devolve?
+4. **Comparação entre número e string**: `?hp = "10"`?
+5. **`var` dentro de função**: reinicializa a cada chamada?
+6. **Escape de `@`** em textos de comando.
+7. **Escapes em strings com aspas**: `\"`, `\\`?
+8. **Ordem de strings** com `<` e `>`: o jogo permite?
+9. **Lista completa de constantes de cor**: o manual cita seis, mas usa
+   `#magenta` em outro exemplo.
+
+---
+
+## 13. Fora do escopo da v0.1
+
+Estas partes serão especificadas depois, como módulos do host. Elas usam a
+mesma sintaxe de chamada de funções nativas:
+
+- Namespaces nativos: `math`, `string`, `int`, `storage`, `color`, `draw`,
+  `screen`, `key`, `loc`, `music`, `ambient`, `player`, `sys`, `te`, `time`,
+  `event`, `item`, `BigNumber`.
+- Interface de usuário: `ui` (painéis, textos, botões, animações, canvas).
+- Entrada personalizada: `key` com `leftBegin`, `primaryEnd` etc. [M] Esta
+  parte entra logo depois da v0.1, porque é necessária para jogos.
+
+---
+
+## 14. Estado atual da implementação
+
+O lexer que já existe em `src/lexer.cpp` foi escrito antes desta especificação
+e diverge dela nestes pontos:
+
+- Aceita `.` dentro de identificadores (seção 2.9 pede acesso a membro).
+- Não trata `^` (seção 2.4), blocos `ascii` (seção 2.8), palavras com `#`
+  (seção 2.7) nem `..` (seção 8.1).
+- Não ignora quebras de linha dentro de `[]` e `()` (seção 2.5).
+- Não reconhece `:?` como um token só.
+
+Estes pontos serão corrigidos junto com o parser.
