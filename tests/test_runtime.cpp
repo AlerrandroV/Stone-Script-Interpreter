@@ -1,0 +1,192 @@
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <unistd.h>
+
+#include "check.hpp"
+#include "stone/runtime.hpp"
+
+using namespace stone;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct Game {
+    std::unique_ptr<Runtime> rt;
+    std::string out, err;
+    int code = 0;
+};
+
+Game play(const std::string& src, long frames, std::vector<Runtime::Press> presses = {}) {
+    char tmpl[] = "/tmp/mindstone-rt-XXXXXX";
+    fs::path dir = mkdtemp(tmpl);
+    fs::path file = dir / "game.ss";
+    std::ofstream(file) << src;
+    Runtime::Options o;
+    o.seed = 7;
+    Game g;
+    g.rt = std::make_unique<Runtime>(o);
+    Diagnostics d(file.string());
+    if (!g.rt->load_file(file.string(), d)) {
+        g.err = "syntax: " + d.items().front().message;
+        g.code = -1;
+    } else {
+        std::ostringstream out, err;
+        g.code = g.rt->run_headless(frames, presses, out, err);
+        g.out = out.str();
+        g.err = err.str();
+    }
+    fs::remove_all(dir);
+    return g;
+}
+
+std::string glyph(const Screen& s, int x, int y) {
+    std::string out;
+    if (s.inside(x, y)) utf8_append(out, s.at(x, y).ch);
+    return out;
+}
+
+void config_and_size() {
+    Game g = play("config.width = 20\nconfig.height = 5\nconfig.fps = 60\nconfig.orientation = Vertical\n"
+                  ">`0,0,@config.width@x@config.height@ @config.fps@ @config.orientation@ @screen.w@",
+                  1);
+    CHECK_EQ(g.rt->screen().width(), 20);
+    CHECK_EQ(g.rt->screen().height(), 5);
+    CHECK_EQ(g.out, std::string("20x5 60 vertical 20\n"));
+    CHECK_EQ(g.rt->config().fps, 60);
+
+    g = play("config.fps = 0", 1);
+    CHECK(g.code == 1 && g.err.find("config.fps must be between 1 and 240") != std::string::npos);
+    g = play("config.orientation = diagonal", 1);
+    CHECK(g.err.find("\"horizontal\" or \"vertical\"") != std::string::npos);
+    g = play("config.background = notacolor", 1);
+    CHECK(g.err.find("is not a color") != std::string::npos);
+    g = play("config = 3", 1);
+    CHECK(g.err.find("read-only") != std::string::npos);
+}
+
+void prints() {
+    Game g = play("config.width = 20\nconfig.height = 10\n>one\n>two\\nthree\n>`5,1,#red,ab\n>c0,0,C\n>o1,0,O\n"
+                  ">`0,8,#rainFF,rain\n>`10,1,x#y",
+                  1);
+    const Screen& s = g.rt->screen();
+    // Plain messages stack from the top-left; "\n" breaks lines.
+    CHECK_EQ(glyph(s, 0, 0), std::string("o"));
+    CHECK_EQ(glyph(s, 0, 1), std::string("t"));
+    CHECK_EQ(glyph(s, 0, 2), std::string("t"));
+    CHECK_EQ(glyph(s, 1, 2), std::string("h"));
+    // Screen-relative print with a color.
+    CHECK_EQ(glyph(s, 5, 1), std::string("a"));
+    CHECK(s.at(5, 1).fg == (Rgb{255, 0, 0}));
+    // Center and player-relative prints anchor at the screen center.
+    CHECK_EQ(glyph(s, 10, 5), std::string("C"));
+    CHECK_EQ(glyph(s, 11, 5), std::string("O"));
+    // Rainbow is not plain white.
+    CHECK(s.at(0, 8).fg != (Rgb{255, 255, 255}));
+    // '#' is transparent: the cell under it keeps what was there.
+    CHECK_EQ(glyph(s, 10, 1), std::string("x"));
+    CHECK_EQ(glyph(s, 11, 1), std::string(" "));
+    CHECK_EQ(glyph(s, 12, 1), std::string("y"));
+    // A '>h' that is not followed by coordinates is a plain message.
+    g = play(">hello", 1);
+    CHECK_EQ(g.out, std::string("hello\n"));
+}
+
+void ascii_and_draw() {
+    Game g = play("config.width = 12\nconfig.height = 6\ndraw.Box(0, 0, 6, 4, #333333, 1)\ndraw.Bg(8, 0, #0000ff, 2, 2)\n"
+                  ">`1,1,ascii\n#.\n(#)\nasciiend\n",
+                  1);
+    const Screen& s = g.rt->screen();
+    CHECK_EQ(glyph(s, 0, 0), std::string("┌"));
+    CHECK_EQ(glyph(s, 5, 3), std::string("┘"));
+    CHECK_EQ(glyph(s, 2, 1), std::string("."));
+    CHECK_EQ(glyph(s, 1, 2), std::string("("));
+    CHECK_EQ(glyph(s, 2, 2), std::string(" "));  // inside of the box, kept by '#'
+    CHECK(s.at(9, 1).has_bg && s.at(9, 1).bg == (Rgb{0, 0, 255}));
+    CHECK(!s.at(10, 1).has_bg);
+
+    // Negative styles leave the center transparent; GetSymbol reads the last frame.
+    g = play("config.width = 10\nconfig.height = 5\n>`2,1,Z\ndraw.Box(0, 0, 6, 3, #ffffff, -2)\n"
+             "var seen = \"\"\n?time = 1\n  seen = draw.GetSymbol(2, 1)\n>`7,0,@seen@",
+             2);
+    CHECK_EQ(glyph(g.rt->screen(), 0, 0), std::string("╔"));
+    CHECK_EQ(glyph(g.rt->screen(), 2, 1), std::string("Z"));
+    CHECK_EQ(glyph(g.rt->screen(), 7, 0), std::string("Z"));
+
+    g = play("draw.Clear()\n>`0,0,a\ndraw.Clear()\n>`0,0,b", 1);
+    CHECK_EQ(g.out, std::string("b\n"));
+}
+
+void frames_keys_and_loc() {
+    Game g = play(">`0,0,@time@ @loc.begin@", 3);
+    CHECK_EQ(g.out, std::string("2 false\n"));
+    g = play("var b = 0\n?loc.begin\n  b++\n>`0,0,@b@", 3);
+    CHECK_EQ(g.out, std::string("1\n"));
+
+    // A press is "leftBegin" on its frame and "leftEnd" on the next one.
+    g = play("var log = \"\"\nlog = log + \"[\" + key + \"]\"\n>`0,0,@log@", 3, {{1, 0}});
+    CHECK_EQ(g.out, std::string("[][leftBegin][leftEnd]\n"));
+    g = play("var n = 0\n?key = primaryBegin\n  n++\n?key = begin\n  n = n + 10\n>`0,0,@n@", 2, {{0, 4}});
+    CHECK_EQ(g.out, std::string("11\n"));
+
+    // loc.Leave() ends the program.
+    g = play("?time = 2\n  loc.Leave()\n>`0,0,@time@", 50);
+    CHECK_EQ(g.rt->frame(), 3L);
+    CHECK_EQ(g.out, std::string("2\n"));
+}
+
+void errors_are_reported_once() {
+    Game g = play("var n = 0\nn++\n>`0,0,@n@\n?n > 1\n  Boom()\n>`0,1,after", 4);
+    CHECK_EQ(g.code, 1);
+    CHECK_EQ(g.rt->errors().size(), std::size_t(1));  // same error each frame, listed once
+    CHECK(g.err.find("game.ss:5:3: unknown function 'Boom'") != std::string::npos);
+    CHECK_EQ(g.out, std::string("4\n"));  // what ran before the error is still drawn
+}
+
+void key_timing() {
+    // Terminals without release events (SPEC: custom input).
+    Keys k;
+    k.press(0, 0.00, false);
+    CHECK_EQ(k.text(), std::string("leftBegin"));
+    k.end_frame();
+    k.update(0.05);
+    CHECK_EQ(k.text(), std::string("left"));
+    // A second press 100 ms later is a new tap, not auto-repeat.
+    k.press(0, 0.10, false);
+    CHECK_EQ(k.text(), std::string("leftBegin leftEnd"));
+    k.end_frame();
+    // Holding: auto-repeat starts later and arrives every ~40 ms.
+    k.press(0, 0.45, false);
+    k.press(0, 0.49, false);
+    k.press(0, 0.53, false);
+    k.update(0.60);
+    CHECK_EQ(k.text(), std::string("left"));
+    // Once the repeats stop, the key is released.
+    k.update(0.70);
+    CHECK_EQ(k.text(), std::string("leftEnd"));
+    k.end_frame();
+    CHECK_EQ(k.text(), std::string(""));
+    // With real release events (kitty protocol) there is no guessing.
+    Keys p;
+    p.press(1, 0.0, false);
+    p.end_frame();
+    p.release(1);
+    CHECK_EQ(p.text(), std::string("rightEnd"));
+    p.end_frame();
+    p.press(1, 5.0, false);
+    p.end_frame();
+    p.update(9.0);  // held for seconds: still held
+    CHECK_EQ(p.text(), std::string("right"));
+}
+
+} // namespace
+
+int main() {
+    key_timing();
+    config_and_size();
+    prints();
+    ascii_and_draw();
+    frames_keys_and_loc();
+    errors_are_reported_once();
+    return finish("runtime");
+}

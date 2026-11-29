@@ -1,14 +1,17 @@
 # Stone Script Interpreter
 
 Interpretador independente, em C++17, para a linguagem StoneScript do
-Stone Story RPG. O objetivo é rodar scripts fora do jogo, tanto para testar
-scripts do jogo quanto para escrever jogos próprios em StoneScript.
+Stone Story RPG. O programa se chama `mindstone`: ele roda scripts no terminal
+e tem um console interativo.
 
 Projeto de fã, sem vínculo com a Martian Rex. Não inclui código nem assets do
 jogo. A implementação segue a especificação em [`docs/SPEC.md`](docs/SPEC.md),
 escrita a partir do manual público da linguagem.
 
 ## Build
+
+Precisa de um compilador C++17 e CMake 3.16+. A biblioteca readline é opcional:
+com ela, o console tem histórico e edição de linha.
 
 ```sh
 cmake -S . -B build
@@ -19,15 +22,74 @@ ctest --test-dir build
 ## Uso
 
 ```sh
-./build/stonec script.stone           # mostra a árvore sintática
-./build/stonec --check script.stone   # só verifica erros
-./build/stonec --tokens script.stone  # mostra linhas lógicas e tokens
+./build/mindstone                     # abre o console
+./build/mindstone examples/snake.ss   # roda um jogo no terminal (Esc sai)
+./build/mindstone --check jogo.ss     # só verifica a sintaxe
+./build/mindstone --help              # todas as opções
 ```
+
+Teclas: setas ou WASD; Enter/Espaço = `primary`; X = `back`; Q/E =
+`ability1`/`ability2`; Z/C = `bumpL`/`bumpR`.
+
+### Configuração do jogo
+
+O script define a tela pelo objeto `config`, normalmente no topo:
+
+```
+config.title = "Meu jogo"
+config.width = 40        // colunas
+config.height = 20       // linhas
+config.fps = 30          // frames por segundo
+config.orientation = horizontal   // ou vertical (para a versão de celular)
+config.background = #101018
+config.border = true
+```
+
+Detalhes e faixas de valores na seção 15 da especificação.
+
+### Console
+
+Digite código StoneScript. Uma expressão sozinha mostra o valor; blocos (`?`,
+`func`, `for`) terminam com uma linha vazia.
+
+```
+» 1 + 2
+3
+» func Ola(n)
+…   return "Olá, " + n + "!"
+…
+» Ola(Ana)
+"Olá, Ana!"
+» .run examples/snake.ss
+```
+
+Comandos: `.help`, `.vars`, `.config`, `.load ARQUIVO`, `.run ARQUIVO`,
+`.reset`, `.clear`, `.quit`.
+
+### Rodar sem terminal
+
+`--frames N` roda N frames e imprime a tela final como texto. Com `--press
+F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
+
+```sh
+./build/mindstone --frames 40 --press 10:down examples/snake.ss
+```
+
+## Limitações conhecidas
+
+- O estado de combate do jogo (`hp`, `foe`, `item`…) não existe fora do
+  Stone Story. Scripts que dependem dele dão erro dizendo qual nome falta.
+- Ainda não implementados: `ui`, `music`, `ambient`, `BigNumber`, funções de
+  `key` como `key.Bind`, e mouse (`input.x`/`input.y`).
+- Em terminais sem o protocolo de teclado do kitty, o momento em que uma tecla
+  é solta é estimado (seção 15.3 da especificação).
+- As mensagens de erro do interpretador estão em inglês.
 
 ## Estado
 
-- [x] Lexer inicial
-- [x] Especificação (`docs/SPEC.md`, rascunho v0.1)
+- [x] Especificação (`docs/SPEC.md`)
 - [x] Parser
-- [ ] Interpretador com estado entre frames
-- [ ] Host simulado para testes
+- [x] Interpretador e biblioteca padrão
+- [x] Runtime de terminal e console (`mindstone`)
+- [ ] `ui` e namespaces específicos do jogo
+- [ ] Versão para celular (APK)

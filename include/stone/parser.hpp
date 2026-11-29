@@ -15,4 +15,8 @@ Script parse(const SourceFile& source, Diagnostics& diags);
 // split_lines + parse.
 Script parse_source(std::string_view text, Diagnostics& diags);
 
+// Parses one expression on its own (the console uses it to echo values).
+// Returns null and reports to `diags` if the text is not one expression.
+ExprPtr parse_expression(std::string_view text, Diagnostics& diags);
+
 } // namespace stone

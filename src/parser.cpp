@@ -214,7 +214,8 @@ public:
                 expect_op("]");
                 e = std::make_unique<Index>(at, std::move(e), std::move(idx));
             } else if (at_op("(")) {
-                SourceLoc at = loc(next());
+                next();
+                SourceLoc at = e->loc;  // errors point at the function name
                 auto call = std::make_unique<Call>(at, std::move(e));
                 parse_args(call->args);
                 e = std::move(call);
@@ -732,6 +733,25 @@ Script parse(const SourceFile& source, Diagnostics& diags) {
 Script parse_source(std::string_view text, Diagnostics& diags) {
     SourceFile src = split_lines(text, diags);
     return parse(src, diags);
+}
+
+ExprPtr parse_expression(std::string_view text, Diagnostics& diags) {
+    SourceFile src = split_lines(text, diags);
+    if (diags.has_errors()) return nullptr;
+    if (src.lines.size() != 1) {
+        diags.error({1, 1}, "expected a single expression");
+        return nullptr;
+    }
+    const LogicalLine& line = src.lines.front();
+    try {
+        ExprParser p(line.text, 0, src, line);
+        ExprPtr e = p.parse_expr();
+        p.expect_end();
+        return e;
+    } catch (const ParseError& e) {
+        diags.error(line.loc_at(e.offset), e.message);
+        return nullptr;
+    }
 }
 
 } // namespace stone

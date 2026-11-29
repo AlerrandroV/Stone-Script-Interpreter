@@ -330,15 +330,29 @@ funciona se o host devolver `null` ou `""` quando não há alvo. [M]/[D]
 | Tipo | `Type(x)` | Notas |
 |---|---|---|
 | inteiro | `"int"` | 32 bits com sinal. [D] |
-| float | ? | O manual não lista `float` em `Type()`. [?] Internamente é `double`. [D] |
+| float | `"float"` | O manual não lista `float` em `Type()`, então o nome é decisão nossa. [?] Internamente é `double`. [D] |
 | string | `"string"` | Imutável. |
 | booleano | `"bool"` | |
 | nulo | `"null"` | |
 | função | `"function"` | Funções são valores. O nome de uma função sem `()` é a própria função, e pode ser passado como argumento, por exemplo `button.SetPressed(AoClicar)`. [M] Uma variável ou parâmetro que guarda uma função pode ser chamado com `()`. [D] |
 | objeto | `"object"` | Instâncias de `import`/`new`, objetos do host. |
-| array | ? | Não aparece na lista de `Type()`. [?] |
+| array | `"array"` | Não aparece na lista de `Type()`; o nome é decisão nossa. [?] |
 
-Os nomes retornados por `Type()` são os do manual. [M]
+Os nomes retornados por `Type()` são os do manual, exceto `float` e `array`. [M]/[D]
+
+### 5.0 Conversão para texto
+
+Usada em `@…@`, em `+` com strings e nas comparações com strings.
+
+| Valor | Texto | Origem |
+|---|---|---|
+| inteiro | decimal | |
+| float | até 7 dígitos significativos, sem zeros à direita: `2.5`, `0.3333333`, `5` | [M] Os exemplos de `math` do manual mostram `1.107149` e `2.321928`. |
+| booleano | `true` / `false` | [D] |
+| `null` | `null` | [D] |
+| array | `[1, 2, 3]` | [D] |
+| objeto de script | resultado de `ToString()`, ou o nome do script | [M]/[D] |
+| namespace do host | o próprio nome, como `int` | [M] É o que faz `?Type(a) = int` funcionar, já que `int` também é o namespace de `int.Parse`. |
 
 ### 5.1 Acesso a membro
 
@@ -417,7 +431,8 @@ Arrays são referências mutáveis, com índice a partir de 0. [M]
   executa na run. Nos frames seguintes, a linha não faz nada. [M]
 - O estado de cada declaração fica ligado ao **ponto de declaração** no código,
   não ao nome. [D]
-- Declarar o mesmo nome duas vezes no mesmo escopo é erro. [D]
+- Duas linhas `var` com o mesmo nome se referem à mesma variável. Cada linha
+  aplica seu valor inicial só na primeira vez que ela mesma executa. [D]
 - Usar uma variável antes da sua linha `var` ter executado pela primeira vez
   faz o nome ser lido como palavra solta (seção 2.7). [D]
 
@@ -445,6 +460,11 @@ Um identificador é procurado nesta ordem: [D]
 2. variáveis e funções do script;
 3. estado do jogo e namespaces nativos do host (`hp`, `foe`, `math`, `string`…);
 4. se nada for encontrado, o próprio texto como string (seção 2.7).
+
+**Nomes do host não diferenciam maiúsculas** (estado do jogo e namespaces
+nativos). [M] O próprio manual escreve `math.sin(…)` para a função documentada
+como `math.Sin`, e `totalTime` para o estado `totaltime`. Variáveis e funções
+do usuário diferenciam maiúsculas. [D]
 
 O estado do jogo é somente leitura, e atribuir a ele é erro. [M] Mas objetos do
 host podem ter **propriedades graváveis**, que o host declara como tal. [M]
@@ -574,8 +594,10 @@ Regras:
 ## 10. Importação
 
 - `import Caminho/Nome` carrega `Caminho/Nome.txt` a partir da pasta de
-  scripts. [M] Fora do jogo, a pasta é configurável, e a extensão `.stone`
-  também é aceita. [D]
+  scripts. [M] Fora do jogo, as extensões tentadas são `.ss`, `.txt` e
+  `.stone`, nessa ordem. As pastas procuradas são: a pasta do script que faz
+  o import, a pasta do script principal, a subpasta `Stonescript` dela, e as
+  pastas passadas com `-I`. [D]
 - **`import`** devolve **sempre a mesma instância** do arquivo, que é executada
   a cada frame como parte do script que a importou. [M]
 - **`new`** cria uma **instância nova** a cada chamada. O corpo dela executa
@@ -623,31 +645,137 @@ Estas dúvidas só se resolvem testando no jogo ou com uma fonte mais detalhada.
 
 ## 13. Fora do escopo da v0.1
 
-Estas partes serão especificadas depois, como módulos do host. Elas usam a
-mesma sintaxe de chamada de funções nativas:
+Estas partes ainda não foram implementadas. Elas usam a mesma sintaxe de
+chamada das funções nativas que já existem:
 
-- Namespaces nativos: `math`, `string`, `int`, `storage`, `color`, `draw`,
-  `screen`, `key`, `loc`, `music`, `ambient`, `player`, `sys`, `te`, `time`,
-  `event`, `item`, `BigNumber`.
+- Namespaces específicos do jogo: `music`, `ambient`, `te`, `event`, `item`,
+  `BigNumber`, e as funções de `key` (`key.Bind`, `key.GetKeyAct`…).
 - Interface de usuário: `ui` (painéis, textos, botões, animações, canvas).
   Ela é uma árvore de componentes a partir de `ui.root`, desenhada na ordem em
-  que os componentes foram adicionados. [M] Ela depende de duas coisas que a
-  v0.1 já precisa suportar: propriedades graváveis em objetos do host
+  que os componentes foram adicionados. [M] O interpretador já tem as duas
+  coisas de que ela depende: propriedades graváveis em objetos do host
   (`button.text = …`) e funções passadas como valor (`button.SetPressed(f)`).
-- Entrada personalizada: `key` com `leftBegin`, `primaryEnd` etc. [M] Esta
-  parte entra logo depois da v0.1, porque é necessária para jogos.
+- Estado de combate do jogo (`hp`, `foe`, `item`, `harvest`, `pickup`…) e os
+  efeitos dos comandos `equip`, `activate`, `brew`, `play`. Isso só faz sentido
+  com um host que simule o jogo.
 
 ---
 
-## 14. Estado atual da implementação
+## 14. Biblioteca padrão
+
+Implementada conforme o manual, com estas decisões:
+
+| Namespace | Funções | Decisões |
+|---|---|---|
+| `math` | `Abs`, `Acos`, `Asin`, `Atan`, `Atan2`, `Ceil`, `CeilToInt`, `Clamp`, `Cos`, `e`, `Exp`, `Floor`, `FloorToInt`, `Lerp`, `Log`, `Max`, `Min`, `pi`, `Pow`, `Round`, `RoundToInt`, `Sign`, `Sin`, `Sqrt`, `Tan`, `ToDeg`, `ToRad` | `Abs`, `Clamp`, `Max`, `Min` e `Sign` devolvem inteiro quando todos os argumentos são inteiros. `Round` arredonda meio para o par mais próximo (`2.5` → `2`), como o motor do jogo. [D] |
+| `string` | `Break`, `Capitalize`, `Equals`, `Format`, `IndexOf`, `Join`, `Size`, `Split`, `Sub`, `ToLower`, `ToUpper` | Posições e tamanhos contam glifos (code points UTF-8), não bytes. [M] `Format` aceita `{0}`, `{1}`…; especificadores como `{0:N2}` são ignorados. `ToLower`/`ToUpper`/`Capitalize` só mudam letras ASCII. [D] |
+| `int` | `Parse` | Erro se o texto não for um inteiro de 32 bits. [M] |
+| `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
+| `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo. [M] Só guarda números, texto, booleanos e `null`. [D] |
+| global | `Type` | Ver seção 5. |
+
+---
+
+## 15. Runtime de terminal (`mindstone`)
+
+O programa `mindstone` roda scripts no terminal. Esta seção descreve o host;
+nada aqui muda a linguagem.
+
+### 15.1 `config`
+
+Objeto global com as configurações do jogo. As mudanças valem a partir do
+frame seguinte; um script normalmente as define no topo.
+
+| Propriedade | Padrão | Valores |
+|---|---|---|
+| `config.width` | 80 | 10 a 400 colunas |
+| `config.height` | 24 | 5 a 200 linhas |
+| `config.orientation` | `"horizontal"` | `"horizontal"` ou `"vertical"`. No terminal fica só registrada; será usada pela versão para celular. |
+| `config.fps` | 30 | 1 a 240 |
+| `config.title` | nome do arquivo | qualquer texto; vira o título da janela do terminal |
+| `config.background` | `""` | uma cor, ou `""` para o fundo padrão do terminal |
+| `config.border` | `true` | desenha uma moldura em volta da tela, se couber |
+
+Um valor fora da faixa é erro de execução. `screen.w` e `screen.h` acompanham
+`config.width` e `config.height`.
+
+### 15.2 Desenho
+
+- A tela é refeita a cada frame: tudo o que o script desenha vale só para
+  aquele frame.
+- `draw.Bg` e `draw.Box` desenham primeiro; os prints ficam sempre por cima,
+  como no jogo. [M]
+- `` >`X,Y `` é relativo ao canto superior esquerdo, e `>cX,Y` ao centro. Fora
+  do jogo não existe jogador nem inimigo, então `>o`, `>h` e `>f` também usam o
+  centro da tela. `>(rosto` não desenha nada. [D]
+- Prints simples (`>texto`) são empilhados a partir do canto superior
+  esquerdo, uma linha por print. [D]
+- `draw.GetSymbol` lê a tela como ela apareceu no frame anterior. [D]
+- Os estilos de `draw.Box` (1 a 8) são conjuntos de bordas nossos. Estilo
+  negativo deixa o centro transparente. [M]/[D]
+
+### 15.3 Teclado
+
+| Ação | Teclas |
+|---|---|
+| `left`, `right`, `up`, `down` | setas ou A, D, W, S |
+| `primary` | Enter ou Espaço |
+| `back` | X |
+| `ability1`, `ability2` | Q, E |
+| `bumpL`, `bumpR` | Z, C |
+| sair | Esc ou Ctrl+C |
+
+`key` vale o estado de todas as ações ativas, separadas por espaço, como
+`"leftBegin up"`. Com a regra de comparação "contém" (seção 5.4), `?key =
+leftBegin` e `?key = begin` funcionam como no jogo.
+
+Terminais comuns não avisam quando uma tecla é solta. Nos que implementam o
+protocolo de teclado do kitty (kitty, WezTerm, foot, Ghostty), o `mindstone`
+pede esse protocolo e recebe as solturas exatas. Nos outros, a soltura é
+estimada pelo ritmo da repetição automática:
+
+- uma tecla é considerada solta quando a repetição para (0,12 s sem
+  repetição, ou 0,6 s antes de a repetição começar);
+- um segundo toque em menos de 0,25 s é um toque novo, e não repetição.
+
+Toques repetidos entre 0,25 s e o início da repetição automática podem ser
+lidos como tecla segurada.
+
+### 15.4 Outros globais
+
+| Global | No terminal |
+|---|---|
+| `time`, `totaltime` | frames desde o início |
+| `time.year` … `time.second`, `utc.*` | relógio do sistema |
+| `time.FormatDigital`, `time.FormatCasual` | frames formatados como tempo (30 frames = 1 s) |
+| `rng`, `rngf` | aleatórios; `--seed` fixa a sequência |
+| `loc.begin` | verdadeiro só no primeiro frame |
+| `loc.Leave()` | encerra o programa |
+| `loc.name`, `loc.id` | `config.title` |
+| `sys.os`, `sys.isPC`, `sys.isMobile` | `"Linux"`, `true`, `false` |
+| `input.x`, `input.y` | `-1` (sem mouse por enquanto) |
+
+Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e
+`enable` são aceitos e ignorados. No console, eles aparecem na tela como
+`<equip …>`.
+
+### 15.5 Erros
+
+Um erro de execução interrompe o frame, aparece na barra de status e é
+listado uma vez ao sair. No modo `--frames`, os erros vão para a saída de erro,
+e o código de saída é 1.
+
+---
+
+## 16. Estado atual da implementação
 
 | Parte | Estado |
 |---|---|
-| Linhas lógicas: comentários, `^`, colchetes, blocos `ascii` (2.2–2.8) | Implementado (`src/source.cpp`) |
-| Lexer por linha (2.6–2.9) | Implementado (`src/lexer.cpp`) |
-| Parser completo das seções 3, 4, 8, 9.1 e 10 | Implementado (`src/parser.cpp`) |
-| Interpretador | Não iniciado |
-| Host simulado | Não iniciado |
+| Linhas lógicas, lexer e parser (seções 2 a 4, 8, 9.1, 10) | Implementado |
+| Interpretador (seções 5 a 11) | Implementado |
+| Biblioteca padrão (seção 14) | Implementada |
+| Runtime de terminal e console (seção 15) | Implementado |
+| `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do
 site complementar. Todos passam, exceto um exemplo do manual oficial que tem um
