@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(stonescript LANGUAGES CXX)
+project(mindstone VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,7 +41,12 @@ endif()
 
 add_executable(mindstone src/mindstone.cpp)
 target_link_libraries(mindstone PRIVATE stone_core)
-install(TARGETS mindstone RUNTIME DESTINATION bin)
+
+include(GNUInstallDirs)
+install(TARGETS mindstone RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY examples/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mindstone/examples
+        FILES_MATCHING PATTERN "*.ss")
+install(FILES README.md docs/SPEC.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 enable_testing()
 foreach(t source lexer parser interpreter runtime)

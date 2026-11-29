@@ -8,10 +8,34 @@ Projeto de fã, sem vínculo com a Martian Rex. Não inclui código nem assets d
 jogo. A implementação segue a especificação em [`docs/SPEC.md`](docs/SPEC.md),
 escrita a partir do manual público da linguagem.
 
-## Build
+## Instalação
 
 Precisa de um compilador C++17 e CMake 3.16+. A biblioteca readline é opcional:
 com ela, o console tem histórico e edição de linha.
+
+```sh
+git clone https://github.com/AlerrandroV/Stone-Script-Interpreter.git
+cd Stone-Script-Interpreter
+./install.sh
+```
+
+O script verifica as dependências (e diz qual pacote instalar, se faltar
+algo), compila, roda os testes e instala em `~/.local`, sem precisar de root:
+
+- `~/.local/bin/mindstone`
+- `~/.local/share/mindstone/examples/` (jogos de exemplo)
+- `~/.local/share/doc/mindstone/` (README e especificação)
+
+Se `~/.local/bin` não estiver no seu `PATH`, o script mostra a linha para
+adicionar ao `~/.bashrc`. Outras opções:
+
+```sh
+./install.sh --prefix /usr/local   # para todos os usuários (pede a senha do sudo)
+./install.sh --uninstall           # remove (os dados salvos pelos jogos ficam)
+./install.sh --help
+```
+
+### Compilar sem instalar
 
 ```sh
 cmake -S . -B build
