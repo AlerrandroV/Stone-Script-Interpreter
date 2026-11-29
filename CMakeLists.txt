@@ -58,6 +58,13 @@ endif()
 add_executable(mindstone src/mindstone.cpp)
 target_link_libraries(mindstone PRIVATE stone_cli)
 
+# Release packages link the C++ runtime statically, so the binary runs on
+# systems with an older or different libstdc++.
+option(MINDSTONE_STATIC_RUNTIME "Link libstdc++ and libgcc statically (Linux)" OFF)
+if(MINDSTONE_STATIC_RUNTIME AND NOT APPLE)
+  target_link_options(mindstone PRIVATE -static-libstdc++ -static-libgcc)
+endif()
+
 include(GNUInstallDirs)
 install(TARGETS mindstone RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY examples/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mindstone/examples

@@ -1,10 +1,12 @@
-# Builds and tests mindstone on several architectures and uploads the
-# binaries as artifacts (Actions > run > Artifacts).
+# Builds and tests mindstone on several architectures. Every run keeps the
+# binaries as artifacts; pushing a tag such as v0.1.0 also publishes them as a
+# GitHub Release, which is where install.sh downloads them from.
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -23,11 +25,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x86_64, os: ubuntu-24.04, cxx: g++, package: true }
-          - { name: linux-x86_64-clang, os: ubuntu-24.04, cxx: clang++, package: false }
-          - { name: linux-arm64, os: ubuntu-24.04-arm, cxx: g++, package: true }
-          - { name: macos-arm64, os: macos-15, cxx: clang++, package: true }
-          - { name: macos-x86_64, os: macos-15-intel, cxx: clang++, package: true }
+          # Packages are built on the oldest supported images so they run on
+          # older distributions too (glibc 2.35+).
+          - { name: linux-x86_64, os: ubuntu-22.04, cxx: g++, package: true, static: "ON" }
+          - { name: linux-x86_64-clang, os: ubuntu-24.04, cxx: clang++, package: false, static: "OFF" }
+          - { name: linux-arm64, os: ubuntu-22.04-arm, cxx: g++, package: true, static: "ON" }
+          - { name: macos-arm64, os: macos-15, cxx: clang++, package: true, static: "OFF" }
+          - { name: macos-x86_64, os: macos-15-intel, cxx: clang++, package: true, static: "OFF" }
     steps:
       - uses: actions/checkout@v4
 
@@ -39,6 +43,7 @@ jobs:
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_INSTALL_PREFIX=/usr/local
+          -DMINDSTONE_STATIC_RUNTIME=${{ matrix.static }}
 
       - name: Build
         run: cmake --build build -j 4
@@ -67,11 +72,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: armv7, platform: linux/arm/v7 }
-          - { arch: i386, platform: linux/386 }
-          - { arch: riscv64, platform: linux/riscv64 }
-          - { arch: ppc64le, platform: linux/ppc64le }
-          - { arch: s390x, platform: linux/s390x }
+          # Debian 12 (glibc 2.36) where it supports the architecture.
+          - { arch: armv7, platform: linux/arm/v7, image: "debian:bookworm" }
+          - { arch: i386, platform: linux/386, image: "debian:bookworm" }
+          - { arch: riscv64, platform: linux/riscv64, image: "debian:trixie" }
+          - { arch: ppc64le, platform: linux/ppc64le, image: "debian:bookworm" }
+          - { arch: s390x, platform: linux/s390x, image: "debian:bookworm" }
     steps:
       - uses: actions/checkout@v4
 
@@ -81,11 +87,13 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
           PLATFORM: ${{ matrix.platform }}
+          IMAGE: ${{ matrix.image }}
         run: |
-          docker run --rm --platform "$PLATFORM" -e ARCH -v "$PWD":/src -w /src debian:trixie bash -euxc '
+          docker run --rm --platform "$PLATFORM" -e ARCH -v "$PWD":/src -w /src "$IMAGE" bash -euxc '
             apt-get update
             apt-get install -y --no-install-recommends cmake g++ make libreadline-dev
-            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
+              -DMINDSTONE_STATIC_RUNTIME=ON
             cmake --build build -j "$(nproc)"
             ctest --test-dir build --output-on-failure
             DESTDIR=/src/stage cmake --install build
@@ -116,3 +124,37 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  # Tags only: publish every package, plus SHA256SUMS, as a GitHub Release.
+  release:
+    name: publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [native, emulated, sanitizers]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mindstone-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum mindstone-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      # The Android workflow may create the release first and add the APK;
+      # either way both sets of files end up in the same release.
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes \
+            || true
+          gh release upload "$TAG" dist/* --clobber

@@ -12,17 +12,20 @@ escrita a partir do manual público da linguagem.
 
 ## Instalação
 
-Precisa de um compilador C++17 e CMake 3.16+. A biblioteca readline é opcional:
-com ela, o console tem histórico e edição de linha.
-
 ```sh
-git clone https://github.com/AlerrandroV/Stone-Script-Interpreter.git
-cd Stone-Script-Interpreter
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/AlerrandroV/Stone-Script-Interpreter/main/install.sh | bash
 ```
 
-O script verifica as dependências (e diz qual pacote instalar, se faltar
-algo), compila, roda os testes e instala em `~/.local`, sem precisar de root:
+Ou, a partir de um clone do repositório, `./install.sh`.
+
+O script primeiro procura o binário pronto do último Release para o seu
+sistema e arquitetura. Ele confere o checksum e testa se o binário roda na
+sua máquina antes de instalar. Se não houver binário para a sua plataforma, ou
+se ele não funcionar (por exemplo, numa distribuição antiga demais ou com
+musl), o script compila a partir do código-fonte. Para isso precisa de um
+compilador C++17, CMake 3.16+ e, se você não tiver clonado o repositório, git.
+
+Tudo vai para `~/.local`, sem precisar de root:
 
 - `~/.local/bin/mindstone`
 - `~/.local/share/mindstone/examples/` (jogos de exemplo)
@@ -33,23 +36,36 @@ adicionar ao `~/.bashrc`. Outras opções:
 
 ```sh
 ./install.sh --prefix /usr/local   # para todos os usuários (pede a senha do sudo)
+./install.sh --version v0.1.0      # uma versão específica
+./install.sh --from-source         # compila mesmo que haja binário pronto
 ./install.sh --uninstall           # remove (os dados salvos pelos jogos ficam)
 ./install.sh --help
 ```
 
+Com `curl … | bash`, as opções vão depois de `bash -s --`, como em
+`curl -fsSL … | bash -s -- --prefix /usr/local`.
+
 ### Binários prontos
 
-Cada execução do CI compila e testa o `mindstone` em várias arquiteturas e
-guarda os binários por 90 dias (aba **Actions** > execução > **Artifacts**):
+Cada execução do CI compila e testa o `mindstone` nestas plataformas:
 
 | Sistema | Arquiteturas |
 |---|---|
 | Linux | x86_64, arm64, armv7, i386, riscv64, ppc64le, s390x |
 | macOS | arm64 (Apple Silicon), x86_64 (Intel) |
 
-Cada arquivo `.tar.gz` contém `bin/mindstone`, os exemplos e a documentação.
-Os binários de Linux precisam da glibc e da readline instaladas no sistema
-(x86_64 e arm64 foram compilados no Ubuntu 24.04; os demais no Debian 13).
+Os binários de Linux precisam da glibc 2.35 ou mais nova (Ubuntu 22.04,
+Debian 12, Fedora 36 e posteriores; riscv64 precisa do Debian 13) e da
+readline. A biblioteca C++ já vem embutida.
+
+Quando uma tag `v*` é enviada, o CI publica os binários, um `SHA256SUMS` e,
+se a chave Android estiver configurada, o APK assinado, como um Release do
+GitHub. É de lá que o `install.sh` baixa. Para publicar uma versão:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
 
 ### Compilar sem instalar
 

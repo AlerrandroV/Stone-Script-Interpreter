@@ -71,6 +71,8 @@ O workflow `.github/workflows/android.yml`:
 
 - Em push na `main` e em execuções manuais, gera o APK de release assinado
   com a chave fixa e o APK de depuração.
+- Em tags `v*` (como `v0.1.0`), também anexa o APK assinado ao Release do
+  GitHub, junto com os binários do `mindstone`.
 - Em pull requests, gera só o APK de depuração. A chave nunca fica disponível
   para código que ainda não foi aceito.
 - Mostra no resumo da execução a impressão digital SHA-256 do certificado.

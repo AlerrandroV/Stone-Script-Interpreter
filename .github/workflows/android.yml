@@ -1,12 +1,14 @@
-# Builds the MindStone Android app. On pushes to main (and manual runs) the
-# release APK is signed with the fixed release key from the repository
+# Builds the MindStone Android app. On pushes to main, tags and manual runs
+# the release APK is signed with the fixed release key from the repository
 # secrets, so every new APK installs as an update over the previous one.
+# Tags such as v0.1.0 also attach the signed APK to the GitHub Release.
 # See android/README.md for how to create the key.
 name: Android
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -20,6 +22,8 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -97,3 +101,30 @@ jobs:
       - name: Remove the key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
+
+  # Tags only, and only with a signed APK: attach it to the release. A
+  # separate job so the Gradle build never runs with write access.
+  release:
+    name: attach APK to release
+    needs: apk
+    if: startsWith(github.ref, 'refs/tags/v') && needs.apk.outputs.signed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mindstone-android-${{ github.run_number }}
+          path: dist
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes \
+            || true
+          # Only the signed APK; the debug build stays in the run's artifacts.
+          find dist -name 'mindstone-*.apk' ! -name 'mindstone-debug-*' -exec gh release upload "$TAG" {} --clobber \;
