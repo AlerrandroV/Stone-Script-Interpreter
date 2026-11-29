@@ -36,6 +36,11 @@ namespace {
 
 using Args = std::vector<Value>;
 
+// M_PI and M_E are not standard C++ and are hidden in strict modes on some
+// platforms.
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kE = 2.71828182845904523536;
+
 std::shared_ptr<HostObject> ns(const std::string& name) { return std::make_shared<HostObject>(name); }
 
 // Keeps integers as integers when every input was an integer.
@@ -74,7 +79,7 @@ void register_math(Interpreter& in) {
             return Value::number(f(arg_number(in, a[0], name, loc)));
         };
     };
-    m->value("pi", Value::number(M_PI)).value("e", Value::number(M_E));
+    m->value("pi", Value::number(kPi)).value("e", Value::number(kE));
     m->method("Abs", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 1, 1, "math.Abs", loc);
         return number_like(std::fabs(arg_number(in, a[0], "math.Abs", loc)), all_int(in, a));
@@ -141,8 +146,8 @@ void register_math(Interpreter& in) {
     m->method("Sin", unary("math.Sin", [](double x) { return std::sin(x); }));
     m->method("Sqrt", unary("math.Sqrt", [](double x) { return std::sqrt(x); }));
     m->method("Tan", unary("math.Tan", [](double x) { return std::tan(x); }));
-    m->method("ToDeg", unary("math.ToDeg", [](double x) { return x * 180.0 / M_PI; }));
-    m->method("ToRad", unary("math.ToRad", [](double x) { return x * M_PI / 180.0; }));
+    m->method("ToDeg", unary("math.ToDeg", [](double x) { return x * 180.0 / kPi; }));
+    m->method("ToRad", unary("math.ToRad", [](double x) { return x * kPi / 180.0; }));
     in.set_global("math", Value::object(m));
 }
 

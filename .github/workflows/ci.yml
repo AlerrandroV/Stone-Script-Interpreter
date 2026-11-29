@@ -1,0 +1,118 @@
+# Builds and tests mindstone on several architectures and uploads the
+# binaries as artifacts (Actions > run > Artifacts).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-24.04, cxx: g++, package: true }
+          - { name: linux-x86_64-clang, os: ubuntu-24.04, cxx: clang++, package: false }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, cxx: g++, package: true }
+          - { name: macos-arm64, os: macos-15, cxx: clang++, package: true }
+          - { name: macos-x86_64, os: macos-15-intel, cxx: clang++, package: true }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_INSTALL_PREFIX=/usr/local
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        if: matrix.package
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build
+          tar -C stage/usr/local -czf "mindstone-${{ matrix.name }}.tar.gz" .
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.package
+        with:
+          name: mindstone-${{ matrix.name }}
+          path: mindstone-${{ matrix.name }}.tar.gz
+
+  # Architectures without GitHub runners, emulated with QEMU in Debian
+  # containers. Slower, but catches 32-bit and big-endian (s390x) problems.
+  emulated:
+    name: linux-${{ matrix.arch }} (QEMU)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: armv7, platform: linux/arm/v7 }
+          - { arch: i386, platform: linux/386 }
+          - { arch: riscv64, platform: linux/riscv64 }
+          - { arch: ppc64le, platform: linux/ppc64le }
+          - { arch: s390x, platform: linux/s390x }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+
+      - name: Build, test and package
+        env:
+          ARCH: ${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          docker run --rm --platform "$PLATFORM" -e ARCH -v "$PWD":/src -w /src debian:trixie bash -euxc '
+            apt-get update
+            apt-get install -y --no-install-recommends cmake g++ make libreadline-dev
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+            cmake --build build -j "$(nproc)"
+            ctest --test-dir build --output-on-failure
+            DESTDIR=/src/stage cmake --install build
+            tar -C /src/stage/usr/local -czf "/src/mindstone-linux-$ARCH.tar.gz" .
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mindstone-linux-${{ matrix.arch }}
+          path: mindstone-linux-${{ matrix.arch }}.tar.gz
+
+  sanitizers:
+    name: sanitizers (ASan + UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

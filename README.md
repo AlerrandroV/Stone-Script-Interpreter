@@ -1,5 +1,7 @@
 # Stone Script Interpreter
 
+[![CI](https://github.com/AlerrandroV/Stone-Script-Interpreter/actions/workflows/ci.yml/badge.svg)](https://github.com/AlerrandroV/Stone-Script-Interpreter/actions/workflows/ci.yml)
+
 Interpretador independente, em C++17, para a linguagem StoneScript do
 Stone Story RPG. O programa se chama `mindstone`: ele roda scripts no terminal
 e tem um console interativo.
@@ -34,6 +36,20 @@ adicionar ao `~/.bashrc`. Outras opções:
 ./install.sh --uninstall           # remove (os dados salvos pelos jogos ficam)
 ./install.sh --help
 ```
+
+### Binários prontos
+
+Cada execução do CI compila e testa o `mindstone` em várias arquiteturas e
+guarda os binários por 90 dias (aba **Actions** > execução > **Artifacts**):
+
+| Sistema | Arquiteturas |
+|---|---|
+| Linux | x86_64, arm64, armv7, i386, riscv64, ppc64le, s390x |
+| macOS | arm64 (Apple Silicon), x86_64 (Intel) |
+
+Cada arquivo `.tar.gz` contém `bin/mindstone`, os exemplos e a documentação.
+Os binários de Linux precisam da glibc e da readline instaladas no sistema
+(x86_64 e arm64 foram compilados no Ubuntu 24.04; os demais no Debian 13).
 
 ### Compilar sem instalar
 

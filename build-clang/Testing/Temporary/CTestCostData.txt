@@ -1,0 +1,13 @@
+source 1 0.00476571
+lexer 1 0.00282966
+parser 1 0.00448859
+interpreter 1 0.00954539
+runtime 1 0.00718825
+script_art 1 0.00356119
+script_collections 1 0.00331998
+script_farming 1 0.00341005
+script_objects 1 0.00285652
+script_rogue 1 0.00356825
+example_hello 1 0.00379943
+example_snake 1 0.00686367
+---
