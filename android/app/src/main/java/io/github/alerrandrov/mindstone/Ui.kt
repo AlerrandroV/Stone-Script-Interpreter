@@ -1,0 +1,66 @@
+package io.github.alerrandrov.mindstone
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Typeface
+import android.os.Build
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.widget.TextView
+import android.widget.Toolbar
+import kotlin.math.roundToInt
+
+fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
+fun Context.color(id: Int): Int = getColor(id)
+
+/**
+ * Draws behind the system bars on Android 11+ and pads [root] so nothing
+ * hides under them (Android 15+ always draws edge to edge). With [withIme],
+ * the keyboard height is included so the editor shrinks instead of being
+ * covered.
+ */
+fun Activity.fitSystemBars(root: View, withIme: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    drawBehindSystemBars()
+    root.setOnApplyWindowInsetsListener { v, insets ->
+        var types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        if (withIme) types = types or WindowInsets.Type.ime()
+        val i = insets.getInsets(types)
+        v.setPadding(i.left, i.top, i.right, i.bottom)
+        WindowInsets.CONSUMED
+    }
+}
+
+/** Android 11-14 need opting in; Android 15+ always draws behind the bars. */
+@Suppress("DEPRECATION")
+fun Activity.drawBehindSystemBars() {
+    if (Build.VERSION.SDK_INT in Build.VERSION_CODES.R until Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        window.setDecorFitsSystemWindows(false)
+    }
+}
+
+fun Activity.makeToolbar(title: String): Toolbar = Toolbar(this).apply {
+    this.title = title
+    setTitleTextColor(color(R.color.text))
+    setBackgroundColor(color(R.color.bar))
+}
+
+/** A flat text button used in bars. */
+fun Context.barButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+    text = label
+    typeface = Typeface.MONOSPACE
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+    setTextColor(color(R.color.text))
+    gravity = Gravity.CENTER
+    minWidth = dp(44)
+    setPadding(dp(10), dp(8), dp(10), dp(8))
+    isClickable = true
+    isFocusable = false
+    val outValue = TypedValue()
+    context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+    setBackgroundResource(outValue.resourceId)
+    setOnClickListener { onClick() }
+}

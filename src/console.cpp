@@ -8,6 +8,7 @@
 
 #include "stone/parser.hpp"
 #include "stone/source.hpp"
+#include "stone/terminal_runner.hpp"
 
 #ifdef MINDSTONE_HAVE_READLINE
 #include <readline/history.h>
@@ -242,7 +243,7 @@ private:
             diags.print(std::cout);
             return;
         }
-        game.run_terminal();
+        run_in_terminal(game);
     }
 
     std::vector<ExprPtr> keep_;

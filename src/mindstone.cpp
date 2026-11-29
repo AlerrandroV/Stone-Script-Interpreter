@@ -12,6 +12,7 @@
 #include "stone/parser.hpp"
 #include "stone/runtime.hpp"
 #include "stone/source.hpp"
+#include "stone/terminal_runner.hpp"
 
 using namespace stone;
 
@@ -172,5 +173,5 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (frames >= 0) return rt.run_headless(frames, presses, std::cout, std::cerr);
-    return rt.run_terminal();
+    return run_in_terminal(rt);
 }

@@ -1,1 +1,12 @@
 build*/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/app/.cxx/
+android/app/build/
+android/build/
+*.jks
+*.keystore
+*.base64.txt

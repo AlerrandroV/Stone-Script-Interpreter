@@ -1,0 +1,99 @@
+plugins {
+    id("com.android.application")
+}
+
+// The version code must grow with every release, or Android refuses the
+// update. CI passes its run number; local builds use 1.
+val ciVersionCode = System.getenv("MINDSTONE_VERSION_CODE")?.toIntOrNull()
+val baseVersionName = "0.1.0"
+
+// The release key. The same key must sign every release, or the app cannot
+// be updated without uninstalling it first. See android/README.md.
+val releaseKeystore = System.getenv("MINDSTONE_KEYSTORE")?.takeIf { it.isNotBlank() }
+
+// The examples from the repository ship inside the app, under assets/examples.
+abstract class CopyExamples : DefaultTask() {
+    @get:InputFiles
+    abstract val examples: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().asFile.resolve("examples")
+        target.deleteRecursively()
+        target.mkdirs()
+        examples.files.forEach { it.copyTo(target.resolve(it.name)) }
+    }
+}
+
+val copyExamples = tasks.register<CopyExamples>("copyExamples") {
+    examples.from(fileTree(rootDir.resolve("../examples")) { include("*.ss") })
+}
+
+android {
+    namespace = "io.github.alerrandrov.mindstone"
+    compileSdk = 36
+
+    defaultConfig {
+        // Never change: together with the signing key it identifies the app.
+        applicationId = "io.github.alerrandrov.mindstone"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = ciVersionCode ?: 1
+        versionName = if (ciVersionCode != null) "$baseVersionName.$ciVersionCode" else baseVersionName
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=c++_static")
+            }
+        }
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("MINDSTONE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MINDSTONE_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "mindstone"
+                keyPassword = System.getenv("MINDSTONE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: System.getenv("MINDSTONE_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
+        }
+        debug {
+            // Installs next to the signed app instead of clashing with it.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyExamples, CopyExamples::outputDir)
+    }
+}

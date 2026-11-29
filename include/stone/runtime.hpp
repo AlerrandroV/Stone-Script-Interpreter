@@ -27,7 +27,6 @@ class Keys {
 public:
     static constexpr int kCount = 10;
     static const char* name(int action);
-    static int action_for_key(int key);  // -1 if the key is not bound
 
     void press(int action, double now, bool repeat);
     void release(int action);
@@ -36,6 +35,9 @@ public:
     void update(double now);
     void end_frame();  // clears the Begin/End flags
     std::string text() const;
+    // Touch screens, gamepads and real keyboards report every release, so
+    // there is nothing to guess (SPEC 15.3).
+    void set_precise(bool p) { all_precise_ = p; }
 
 private:
     // Auto-repeat starts 250-600 ms after a key goes down on common systems,
@@ -49,6 +51,7 @@ private:
         double last = 0;
     };
     State s_[kCount];
+    bool all_precise_ = false;
 };
 
 // Runs a script frame by frame and draws it: the host for `mindstone`.
@@ -70,7 +73,6 @@ public:
     ~Runtime() override;
 
     bool load_file(const std::string& path, Diagnostics& diags);
-    int run_terminal();
     int run_headless(long frames, const std::vector<Press>& presses, std::ostream& out, std::ostream& err);
 
     void step();  // runs one frame and composes the screen
@@ -82,6 +84,10 @@ public:
     long frame() const { return frame_; }
     void next_frame() { ++frame_; }
     void record_error(const RuntimeError& e);
+    const std::string& last_error() const { return last_error_; }
+    Keys& keys() { return keys_; }
+    bool quit_requested() const { return quit_; }  // loc.Leave() or the user
+    void request_quit() { quit_ = true; }
 
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
     void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) override;

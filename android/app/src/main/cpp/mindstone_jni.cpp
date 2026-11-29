@@ -1,0 +1,219 @@
+// JNI bridge between the Android app (NativeEngine.kt) and the interpreter.
+#include <jni.h>
+
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "stone/color.hpp"
+#include "stone/parser.hpp"
+#include "stone/runtime.hpp"
+#include "stone/source.hpp"
+
+namespace {
+
+// One running script. The game thread steps it while the UI thread sends
+// key presses, so every call takes the mutex.
+struct Engine {
+    std::mutex mutex;
+    std::unique_ptr<stone::Runtime> rt;
+    std::string load_errors;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+
+    double now() const {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    }
+};
+
+Engine* engine(jlong handle) { return reinterpret_cast<Engine*>(handle); }
+
+// JNI's "modified UTF-8" encodes characters outside the BMP differently from
+// real UTF-8, so text goes through UTF-16 instead.
+std::string to_utf8(JNIEnv* env, jstring s) {
+    if (!s) return {};
+    const jsize len = env->GetStringLength(s);
+    const jchar* chars = env->GetStringChars(s, nullptr);
+    std::string out;
+    out.reserve(static_cast<std::size_t>(len));
+    for (jsize i = 0; i < len; ++i) {
+        char32_t c = chars[i];
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < len && chars[i + 1] >= 0xDC00 && chars[i + 1] <= 0xDFFF) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (chars[i + 1] - 0xDC00);
+            ++i;
+        }
+        stone::utf8_append(out, c);
+    }
+    env->ReleaseStringChars(s, chars);
+    return out;
+}
+
+jstring to_jstring(JNIEnv* env, const std::string& s) {
+    std::vector<jchar> utf16;
+    for (char32_t c : stone::utf8_decode(s)) {
+        if (c >= 0x10000) {
+            c -= 0x10000;
+            utf16.push_back(static_cast<jchar>(0xD800 + (c >> 10)));
+            utf16.push_back(static_cast<jchar>(0xDC00 + (c & 0x3FF)));
+        } else {
+            utf16.push_back(static_cast<jchar>(c));
+        }
+    }
+    return env->NewString(utf16.data(), static_cast<jsize>(utf16.size()));
+}
+
+jint argb(stone::Rgb c) {
+    return static_cast<jint>(0xFF000000u | (static_cast<unsigned>(c.r) << 16) | (static_cast<unsigned>(c.g) << 8) | c.b);
+}
+
+std::string format_diagnostics(const stone::Diagnostics& d) {
+    std::string out;
+    for (const auto& item : d.items()) {
+        out += std::to_string(item.loc.line) + "\t" + std::to_string(item.loc.col) + "\t" + item.message + "\n";
+    }
+    return out;
+}
+
+// Indexes for configInt (keep in sync with NativeEngine.kt).
+enum ConfigKey { kFps = 0, kWidth = 1, kHeight = 2, kVertical = 3, kBorder = 4 };
+
+} // namespace
+
+extern "C" {
+
+JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create(JNIEnv* env, jclass, jstring path,
+                                                                                   jstring scripts_dir,
+                                                                                   jstring storage_dir) {
+    auto* e = new Engine;
+    try {
+        stone::Runtime::Options o;
+        o.search_paths.push_back(to_utf8(env, scripts_dir));
+        o.storage_dir = to_utf8(env, storage_dir);
+        e->rt = std::make_unique<stone::Runtime>(o);
+        e->rt->keys().set_precise(true);  // touch and gamepads report releases
+        const std::string file = to_utf8(env, path);
+        stone::Diagnostics diags(file.substr(file.find_last_of('/') + 1));
+        if (!e->rt->load_file(file, diags)) e->load_errors = format_diagnostics(diags);
+    } catch (const std::exception& ex) {
+        e->load_errors = std::string("0\t0\t") + ex.what() + "\n";
+    }
+    return reinterpret_cast<jlong>(e);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_destroy(JNIEnv*, jclass, jlong handle) {
+    delete engine(handle);
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_loadErrors(JNIEnv* env, jclass,
+                                                                                       jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    return to_jstring(env, e->load_errors);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_step(JNIEnv*, jclass, jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    if (!e->load_errors.empty()) return;
+    try {
+        e->rt->step();
+    } catch (const std::exception&) {
+        // Script errors are caught inside step(); anything else stops the game.
+        e->rt->request_quit();
+    }
+}
+
+// Returns [width, height, background ARGB (0 = default), 0, then for each
+// cell: code point, foreground ARGB, background ARGB (0 = none)].
+JNIEXPORT jintArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_frame(JNIEnv* env, jclass,
+                                                                                    jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    const stone::Screen& s = e->rt->screen();
+    const int w = s.width(), h = s.height();
+    std::vector<jint> data(static_cast<std::size_t>(4 + w * h * 3));
+    data[0] = w;
+    data[1] = h;
+    auto bg = stone::parse_rgb(e->rt->config().background);
+    data[2] = bg && !e->rt->config().background.empty() ? argb(*bg) : 0;
+    data[3] = 0;
+    std::size_t i = 4;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const stone::Cell& c = s.at(x, y);
+            data[i++] = static_cast<jint>(c.ch);
+            data[i++] = argb(c.fg);
+            data[i++] = c.has_bg ? argb(c.bg) : 0;
+        }
+    }
+    jintArray out = env->NewIntArray(static_cast<jsize>(data.size()));
+    env->SetIntArrayRegion(out, 0, static_cast<jsize>(data.size()), data.data());
+    return out;
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_press(JNIEnv*, jclass, jlong handle,
+                                                                               jint action) {
+    Engine* e = engine(handle);
+    if (action < 0 || action >= stone::Keys::kCount) return;
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->keys().press(action, e->now(), false);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_release(JNIEnv*, jclass, jlong handle,
+                                                                                 jint action) {
+    Engine* e = engine(handle);
+    if (action < 0 || action >= stone::Keys::kCount) return;
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->keys().release(action);
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_lastError(JNIEnv* env, jclass,
+                                                                                      jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    return to_jstring(env, e->rt->last_error());
+}
+
+JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_quitRequested(JNIEnv*, jclass,
+                                                                                           jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    return e->rt->quit_requested() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_configInt(JNIEnv*, jclass, jlong handle,
+                                                                                   jint key) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    const stone::RuntimeConfig& c = e->rt->config();
+    switch (key) {
+        case kFps: return c.fps;
+        case kWidth: return c.width;
+        case kHeight: return c.height;
+        case kVertical: return c.orientation == "vertical" ? 1 : 0;
+        case kBorder: return c.border ? 1 : 0;
+        default: return 0;
+    }
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_title(JNIEnv* env, jclass,
+                                                                                  jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    return to_jstring(env, e->rt->config().title);
+}
+
+// Syntax check for the editor: one "line\tcol\tmessage" per error.
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_check(JNIEnv* env, jclass,
+                                                                                  jstring source) {
+    stone::Diagnostics diags("script");
+    try {
+        stone::parse_source(to_utf8(env, source), diags);
+    } catch (const std::exception& ex) {
+        return to_jstring(env, std::string("0\t0\t") + ex.what() + "\n");
+    }
+    return to_jstring(env, format_diagnostics(diags));
+}
+
+} // extern "C"

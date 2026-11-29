@@ -1,15 +1,12 @@
 #include "stone/runtime.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <ctime>
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <thread>
 
 #include "stone/natives.hpp"
-#include "stone/terminal.hpp"
 
 namespace stone {
 
@@ -22,22 +19,6 @@ const char* const kActionNames[Keys::kCount] = {
 }
 
 const char* Keys::name(int action) { return kActionNames[action]; }
-
-int Keys::action_for_key(int key) {
-    switch (key) {
-        case kKeyLeft: case 'a': return 0;
-        case kKeyRight: case 'd': return 1;
-        case kKeyUp: case 'w': return 2;
-        case kKeyDown: case 's': return 3;
-        case kKeyEnter: case ' ': return 4;
-        case 'x': return 5;
-        case 'q': return 6;
-        case 'e': return 7;
-        case 'z': return 8;
-        case 'c': return 9;
-        default: return -1;
-    }
-}
 
 void Keys::press(int a, double now, bool repeat) {
     State& k = s_[a];
@@ -66,6 +47,7 @@ void Keys::release(int a) {
 }
 
 void Keys::update(double now) {
+    if (all_precise_) return;
     for (State& k : s_) {
         if (!k.held || k.precise) continue;
         // Before auto-repeat starts there is a pause of up to ~0.6 s.
@@ -486,60 +468,6 @@ int Runtime::run_headless(long frames, const std::vector<Press>& presses, std::o
     out << final_.text();
     for (const auto& e : errors_) err << e << '\n';
     return errors_.empty() ? 0 : 1;
-}
-
-int Runtime::run_terminal() {
-    Terminal term;
-    if (!term.open()) {
-        std::cerr << "mindstone: this needs an interactive terminal (use --frames N to run without one)\n";
-        return 1;
-    }
-    Renderer renderer;
-    std::string title;
-    using clock = std::chrono::steady_clock;
-    const auto start = clock::now();
-    auto next = start;
-    while (!quit_) {
-        const double now = std::chrono::duration<double>(clock::now() - start).count();
-        for (const auto& ev : term.poll()) {
-            if (ev.key == kKeyEscape || ev.key == kKeyCtrlC) {
-                quit_ = true;
-                break;
-            }
-            int a = Keys::action_for_key(ev.key);
-            if (a < 0) continue;
-            if (ev.type == KeyEvent::Release) keys_.release(a);
-            else keys_.press(a, now, ev.type == KeyEvent::Repeat);
-        }
-        if (quit_) break;
-        keys_.update(now);
-        if (term.take_resized()) renderer.invalidate();
-
-        step();
-
-        if (cfg_.title != title) {
-            title = cfg_.title;
-            term.set_title(title);
-        }
-        Renderer::Layout layout;
-        term.size(layout.cols, layout.rows);
-        layout.border = cfg_.border;
-        layout.background = cfg_.background;
-        std::string status = last_error_.empty() ? "Esc: sair  ·  setas/WASD  ·  Enter/Espaço  ·  x z c q e"
-                                                 : "erro: " + last_error_;
-        term.write(renderer.render(final_, layout, status, term.truecolor()));
-
-        next += std::chrono::microseconds(1000000 / std::max(1, cfg_.fps));
-        const auto now_tp = clock::now();
-        if (next < now_tp) next = now_tp;  // running late: do not try to catch up
-        std::this_thread::sleep_until(next);
-    }
-    term.close();
-    if (!errors_.empty()) {
-        std::cerr << "mindstone: " << errors_.size() << " runtime error(s):\n";
-        for (const auto& e : errors_) std::cerr << "  " << e << '\n';
-    }
-    return 0;
 }
 
 } // namespace stone

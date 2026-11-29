@@ -178,6 +178,15 @@ void key_timing() {
     p.end_frame();
     p.update(9.0);  // held for seconds: still held
     CHECK_EQ(p.text(), std::string("right"));
+    // Touch and gamepads: precise from the very first press.
+    Keys t;
+    t.set_precise(true);
+    t.press(4, 0.0, false);
+    t.end_frame();
+    t.update(5.0);
+    CHECK_EQ(t.text(), std::string("primary"));
+    t.release(4);
+    CHECK_EQ(t.text(), std::string("primaryEnd"));
 }
 
 } // namespace

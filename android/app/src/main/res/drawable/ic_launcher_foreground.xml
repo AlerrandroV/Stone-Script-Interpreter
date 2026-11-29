@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A stone with a command prompt on it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#7E8498" android:pathData="M38,34 L66,30 L80,48 L74,74 L44,80 L28,60 Z" />
+    <path android:fillColor="#A3A9BC" android:pathData="M38,34 L66,30 L60,44 L42,47 Z" />
+    <path android:fillColor="#666B7D" android:pathData="M74,74 L44,80 L50,70 L70,66 Z" />
+    <path
+        android:pathData="M42,52 L51,59 L42,66"
+        android:strokeColor="#4FC3F7"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M56,66 L66,66"
+        android:strokeColor="#4FC3F7"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+</vector>

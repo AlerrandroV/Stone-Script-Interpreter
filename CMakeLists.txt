@@ -8,10 +8,13 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_library(stone_core
+# OFF builds only the portable core (the Android app uses this).
+option(MINDSTONE_BUILD_CLI "Build the mindstone command-line tool and the tests" ON)
+
+# The language and the frame-based runtime: no terminal, no readline.
+add_library(stone_core STATIC
   src/ast_dump.cpp
   src/color.cpp
-  src/console.cpp
   src/diagnostic.cpp
   src/interpreter.cpp
   src/lexer.cpp
@@ -21,26 +24,39 @@ add_library(stone_core
   src/screen.cpp
   src/source.cpp
   src/storage.cpp
-  src/terminal.cpp
   src/value.cpp
 )
-target_include_directories(stone_core PUBLIC include)
+target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(stone_core PRIVATE -Wall -Wextra -Wpedantic)
+set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+if(NOT MINDSTONE_BUILD_CLI)
+  return()
+endif()
+
+# Terminal I/O and the interactive console.
+add_library(stone_cli STATIC
+  src/console.cpp
+  src/terminal.cpp
+  src/terminal_runner.cpp
+)
+target_link_libraries(stone_cli PUBLIC stone_core)
+target_compile_options(stone_cli PRIVATE -Wall -Wextra -Wpedantic)
 
 # The console uses GNU readline for history and line editing when available.
 find_path(READLINE_INCLUDE_DIR readline/readline.h)
 find_library(READLINE_LIBRARY readline)
 if(READLINE_INCLUDE_DIR AND READLINE_LIBRARY)
-  target_compile_definitions(stone_core PRIVATE MINDSTONE_HAVE_READLINE)
-  target_include_directories(stone_core PRIVATE ${READLINE_INCLUDE_DIR})
-  target_link_libraries(stone_core PUBLIC ${READLINE_LIBRARY})
+  target_compile_definitions(stone_cli PRIVATE MINDSTONE_HAVE_READLINE)
+  target_include_directories(stone_cli PRIVATE ${READLINE_INCLUDE_DIR})
+  target_link_libraries(stone_cli PUBLIC ${READLINE_LIBRARY})
   message(STATUS "mindstone: console with readline")
 else()
   message(STATUS "mindstone: readline not found, console uses basic line input")
 endif()
 
 add_executable(mindstone src/mindstone.cpp)
-target_link_libraries(mindstone PRIVATE stone_core)
+target_link_libraries(mindstone PRIVATE stone_cli)
 
 include(GNUInstallDirs)
 install(TARGETS mindstone RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

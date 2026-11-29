@@ -1,0 +1,111 @@
+# MindStone para Android
+
+App com editor e interpretador de StoneScript. Ele usa o mesmo núcleo C++ do
+`mindstone` de terminal (via NDK/JNI), então os scripts se comportam igual nos
+dois.
+
+- **Lista de scripts**: criar, importar, renomear, duplicar, salvar cópia,
+  compartilhar e apagar. Os exemplos do repositório vêm instalados.
+- **Editor**: cores de sintaxe, números de linha, indentação automática,
+  desfazer/refazer, barra com os símbolos difíceis de digitar no celular e
+  verificação de erros enquanto você digita (toque na barra de status para ir
+  ao erro).
+- **Jogo**: tela cheia, controles na tela, teclado físico e gamepad. A
+  orientação segue `config.orientation`.
+
+Android 7.0 ou mais novo (API 24).
+
+## Controles
+
+| Ação | Na tela | Teclado | Gamepad |
+|---|---|---|---|
+| `left` `right` `up` `down` | ◀ ▶ ▲ ▼ | setas ou WASD | direcional |
+| `primary` | A | Enter, Espaço | A |
+| `back` | B | X | B |
+| `ability1`, `ability2` | 1, 2 | Q, E | X, Y |
+| `bumpL`, `bumpR` | L, R | Z, C | L1, R1 |
+
+O botão Voltar do Android sai do jogo. `loc.Leave()` também.
+
+## Assinatura fixa (para atualizar sem desinstalar)
+
+O Android só instala uma versão nova por cima da antiga se as duas forem
+assinadas com **a mesma chave** e tiverem o mesmo ID (`io.github.alerrandrov.mindstone`).
+Por isso o projeto usa uma chave de release única, guardada nos *Secrets* do
+GitHub. O CI assina todo APK de release com ela.
+
+### Criar a chave (uma vez só)
+
+Na sua máquina, com um JDK instalado:
+
+```sh
+android/tools/create-release-key.sh ~/chaves/mindstone-release.jks
+```
+
+O script pede uma senha, cria a chave e mostra o que cadastrar no GitHub:
+
+| Secret | Valor |
+|---|---|
+| `MINDSTONE_KEYSTORE_BASE64` | conteúdo do arquivo `.base64.txt` gerado |
+| `MINDSTONE_KEYSTORE_PASSWORD` | a senha |
+
+Cadastre em **Settings > Secrets and variables > Actions > New repository
+secret**, ou com o GitHub CLI:
+
+```sh
+gh secret set MINDSTONE_KEYSTORE_BASE64 < ~/chaves/mindstone-release.jks.base64.txt
+gh secret set MINDSTONE_KEYSTORE_PASSWORD
+```
+
+Depois apague o `.base64.txt` e **faça backup do `.jks` e da senha**. Sem
+eles, não há como publicar atualizações: quem tem o app instalado teria que
+desinstalar (perdendo os scripts) para instalar a versão nova.
+
+Opcionais, só se você usar uma chave criada de outro jeito:
+`MINDSTONE_KEY_ALIAS` (padrão `mindstone`) e `MINDSTONE_KEY_PASSWORD`
+(padrão: a mesma senha da keystore).
+
+### Como o CI usa a chave
+
+O workflow `.github/workflows/android.yml`:
+
+- Em push na `main` e em execuções manuais, gera o APK de release assinado
+  com a chave fixa e o APK de depuração.
+- Em pull requests, gera só o APK de depuração. A chave nunca fica disponível
+  para código que ainda não foi aceito.
+- Mostra no resumo da execução a impressão digital SHA-256 do certificado.
+  Ela tem que ser sempre a mesma.
+- Usa o número da execução como `versionCode`, que precisa crescer a cada
+  versão. Não renomeie o arquivo do workflow, ou a contagem recomeça.
+
+Os APKs ficam em **Actions > execução > Artifacts**:
+
+- `mindstone-0.1.0.N.apk`: versão assinada, que atualiza por cima da anterior.
+- `mindstone-debug-N.apk`: versão de depuração. Ela usa outro ID
+  (`…mindstone.debug`), então é instalada ao lado da versão normal, sem
+  conflito.
+
+## Compilar localmente
+
+Precisa do JDK 17+ e do Android SDK (o Gradle baixa o NDK e a plataforma
+sozinho).
+
+```sh
+cd android
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # caminho do seu SDK
+./gradlew assembleDebug
+# APK em app/build/outputs/apk/debug/
+```
+
+Para um APK de release assinado localmente:
+
+```sh
+export MINDSTONE_KEYSTORE=~/chaves/mindstone-release.jks
+export MINDSTONE_KEYSTORE_PASSWORD='sua senha'
+./gradlew assembleRelease
+```
+
+## Onde ficam os dados
+
+Os scripts e o `storage` ficam na área privada do app e entram no backup
+automático do Android. Use **Salvar cópia em…** para tirar um script do app.

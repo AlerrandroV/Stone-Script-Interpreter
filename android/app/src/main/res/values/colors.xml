@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#16161E</color>
+    <color name="bar">#1F1F2B</color>
+    <color name="gutter">#1B1B25</color>
+    <color name="text">#E6E6F0</color>
+    <color name="text_dim">#8A8AA0</color>
+    <color name="accent">#4FC3F7</color>
+    <color name="selection">#40508CC8</color>
+    <color name="error">#FF6B6B</color>
+    <color name="ok">#7CD992</color>
+    <color name="game_background">#000000</color>
+    <color name="pad">#33FFFFFF</color>
+    <color name="pad_down">#884FC3F7</color>
+
+    <color name="syn_keyword">#C792EA</color>
+    <color name="syn_command">#82AAFF</color>
+    <color name="syn_string">#C3E88D</color>
+    <color name="syn_number">#F78C6C</color>
+    <color name="syn_comment">#6A737D</color>
+    <color name="syn_operator">#FFCB6B</color>
+    <color name="syn_print">#B8C0D8</color>
+    <color name="syn_interp">#89DDFF</color>
+    <color name="syn_color">#F07178</color>
+    <color name="syn_ascii">#A6ACCD</color>
+
+    <color name="ic_launcher_background">#1E1E2E</color>
+</resources>

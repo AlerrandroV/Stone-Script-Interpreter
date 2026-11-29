@@ -115,6 +115,16 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 ./build/mindstone --frames 40 --press 10:down examples/snake.ss
 ```
 
+## App para Android
+
+A pasta [`android/`](android/README.md) tem o app MindStone: editor com cores
+de sintaxe e verificação de erros, lista de scripts e tela de jogo com
+controles na tela. Ele usa o mesmo núcleo C++ do `mindstone`.
+
+O CI gera o APK a cada push na `main`. Para que cada versão nova atualize por
+cima da anterior, o APK é assinado sempre com a mesma chave; veja como criá-la
+em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-desinstalar).
+
 ## Limitações conhecidas
 
 - O estado de combate do jogo (`hp`, `foe`, `item`…) não existe fora do
@@ -132,4 +142,4 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 - [x] Interpretador e biblioteca padrão
 - [x] Runtime de terminal e console (`mindstone`)
 - [ ] `ui` e namespaces específicos do jogo
-- [ ] Versão para celular (APK)
+- [x] App para Android (`android/`)

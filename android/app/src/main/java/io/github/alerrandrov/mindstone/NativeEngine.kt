@@ -1,0 +1,74 @@
+package io.github.alerrandrov.mindstone
+
+/** Bridge to the C++ interpreter (app/src/main/cpp/mindstone_jni.cpp). */
+object NativeEngine {
+    init {
+        System.loadLibrary("mindstone_jni")
+    }
+
+    // configInt keys; keep in sync with mindstone_jni.cpp.
+    const val CFG_FPS = 0
+    const val CFG_WIDTH = 1
+    const val CFG_HEIGHT = 2
+    const val CFG_VERTICAL = 3
+    const val CFG_BORDER = 4
+
+    // The ten input actions, in the interpreter's order (SPEC 15.3).
+    const val LEFT = 0
+    const val RIGHT = 1
+    const val UP = 2
+    const val DOWN = 3
+    const val PRIMARY = 4
+    const val BACK = 5
+    const val ABILITY1 = 6
+    const val ABILITY2 = 7
+    const val BUMP_L = 8
+    const val BUMP_R = 9
+
+    @JvmStatic external fun create(path: String, scriptsDir: String, storageDir: String): Long
+    @JvmStatic external fun destroy(handle: Long)
+    @JvmStatic external fun loadErrors(handle: Long): String
+    @JvmStatic external fun step(handle: Long)
+    @JvmStatic external fun frame(handle: Long): IntArray
+    @JvmStatic external fun press(handle: Long, action: Int)
+    @JvmStatic external fun release(handle: Long, action: Int)
+    @JvmStatic external fun lastError(handle: Long): String
+    @JvmStatic external fun quitRequested(handle: Long): Boolean
+    @JvmStatic external fun configInt(handle: Long, key: Int): Int
+    @JvmStatic external fun title(handle: Long): String
+    @JvmStatic external fun check(source: String): String
+}
+
+/** [col] counts UTF-8 bytes from 1, like the terminal tool's messages. */
+data class Diagnostic(val line: Int, val col: Int, val message: String)
+
+/** Converts a 1-based UTF-8 byte column into a 0-based index into [line]. */
+fun byteColumnToIndex(line: CharSequence, byteCol: Int): Int {
+    var bytes = 0
+    var i = 0
+    while (i < line.length && bytes < byteCol - 1) {
+        val cp = Character.codePointAt(line, i)
+        bytes += when {
+            cp < 0x80 -> 1
+            cp < 0x800 -> 2
+            cp < 0x10000 -> 3
+            else -> 4
+        }
+        i += Character.charCount(cp)
+    }
+    return i
+}
+
+/** Parses the "line\tcol\tmessage" lines produced by the native side. */
+fun parseDiagnostics(text: String): List<Diagnostic> =
+    text.lineSequence()
+        .filter { it.isNotBlank() }
+        .map { line ->
+            val parts = line.split('\t', limit = 3)
+            Diagnostic(
+                parts[0].toIntOrNull() ?: 0,
+                parts.getOrNull(1)?.toIntOrNull() ?: 0,
+                parts.getOrElse(2) { "" },
+            )
+        }
+        .toList()
