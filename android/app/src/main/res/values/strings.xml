@@ -6,7 +6,8 @@
     <string name="action_import">Importar</string>
     <string name="action_about">Sobre</string>
     <string name="action_run">Rodar</string>
-    <string name="action_run_short">▶</string>
+    <string name="action_undo">Desfazer</string>
+    <string name="action_redo">Refazer</string>
     <string name="action_rename">Renomear</string>
     <string name="action_duplicate">Duplicar</string>
     <string name="action_export">Salvar cópia em…</string>

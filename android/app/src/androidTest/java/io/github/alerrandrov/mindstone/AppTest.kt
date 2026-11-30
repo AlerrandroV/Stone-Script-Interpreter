@@ -42,6 +42,10 @@ class AppTest {
         File(context.filesDir, "scripts").deleteRecursively()
         context.getSharedPreferences("mindstone", Context.MODE_PRIVATE).edit().clear().commit()
         device.setOrientationNatural()
+        // Android shows "Viewing full screen" the first time an app hides
+        // the system bars, dimming everything behind it. Users dismiss it
+        // once; mark it as seen so it does not cover the game.
+        device.executeShellCommand("settings put secure immersive_mode_confirmations confirmed")
     }
 
     @After
@@ -151,7 +155,7 @@ class AppTest {
         find(By.textContains("comparisons cannot be chained"), "erro na barra de status")
         shot("04-editor-erro")
 
-        find(By.text("↶"), "desfazer").click()
+        find(By.desc("Desfazer"), "desfazer").click()
         find(By.textStartsWith("✓"), "sem erros depois de desfazer")
         val editor = find(By.clazz(EditText::class.java), "editor")
         assertTrue("undo did not restore the text: ${editor.text}", editor.text.contains("var x = 1"))

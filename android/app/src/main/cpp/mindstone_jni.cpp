@@ -1,5 +1,6 @@
 // JNI bridge between the Android app (NativeEngine.kt) and the interpreter.
 #include <jni.h>
+#include <unistd.h>
 
 #include <chrono>
 #include <memory>
@@ -88,7 +89,11 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
     auto* e = new Engine;
     try {
         stone::Runtime::Options o;
-        o.search_paths.push_back(to_utf8(env, scripts_dir));
+        const std::string scripts = to_utf8(env, scripts_dir);
+        // Error messages name files relative to the working directory, so
+        // this makes them read "game.ss:3:1: ..." instead of a full path.
+        if (chdir(scripts.c_str()) != 0) { /* keep full paths */ }
+        o.search_paths.push_back(scripts);
         o.storage_dir = to_utf8(env, storage_dir);
         e->rt = std::make_unique<stone::Runtime>(o);
         e->rt->keys().set_precise(true);  // touch and gamepads report releases
