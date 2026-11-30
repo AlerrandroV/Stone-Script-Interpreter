@@ -292,19 +292,20 @@ class AppTest {
 
     @Test
     fun editorTabIndentsAndCtrlZUndoes() {
-        writeScript("tab", "x\n")
+        val original = "var x = 1"
+        writeScript("tab", "$original\n")
         launch(EditorActivity::class.java, "tab.ss")
         find(By.textStartsWith("✓"), "editor sem erros")
         find(By.clazz(EditText::class.java), "editor").click()
         SystemClock.sleep(300)
         device.pressKeyCode(KeyEvent.KEYCODE_TAB)
         waitFor("dois espaços inseridos pelo Tab") {
-            find(By.clazz(EditText::class.java), "editor").text.replace("\n", "").length == 3
+            find(By.clazz(EditText::class.java), "editor").text.replace("\n", "").length == original.length + 2
         }
         shot("11-editor-tab")
         device.pressKeyCode(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
         waitFor("Ctrl+Z desfez o Tab") {
-            find(By.clazz(EditText::class.java), "editor").text.replace("\n", "") == "x"
+            find(By.clazz(EditText::class.java), "editor").text.replace("\n", "") == original
         }
     }
 
