@@ -21,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /**
  * Drives the real app on an emulator: lists, editor, games, rotation and
@@ -87,17 +88,35 @@ class AppTest {
 
     private fun appIsRunning() = device.hasObject(By.pkg(pkg))
 
-    /** Counts screen pixels matching [test]; proves the game really drew. */
-    private fun countPixels(test: (r: Int, g: Int, b: Int) -> Boolean): Int {
-        val bitmap: Bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return 0
-        var count = 0
+    /** Toolbar actions are shown in capitals by the theme ("NOVO"). */
+    private fun action(label: String): BySelector =
+        By.text(Pattern.compile(Pattern.quote(label), Pattern.CASE_INSENSITIVE))
+
+    /**
+     * Asserts that at least [min] screen pixels match [test], which proves
+     * the game really drew. On failure the analyzed image is saved too.
+     */
+    private fun assertPixels(what: String, min: Int, test: (r: Int, g: Int, b: Int) -> Boolean) {
+        val bitmap: Bitmap = instrumentation.uiAutomation.takeScreenshot()
+            ?: run { fail("$what: the screenshot failed"); return }
+        var matching = 0
+        var lit = 0
         for (y in 0 until bitmap.height step 2) {
             for (x in 0 until bitmap.width step 2) {
                 val c = bitmap.getPixel(x, y)
-                if (test(Color.red(c), Color.green(c), Color.blue(c))) count++
+                val r = Color.red(c)
+                val g = Color.green(c)
+                val b = Color.blue(c)
+                if (test(r, g, b)) matching++
+                if (r + g + b > 60) lit++
             }
         }
-        return count
+        if (matching < min) {
+            File(shots, "$prefix-FALHA-pixels-$what.png").outputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            fail("$what: $matching matching pixels (need $min); $lit non-black of ${bitmap.width / 2 * (bitmap.height / 2)} sampled; image ${bitmap.width}x${bitmap.height}")
+        }
     }
 
     private val yellow = { r: Int, g: Int, b: Int -> r > 200 && g > 200 && b < 90 }
@@ -111,7 +130,7 @@ class AppTest {
         find(By.text("snake.ss"), "exemplo snake.ss")
         shot("01-lista")
 
-        find(By.text("Novo"), "botão Novo").click()
+        find(action("Novo"), "botão Novo").click()
         find(By.text("Novo script"), "diálogo de novo script")
         shot("02-novo-script")
         find(By.res("android:id/button1"), "botão OK").click()
@@ -148,9 +167,8 @@ class AppTest {
         launch(GameActivity::class.java, "snake.ss")
         waitFor("tela em paisagem") { device.displayWidth > device.displayHeight }
         SystemClock.sleep(1500)
-        val drawn = countPixels(yellow)
-        assertTrue("the score text is not on screen ($drawn yellow pixels)", drawn > 5)
         shot("06-cobrinha")
+        assertPixels("placar-da-cobrinha", 6, yellow)
 
         find(By.desc("▼"), "botão ▼").click()
         SystemClock.sleep(800)
@@ -168,8 +186,8 @@ class AppTest {
         launch(GameActivity::class.java, "vertical.ss")
         waitFor("tela em retrato") { device.displayHeight > device.displayWidth }
         SystemClock.sleep(1000)
-        assertTrue("nothing drawn in portrait", countPixels(yellow) > 5)
         shot("08-jogo-vertical")
+        assertPixels("texto-em-retrato", 6, yellow)
     }
 
     @Test
@@ -178,9 +196,8 @@ class AppTest {
         launch(GameActivity::class.java, "erro.ss")
         SystemClock.sleep(2000)
         assertTrue("the app closed on a script error", appIsRunning())
-        val red = countPixels { r, g, b -> r > 200 && g in 60..150 && b in 60..150 }
-        assertTrue("the error message is not on screen ($red red pixels)", red > 5)
         shot("09-erro-de-execucao")
+        assertPixels("mensagem-de-erro", 6) { r, g, b -> r > 200 && g in 60..150 && b in 60..150 }
     }
 
     @Test
@@ -194,7 +211,8 @@ class AppTest {
 
     @Test
     fun locLeaveClosesTheGame() {
-        writeScript("sair", ">`1,1,saindo\n?time = 15\n  loc.Leave()\n")
+        // Three seconds at 30 fps: long enough to see the game open first.
+        writeScript("sair", ">`1,1,saindo\n?time = 90\n  loc.Leave()\n")
         launch(GameActivity::class.java, "sair.ss")
         assertTrue("loc.Leave() did not close the game", device.wait(Until.gone(By.pkg(pkg)), TIMEOUT))
     }
