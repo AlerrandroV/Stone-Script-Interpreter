@@ -135,7 +135,13 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 
+      # The script below writes tests-failed when the tests ran and failed.
+      # Without it, a failure means the emulator itself did not come up (a
+      # broken download or a boot timeout on the runner), so that case alone
+      # gets a second attempt. Failing tests are never retried.
       - name: Run the UI tests
+        id: ui
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -148,6 +154,27 @@ jobs:
           # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
           # on the emulator after the tests.
           script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+
+      - name: Run the UI tests (second attempt, emulator did not start)
+        if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') == ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: android
+          # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
+          # on the emulator after the tests.
+          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+
+      - name: Fail if the UI tests failed
+        if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') != ''
+        run: |
+          echo "::error::UI tests failed; see the emulator-api${{ matrix.api }} artifact"
+          exit 1
 
       - uses: actions/upload-artifact@v4
         if: always()
