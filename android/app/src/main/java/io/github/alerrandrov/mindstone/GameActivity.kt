@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -153,8 +154,21 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun runLoop() {
         var next = System.nanoTime()
+        var stepNanos = 0L
+        var frames = 0
+        var since = System.nanoTime()
         while (running) {
+            val started = System.nanoTime()
             NativeEngine.step(handle)
+            stepNanos += System.nanoTime() - started
+            // Every 5 s, log the real frame rate and the interpreter's share.
+            if (++frames == 150) {
+                val now = System.nanoTime()
+                Log.i(TAG, "%.1f fps, script %.2f ms/frame".format(150e9 / (now - since), stepNanos / 150e6))
+                frames = 0
+                stepNanos = 0
+                since = now
+            }
             val frame = NativeEngine.frame(handle)
             val error = NativeEngine.lastError(handle)
             val wantsVertical = NativeEngine.configInt(handle, NativeEngine.CFG_VERTICAL) == 1
@@ -205,5 +219,6 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
 
     companion object {
         const val EXTRA_NAME = "name"
+        private const val TAG = "mindstone"
     }
 }

@@ -12,6 +12,7 @@ import android.text.TextUtils
 import android.util.SparseArray
 import android.view.View
 import kotlin.math.min
+import kotlin.math.round
 
 /**
  * Draws the script's ASCII grid, scaled to fit while keeping the cell shape.
@@ -97,22 +98,29 @@ class GameView(context: Context) : View(context) {
             fillPaint.color = f[2]
             canvas.drawRect(originX, originY, originX + cellW * cols, originY + cellH * rows, fillPaint)
         }
-        var i = 4
         for (y in 0 until rows) {
+            val row = 4 + y * cols * 3
             val top = originY + y * cellH
-            for (x in 0 until cols) {
-                val cp = f[i]
-                val fg = f[i + 1]
-                val bg = f[i + 2]
-                i += 3
-                val left = originX + x * cellW
+            // Backgrounds: neighbouring cells of the same color become one
+            // rectangle, on whole pixels so no seams show between cells.
+            val rectTop = round(top)
+            val rectBottom = round(top + cellH)
+            var x = 0
+            while (x < cols) {
+                val bg = f[row + x * 3 + 2]
+                var end = x + 1
+                while (end < cols && f[row + end * 3 + 2] == bg) end++
                 if (bg != 0) {
                     fillPaint.color = bg
-                    canvas.drawRect(left, top, left + cellW, top + cellH, fillPaint)
+                    canvas.drawRect(round(originX + x * cellW), rectTop, round(originX + end * cellW), rectBottom, fillPaint)
                 }
+                x = end
+            }
+            for (cx in 0 until cols) {
+                val cp = f[row + cx * 3]
                 if (cp != ' '.code && cp > 0) {
-                    textPaint.color = fg
-                    canvas.drawText(glyph(cp), left, top + baseline, textPaint)
+                    textPaint.color = f[row + cx * 3 + 1]
+                    canvas.drawText(glyph(cp), originX + cx * cellW, top + baseline, textPaint)
                 }
             }
         }
