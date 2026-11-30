@@ -80,6 +80,7 @@ ctest --test-dir build
 ```sh
 ./build/mindstone                     # abre o console
 ./build/mindstone examples/snake.ss   # roda um jogo no terminal (Esc sai)
+./build/mindstone examples/cripta.ss  # tiro em primeira pessoa (terminal 120x37)
 ./build/mindstone --check jogo.ss     # só verifica a sintaxe
 ./build/mindstone --help              # todas as opções
 ```

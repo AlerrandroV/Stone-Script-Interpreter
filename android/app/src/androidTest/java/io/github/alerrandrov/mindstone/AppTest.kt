@@ -238,6 +238,26 @@ class AppTest {
     }
 
     @Test
+    fun criptaDrawsTheCorridorAndAnswersTheController() {
+        ScriptStore(context).installExamples()
+        launch(GameActivity::class.java, "cripta.ss")
+        waitFor("tela em paisagem") { device.displayWidth > device.displayHeight }
+        SystemClock.sleep(2000)
+        shot("12-cripta")
+        // The green health bar and the cyan crystal of the weapon.
+        assertPixels("barra-de-vida", 20) { r, g, b -> r < 120 && g > 190 && b in 80..150 }
+        assertPixels("arma", 10) { r, g, b -> r < 120 && g > 190 && b > 230 }
+
+        // Walk forward with the left stick and fire with R2.
+        gamepadAxes(MotionEvent.AXIS_Y to -1f, MotionEvent.AXIS_RTRIGGER to 1f)
+        SystemClock.sleep(1200)
+        gamepadAxes(MotionEvent.AXIS_Y to 0f, MotionEvent.AXIS_RTRIGGER to 0f)
+        SystemClock.sleep(300)
+        assertTrue("the game closed while playing", appIsRunning())
+        shot("13-cripta-andando")
+    }
+
+    @Test
     fun verticalGameRotatesToPortrait() {
         writeScript(
             "vertical",

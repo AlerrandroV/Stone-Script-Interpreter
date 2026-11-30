@@ -13,6 +13,12 @@ dois.
 - **Jogo**: tela cheia, com teclado físico e controle (sem botões na tela).
   A orientação segue `config.orientation`.
 
+Exemplos que vêm no app: `hello.ss`, `snake.ss` (cobrinha) e `cripta.ss`, um
+tiro em primeira pessoa com corredores, três fases e monstros, feito todo em
+StoneScript. Na Cripta: analógico esquerdo anda, direito vira, R2 atira, L1
+corre, Share mostra o mapa e Options pausa. No teclado: WASD ou setas, Espaço
+atira, Shift corre, Tab mostra o mapa e P pausa.
+
 Android 7.0 ou mais novo (API 24).
 
 ## Controles
@@ -128,7 +134,8 @@ export MINDSTONE_KEYSTORE_PASSWORD='sua senha'
 `app/src/androidTest` tem testes que usam o app de verdade com o UI
 Automator: lista de scripts, criação de script, editor (erro, desfazer, barra
 de símbolos, Tab, Ctrl+Z), jogos em paisagem e retrato, teclado e controle
-(botão, analógico, Esc e PS), erros de execução e de sintaxe, e `loc.Leave()`. Eles conferem os pixels da tela para garantir
+(botão, analógico, Esc e PS), erros de execução e de sintaxe, `loc.Leave()`
+e a Cripta (desenho e controle). Eles conferem os pixels da tela para garantir
 que o jogo desenhou, e salvam uma captura de cada etapa.
 
 O CI roda esses testes em emuladores com Android 7.0 (API 24), 11 (API 30) e
