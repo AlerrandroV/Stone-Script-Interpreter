@@ -43,6 +43,7 @@ android {
         targetSdk = 36
         versionCode = ciVersionCode ?: 1
         versionName = if (ciVersionCode != null) "$baseVersionName.$ciVersionCode" else baseVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
@@ -90,6 +91,14 @@ android {
             path = file("src/main/cpp/CMakeLists.txt")
         }
     }
+}
+
+// Only the UI tests use libraries; the app itself has no dependencies.
+dependencies {
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }
 
 androidComponents {

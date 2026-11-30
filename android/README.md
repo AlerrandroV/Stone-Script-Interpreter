@@ -107,6 +107,25 @@ export MINDSTONE_KEYSTORE_PASSWORD='sua senha'
 ./gradlew assembleRelease
 ```
 
+## Testes de interface
+
+`app/src/androidTest` tem testes que usam o app de verdade com o UI
+Automator: lista de scripts, criação de script, editor (erro, desfazer, barra
+de símbolos), jogos em paisagem e retrato, botões de toque, erros de execução
+e de sintaxe, e `loc.Leave()`. Eles conferem os pixels da tela para garantir
+que o jogo desenhou, e salvam uma captura de cada etapa.
+
+O CI roda esses testes em emuladores com Android 7.0 (API 24), 11 (API 30) e
+16 (API 36). As capturas, o logcat e o relatório ficam em **Actions >
+execução > Artifacts** (`emulator-api24`, `emulator-api30`, `emulator-api36`).
+
+Para rodar num aparelho ou emulador conectado:
+
+```sh
+cd android
+./gradlew connectedDebugAndroidTest
+```
+
 ## Onde ficam os dados
 
 Os scripts e o `storage` ficam na área privada do app e entram no backup
