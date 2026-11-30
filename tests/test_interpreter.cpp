@@ -261,13 +261,21 @@ void error_file_names() {
     register_stdlib(in);
     Diagnostics d(main);
     auto inst = in.load_main(main, "Boom()\n", d);
-    std::string file;
-    try {
-        in.run_frame(*inst);
-    } catch (const RuntimeError& e) {
-        file = e.file;
-    }
-    CHECK_EQ(file, std::string("game.ss"));
+    auto error_file = [&] {
+        try {
+            in.run_frame(*inst);
+        } catch (const RuntimeError& e) {
+            return e.file;
+        }
+        return std::string("(no error)");
+    };
+    CHECK_EQ(error_file(), std::string("game.ss"));
+    // Android apps run with "/" as the working directory.
+    const fs::path saved = fs::current_path();
+    fs::current_path("/");
+    std::string at_root = error_file();
+    fs::current_path(saved);
+    CHECK_EQ(at_root, std::string("game.ss"));
 }
 
 void storage() {

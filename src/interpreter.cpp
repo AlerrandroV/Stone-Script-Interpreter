@@ -184,8 +184,9 @@ const Module* Interpreter::current_module() const {
 }
 
 // Paths in error messages: relative to the working directory when the file
-// is under it (the terminal tool), else relative to the main script's folder
-// (the Android app, whose paths go through a symlinked /data/user/0).
+// is under it (the terminal tool), else relative to the main script's folder.
+// A working directory of "/" does not count: Android apps run there, and
+// every path would show up in full.
 std::string Interpreter::display_path(const Module& m) const {
     if (m.path.empty() || m.path[0] == '<') return m.path;
     auto relative_to = [&](const fs::path& base) -> std::string {
@@ -195,7 +196,9 @@ std::string Interpreter::display_path(const Module& m) const {
         return rel.string();
     };
     std::error_code ec;
-    std::string shown = relative_to(fs::current_path(ec));
+    const fs::path cwd = fs::current_path(ec);
+    std::string shown;
+    if (!ec && cwd != cwd.root_path()) shown = relative_to(cwd);
     if (shown.empty()) shown = relative_to(main_dir_);
     return shown.empty() ? m.path : shown;
 }
