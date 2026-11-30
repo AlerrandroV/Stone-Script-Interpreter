@@ -251,6 +251,25 @@ void imports() {
     CHECK(error_contains(run("import Bad", 1, main), "syntax error in 'Bad'"));
 }
 
+void error_file_names() {
+    // A script outside the working directory is named relative to its own
+    // folder, not with a long "../../" or absolute path.
+    TempDir dir;
+    std::string main = dir.write("sub/game.ss", "Boom()\n");
+    TestHost host;
+    Interpreter in(host, Interpreter::Options{});
+    register_stdlib(in);
+    Diagnostics d(main);
+    auto inst = in.load_main(main, "Boom()\n", d);
+    std::string file;
+    try {
+        in.run_frame(*inst);
+    } catch (const RuntimeError& e) {
+        file = e.file;
+    }
+    CHECK_EQ(file, std::string("game.ss"));
+}
+
 void storage() {
     TempDir dir;
     std::string store = (dir.path / "store").string();
@@ -317,6 +336,7 @@ int main() {
     types_and_text();
     errors_abort_one_frame();
     imports();
+    error_file_names();
     storage();
     stdlib();
     return finish("interpreter");

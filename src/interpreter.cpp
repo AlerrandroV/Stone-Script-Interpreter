@@ -183,12 +183,21 @@ const Module* Interpreter::current_module() const {
     return frames_.empty() ? nullptr : frames_.back().instance->module.get();
 }
 
+// Paths in error messages: relative to the working directory when the file
+// is under it (the terminal tool), else relative to the main script's folder
+// (the Android app, whose paths go through a symlinked /data/user/0).
 std::string Interpreter::display_path(const Module& m) const {
     if (m.path.empty() || m.path[0] == '<') return m.path;
+    auto relative_to = [&](const fs::path& base) -> std::string {
+        if (base.empty()) return {};
+        fs::path rel = fs::path(m.path).lexically_relative(base);
+        if (rel.empty() || rel.native().rfind("..", 0) == 0) return {};
+        return rel.string();
+    };
     std::error_code ec;
-    fs::path rel = fs::path(m.path).lexically_relative(fs::current_path(ec));
-    if (!ec && !rel.empty() && rel.native().rfind("..", 0) != 0) return rel.string();
-    return m.path;
+    std::string shown = relative_to(fs::current_path(ec));
+    if (shown.empty()) shown = relative_to(main_dir_);
+    return shown.empty() ? m.path : shown;
 }
 
 void Interpreter::fail(SourceLoc loc, const std::string& message) const {
