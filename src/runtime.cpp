@@ -78,6 +78,121 @@ std::string Keys::text() const {
     return out;
 }
 
+// ----------------------------------------------------------------- ButtonSet
+
+void ButtonSet::press(const std::string& name) {
+    State& s = s_[name];
+    if (!s.down) s.pressed = true;
+    s.down = true;
+}
+
+void ButtonSet::release(const std::string& name) {
+    auto it = s_.find(name);
+    if (it == s_.end() || !it->second.down) return;
+    it->second.down = false;
+    it->second.released = true;
+}
+
+void ButtonSet::release_all() {
+    for (auto& [name, s] : s_) {
+        if (s.down) {
+            s.down = false;
+            s.released = true;
+        }
+    }
+}
+
+bool ButtonSet::down(const std::string& name) const {
+    auto it = s_.find(name);
+    return it != s_.end() && it->second.down;
+}
+
+bool ButtonSet::pressed(const std::string& name) const {
+    auto it = s_.find(name);
+    return it != s_.end() && it->second.pressed;
+}
+
+bool ButtonSet::released(const std::string& name) const {
+    auto it = s_.find(name);
+    return it != s_.end() && it->second.released;
+}
+
+std::vector<std::string> ButtonSet::held() const {
+    std::vector<std::string> out;
+    for (const auto& [name, s] : s_) {
+        if (s.down) out.push_back(name);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+void ButtonSet::end_frame() {
+    for (auto it = s_.begin(); it != s_.end();) {
+        it->second.pressed = it->second.released = false;
+        it = it->second.down ? std::next(it) : s_.erase(it);
+    }
+}
+
+// ----------------------------------------------------------- input names
+
+std::string normalize_key_name(const std::string& raw) {
+    if (raw == " ") return "space";
+    std::string n = raw;
+    while (!n.empty() && n.back() == ' ') n.pop_back();
+    while (!n.empty() && n.front() == ' ') n.erase(0, 1);
+    if (n.size() == 1) {
+        switch (n[0]) {
+            case '-': return "minus";
+            case '=': return "equals";
+            case ',': return "comma";
+            case '.': return "period";
+            case '/': return "slash";
+            case ';': return "semicolon";
+            case '\'': return "apostrophe";
+            case '`': return "grave";
+            case '[': return "leftbracket";
+            case ']': return "rightbracket";
+            case '\\': return "backslash";
+            default: break;
+        }
+    }
+    n = to_lower_ascii(n);
+    static const std::unordered_map<std::string, std::string> aliases = {
+        {"esc", "escape"},      {"return", "enter"},     {"del", "delete"},     {"ins", "insert"},
+        {"pgup", "pageup"},     {"pgdn", "pagedown"},    {"pgdown", "pagedown"}, {"control", "ctrl"},
+        {"arrowup", "up"},      {"arrowdown", "down"},   {"arrowleft", "left"}, {"arrowright", "right"},
+        {"spacebar", "space"},  {"bksp", "backspace"},
+    };
+    auto it = aliases.find(n);
+    return it == aliases.end() ? n : it->second;
+}
+
+std::string normalize_button_name(const std::string& raw) {
+    std::string n = to_lower_ascii(raw);
+    // Generic layout (A B X Y), with the DualShock / DualSense names too.
+    static const std::unordered_map<std::string, std::string> aliases = {
+        {"cross", "a"},       {"circle", "b"},      {"square", "x"},      {"triangle", "y"},
+        {"options", "start"}, {"menu", "start"},    {"share", "select"},  {"create", "select"},
+        {"view", "select"},   {"ps", "home"},       {"guide", "home"},    {"mode", "home"},
+        {"lb", "l1"},         {"rb", "r1"},         {"lt", "l2"},         {"rt", "r2"},
+        {"ls", "l3"},         {"rs", "r3"},         {"thumbl", "l3"},     {"thumbr", "r3"},
+        {"dpadup", "up"},     {"dpaddown", "down"}, {"dpadleft", "left"}, {"dpadright", "right"},
+    };
+    auto it = aliases.find(n);
+    return it == aliases.end() ? n : it->second;
+}
+
+int axis_index(const std::string& raw) {
+    std::string n = to_lower_ascii(raw);
+    if (n == "lx" || n == "leftx") return Gamepad::LX;
+    if (n == "ly" || n == "lefty") return Gamepad::LY;
+    if (n == "rx" || n == "rightx") return Gamepad::RX;
+    if (n == "ry" || n == "righty") return Gamepad::RY;
+    if (n == "l2" || n == "lt") return Gamepad::L2;
+    if (n == "r2" || n == "rt") return Gamepad::R2;
+    return -1;
+}
+
 // ------------------------------------------------------------------- Runtime
 
 Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.config) {
@@ -128,6 +243,9 @@ void Runtime::step() {
     }
     compose();
     keys_.end_frame();
+    keyboard_.end_frame();
+    typed_.clear();
+    for (auto& pad : pads_) pad.buttons.end_frame();
     ++frame_;
 }
 
@@ -142,6 +260,43 @@ void Runtime::compose() {
             for (int x = 0; x < std::min(base_.width(), cfg_.width); ++x) final_.at(x, y) = base_.at(x, y);
     }
     for (const auto& p : prints_) final_.draw_text(p.x, p.y, p.text, p.color, frame_);
+}
+
+// ------------------------------------------------------- keyboard, gamepad
+
+void Runtime::key_event(const std::string& name, bool down) {
+    const std::string key = normalize_key_name(name);
+    if (key.empty()) return;
+    if (down) keyboard_.press(key);
+    else keyboard_.release(key);
+}
+
+void Runtime::text_event(const std::string& utf8) { typed_ += utf8; }
+
+void Runtime::gamepad_connected(int index, bool connected, const std::string& name) {
+    if (index < 0 || index >= kMaxGamepads) return;
+    Gamepad& pad = pads_[index];
+    if (!connected) {
+        pad.buttons.release_all();
+        for (float& a : pad.axes) a = 0;
+    }
+    pad.connected = connected;
+    pad.name = connected ? name : "";
+}
+
+void Runtime::gamepad_button(int index, const std::string& name, bool down) {
+    if (index < 0 || index >= kMaxGamepads) return;
+    Gamepad& pad = pads_[index];
+    pad.connected = true;
+    const std::string button = normalize_button_name(name);
+    if (down) pad.buttons.press(button);
+    else pad.buttons.release(button);
+}
+
+void Runtime::gamepad_axis(int index, int axis, float value) {
+    if (index < 0 || index >= kMaxGamepads || axis < 0 || axis >= Gamepad::kAxes) return;
+    pads_[index].connected = true;
+    pads_[index].axes[axis] = value;
 }
 
 // --------------------------------------------------------------- prints
@@ -379,6 +534,85 @@ void Runtime::register_globals() {
     auto input = std::make_shared<HostObject>("input");
     input->value("x", Value::integer(-1)).value("y", Value::integer(-1));
     in.set_global("input", Value::object(input));
+
+    // SPEC 15.6: physical keyboard and gamepads (mindstone extension).
+    auto names_array = [](const std::vector<std::string>& names) {
+        auto arr = std::make_shared<ArrayObject>();
+        for (const auto& n : names) arr->items.push_back(Value::string(n));
+        return Value::object(arr);
+    };
+    auto keyboard = std::make_shared<HostObject>("keyboard");
+    keyboard->getter("text", [this] { return Value::string(typed_); })
+        .method("Down", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "keyboard.Down", loc);
+            return Value::boolean(keyboard_.down(normalize_key_name(in.to_text(a[0]))));
+        })
+        .method("Pressed", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "keyboard.Pressed", loc);
+            return Value::boolean(keyboard_.pressed(normalize_key_name(in.to_text(a[0]))));
+        })
+        .method("Released", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "keyboard.Released", loc);
+            return Value::boolean(keyboard_.released(normalize_key_name(in.to_text(a[0]))));
+        })
+        .method("Held", [this, names_array](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 0, 0, "keyboard.Held", loc);
+            return names_array(keyboard_.held());
+        });
+    in.set_global("keyboard", Value::object(keyboard));
+
+    // Optional last argument: which gamepad, from 0 (default).
+    auto pad_at = [this](Interpreter& in, Args& a, std::size_t pos, const char* fn, SourceLoc loc) -> Gamepad& {
+        int i = a.size() > pos ? arg_int(in, a[pos], fn, loc) : 0;
+        if (i < 0 || i >= kMaxGamepads) {
+            in.fail(loc, std::string(fn) + ": gamepad index must be 0 to " + std::to_string(kMaxGamepads - 1));
+        }
+        return pads_[i];
+    };
+    auto gamepad = std::make_shared<HostObject>("gamepad");
+    gamepad->getter("connected", [this] { return Value::boolean(pads_[0].connected); })
+        .getter("name", [this] { return Value::string(pads_[0].name); })
+        .getter("count", [this] {
+            int n = 0;
+            for (const auto& p : pads_) n += p.connected ? 1 : 0;
+            return Value::integer(n);
+        });
+    static const char* const axis_names[] = {"lx", "ly", "rx", "ry", "l2", "r2"};
+    for (int ax = 0; ax < Gamepad::kAxes; ++ax) {
+        gamepad->getter(axis_names[ax], [this, ax] { return Value::number(pads_[0].axes[ax]); });
+    }
+    gamepad->method("Down", [pad_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 2, "gamepad.Down", loc);
+            return Value::boolean(pad_at(in, a, 1, "gamepad.Down", loc).buttons.down(normalize_button_name(in.to_text(a[0]))));
+        })
+        .method("Pressed", [pad_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 2, "gamepad.Pressed", loc);
+            return Value::boolean(pad_at(in, a, 1, "gamepad.Pressed", loc).buttons.pressed(normalize_button_name(in.to_text(a[0]))));
+        })
+        .method("Released", [pad_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 2, "gamepad.Released", loc);
+            return Value::boolean(pad_at(in, a, 1, "gamepad.Released", loc).buttons.released(normalize_button_name(in.to_text(a[0]))));
+        })
+        .method("Axis", [pad_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 2, "gamepad.Axis", loc);
+            std::string name = in.to_text(a[0]);
+            int ax = axis_index(name);
+            if (ax < 0) in.fail(loc, "gamepad.Axis: unknown axis '" + name + "' (use lx, ly, rx, ry, l2 or r2)");
+            return Value::number(pad_at(in, a, 1, "gamepad.Axis", loc).axes[ax]);
+        })
+        .method("Held", [pad_at, names_array](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 0, 1, "gamepad.Held", loc);
+            return names_array(pad_at(in, a, 0, "gamepad.Held", loc).buttons.held());
+        })
+        .method("IsConnected", [pad_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "gamepad.IsConnected", loc);
+            return Value::boolean(pad_at(in, a, 0, "gamepad.IsConnected", loc).connected);
+        })
+        .method("Name", [pad_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "gamepad.Name", loc);
+            return Value::string(pad_at(in, a, 0, "gamepad.Name", loc).name);
+        });
+    in.set_global("gamepad", Value::object(gamepad));
 
     auto sys = std::make_shared<HostObject>("sys");
     sys->value("isPC", Value::boolean(true))

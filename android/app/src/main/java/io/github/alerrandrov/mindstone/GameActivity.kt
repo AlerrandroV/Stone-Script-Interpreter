@@ -2,28 +2,34 @@ package io.github.alerrandrov.mindstone
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.pm.ActivityInfo
-import android.content.res.Configuration
+import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
+import android.os.Handler
+import android.os.Looper
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
-import android.widget.LinearLayout
-import android.widget.Space
+import android.widget.FrameLayout
 
 /**
- * Runs a script full screen: a game thread steps the interpreter at
- * config.fps, and the screen follows config.orientation.
+ * Runs a script full screen. A game thread steps the interpreter at
+ * config.fps; the screen follows config.orientation. Input comes from a
+ * physical keyboard and gamepads (see [GameInput]); there are no on-screen
+ * controls. Back, Esc or the gamepad's PS/Home button leave the game.
  */
-class GameActivity : Activity() {
+class GameActivity : Activity(), InputManager.InputDeviceListener {
     private var handle = 0L
-    private lateinit var root: LinearLayout
     private lateinit var gameView: GameView
+    private val input = GameInput { handle }
+    private var inputManager: InputManager? = null
     private var loop: Thread? = null
     @Volatile private var running = false
     private var vertical: Boolean? = null
@@ -55,8 +61,8 @@ class GameActivity : Activity() {
             }
         }
         gameView = GameView(this)
-        root = LinearLayout(this).apply { setBackgroundColor(color(R.color.game_background)) }
-        buildLayout()
+        val root = FrameLayout(this).apply { setBackgroundColor(color(R.color.game_background)) }
+        root.addView(gameView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             drawBehindSystemBars()
@@ -66,17 +72,23 @@ class GameActivity : Activity() {
                 WindowInsets.CONSUMED
             }
         }
+        inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
     }
 
     override fun onResume() {
         super.onResume()
         if (handle == 0L || !::gameView.isInitialized) return
         hideSystemBars()
+        // Gamepads already connected get their slots first, in device order.
+        for (id in InputDevice.getDeviceIds()) input.deviceAdded(InputDevice.getDevice(id))
+        inputManager?.registerInputDeviceListener(this, Handler(Looper.getMainLooper()))
         startLoop()
     }
 
     override fun onPause() {
         super.onPause()
+        inputManager?.unregisterInputDeviceListener(this)
+        input.releaseAll()
         stopLoop()
     }
 
@@ -90,13 +102,38 @@ class GameActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && ::gameView.isInitialized) hideSystemBars()
+        if (!::gameView.isInitialized) return
+        if (hasFocus) hideSystemBars() else input.releaseAll()
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        if (::gameView.isInitialized) buildLayout()
+    // ------------------------------------------------------------ input
+
+    override fun onInputDeviceAdded(deviceId: Int) = input.deviceAdded(InputDevice.getDevice(deviceId))
+    override fun onInputDeviceRemoved(deviceId: Int) = input.deviceRemoved(deviceId)
+    override fun onInputDeviceChanged(deviceId: Int) {}
+
+    private fun leavesGame(event: KeyEvent) =
+        event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE
+
+    // System keys (Back, volume...) keep their normal behaviour.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.isSystem) return super.onKeyDown(keyCode, event)
+        if (leavesGame(event)) {
+            finish()
+            return true
+        }
+        return input.onKey(event, down = true) || super.onKeyDown(keyCode, event)
     }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.isSystem || leavesGame(event)) return super.onKeyUp(keyCode, event)
+        return input.onKey(event, down = false) || super.onKeyUp(keyCode, event)
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean =
+        input.onMotion(event) || super.onGenericMotionEvent(event)
+
+    // ------------------------------------------------------------ game loop
 
     private fun startLoop() {
         if (running) return
@@ -149,110 +186,6 @@ class GameActivity : Activity() {
         } else {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
-    }
-
-    private fun press(action: Int) {
-        if (handle != 0L) NativeEngine.press(handle, action)
-    }
-
-    private fun release(action: Int) {
-        if (handle != 0L) NativeEngine.release(handle, action)
-    }
-
-    /** Portrait: screen above the controls. Landscape: controls on both sides. */
-    private fun buildLayout() {
-        (gameView.parent as? ViewGroup)?.removeView(gameView)
-        root.removeAllViews()
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val pad = dp(12)
-        if (landscape) {
-            root.orientation = LinearLayout.HORIZONTAL
-            root.gravity = Gravity.CENTER_VERTICAL
-            root.addView(dpad(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(pad, pad, pad, pad)
-            })
-            root.addView(gameView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-            root.addView(buttons(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(pad, pad, pad, pad)
-            })
-        } else {
-            root.orientation = LinearLayout.VERTICAL
-            root.gravity = Gravity.NO_GRAVITY
-            root.addView(gameView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            val controls = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(pad, pad, pad, pad * 2)
-                addView(dpad())
-                addView(Space(context), LinearLayout.LayoutParams(0, 1, 1f))
-                addView(buttons())
-            }
-            root.addView(controls, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-    }
-
-    private fun button(label: String, action: Int): View =
-        PadButton(this, label, action, ::press, ::release)
-
-    private fun grid(cells: List<List<Pair<String, Int>?>>): LinearLayout {
-        val size = dp(58)
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            for (rowCells in cells) {
-                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-                for (cell in rowCells) {
-                    val view = if (cell == null) Space(context) else button(cell.first, cell.second)
-                    row.addView(view, LinearLayout.LayoutParams(size, size))
-                }
-                addView(row)
-            }
-        }
-    }
-
-    private fun dpad() = grid(
-        listOf(
-            listOf(null, "▲" to NativeEngine.UP, null),
-            listOf("◀" to NativeEngine.LEFT, null, "▶" to NativeEngine.RIGHT),
-            listOf(null, "▼" to NativeEngine.DOWN, null),
-        )
-    )
-
-    private fun buttons() = grid(
-        listOf(
-            listOf("L" to NativeEngine.BUMP_L, "R" to NativeEngine.BUMP_R),
-            listOf("1" to NativeEngine.ABILITY1, "2" to NativeEngine.ABILITY2),
-            listOf("B" to NativeEngine.BACK, "A" to NativeEngine.PRIMARY),
-        )
-    )
-
-    // Physical keyboards and gamepads.
-    private fun actionFor(keyCode: Int): Int = when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_A -> NativeEngine.LEFT
-        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_D -> NativeEngine.RIGHT
-        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W -> NativeEngine.UP
-        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S -> NativeEngine.DOWN
-        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_DPAD_CENTER,
-        KeyEvent.KEYCODE_BUTTON_A -> NativeEngine.PRIMARY
-        KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_BUTTON_B -> NativeEngine.BACK
-        KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_BUTTON_X -> NativeEngine.ABILITY1
-        KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_BUTTON_Y -> NativeEngine.ABILITY2
-        KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_BUTTON_L1 -> NativeEngine.BUMP_L
-        KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_BUTTON_R1 -> NativeEngine.BUMP_R
-        else -> -1
-    }
-
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val action = actionFor(keyCode)
-        if (action < 0) return super.onKeyDown(keyCode, event)
-        if (event.repeatCount == 0) press(action)
-        return true
-    }
-
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        val action = actionFor(keyCode)
-        if (action < 0) return super.onKeyUp(keyCode, event)
-        release(action)
-        return true
     }
 
     @Suppress("DEPRECATION")

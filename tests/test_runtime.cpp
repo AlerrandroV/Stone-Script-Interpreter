@@ -189,10 +189,94 @@ void key_timing() {
     CHECK_EQ(t.text(), std::string("primaryEnd"));
 }
 
+// First row of the screen after one more frame.
+std::string row0(Runtime& rt) {
+    rt.step();
+    std::string t = rt.screen().text();
+    return t.substr(0, t.find('\n'));
+}
+
+void keyboard_and_gamepad() {
+    char tmpl[] = "/tmp/mindstone-input-XXXXXX";
+    fs::path dir = mkdtemp(tmpl);
+    fs::path file = dir / "input.ss";
+    std::ofstream(file) <<
+        "var log = \"\"\n"
+        "log = \"\"\n"
+        "?keyboard.Pressed(\"Space\")\n  log = log + \"P\"\n"
+        "?keyboard.Down(\" \")\n  log = log + \"D\"\n"
+        "?keyboard.Released(\"space\")\n  log = log + \"R\"\n"
+        "log = log + \"[\" + keyboard.text + \"]\"\n"
+        "?gamepad.Pressed(\"cross\")\n  log = log + \"x\"\n"
+        "?gamepad.Down(\"a\")\n  log = log + \"d\"\n"
+        "?gamepad.lx > 0.5\n  log = log + \">\"\n"
+        "log = log + gamepad.count\n"
+        ">`0,0,@log@\n";
+    Runtime rt(Runtime::Options{});
+    Diagnostics d(file.string());
+    CHECK(rt.load_file(file.string(), d));
+
+    CHECK_EQ(row0(rt), std::string("[]0"));
+    rt.key_event("space", true);
+    rt.text_event(" ");
+    CHECK_EQ(row0(rt), std::string("PD[ ]0"));   // pressed this frame, and down
+    CHECK_EQ(row0(rt), std::string("D[]0"));     // still held; text is per frame
+    rt.key_event("SPACE", false);
+    CHECK_EQ(row0(rt), std::string("R[]0"));     // released this frame
+    CHECK_EQ(row0(rt), std::string("[]0"));
+    rt.gamepad_connected(0, true, "Wireless Controller");
+    rt.gamepad_button(0, "Cross", true);
+    CHECK_EQ(row0(rt), std::string("[]xd1"));
+    rt.gamepad_axis(0, Gamepad::LX, 0.9f);
+    CHECK_EQ(row0(rt), std::string("[]d>1"));
+    rt.gamepad_connected(0, false, "");          // unplugged: everything released
+    CHECK_EQ(row0(rt), std::string("[]0"));
+
+    fs::remove_all(dir);
+
+    CHECK_EQ(normalize_key_name("-"), std::string("minus"));
+    CHECK_EQ(normalize_key_name("Esc"), std::string("escape"));
+    CHECK_EQ(normalize_key_name("ArrowUp"), std::string("up"));
+    CHECK_EQ(normalize_button_name("Triangle"), std::string("y"));
+    CHECK_EQ(normalize_button_name("options"), std::string("start"));
+    CHECK_EQ(normalize_button_name("PS"), std::string("home"));
+    CHECK_EQ(axis_index("R2"), int(Gamepad::R2));
+    CHECK_EQ(axis_index("zz"), -1);
+}
+
+void input_api_errors_and_queries() {
+    Game g = play("?gamepad.Axis(zz)\n  >x", 1);
+    CHECK(g.err.find("unknown axis 'zz'") != std::string::npos);
+    g = play(">`0,0,@gamepad.Down(a, 9)@", 1);
+    CHECK(g.err.find("gamepad index must be 0 to 3") != std::string::npos);
+    g = play(">`0,0,@keyboard.Held()@ @gamepad.connected@ @gamepad.IsConnected(2)@ [@gamepad.name@] @gamepad.r2@", 1);
+    CHECK_EQ(g.out, std::string("[] false false [] 0\n"));
+}
+
+// A tap shorter than a frame still shows up as Pressed and Released.
+void same_frame_tap() {
+    char tmpl[] = "/tmp/mindstone-tap-XXXXXX";
+    fs::path dir = mkdtemp(tmpl);
+    fs::path file = dir / "tap.ss";
+    std::ofstream(file) << ">`0,0,@keyboard.Pressed(k)@ @keyboard.Released(k)@ @keyboard.Down(k)@ @keyboard.Held()@\n";
+    Runtime rt(Runtime::Options{});
+    Diagnostics d(file.string());
+    CHECK(rt.load_file(file.string(), d));
+    rt.key_event("k", true);
+    rt.key_event("x", true);
+    rt.key_event("k", false);
+    CHECK_EQ(row0(rt), std::string("true true false [x]"));
+    CHECK_EQ(row0(rt), std::string("false false false [x]"));
+    fs::remove_all(dir);
+}
+
 } // namespace
 
 int main() {
     key_timing();
+    keyboard_and_gamepad();
+    input_api_errors_and_queries();
+    same_frame_tap();
     config_and_size();
     prints();
     ascii_and_draw();

@@ -725,6 +725,10 @@ Um valor fora da faixa é erro de execução. `screen.w` e `screen.h` acompanham
 | `bumpL`, `bumpR` | Z, C |
 | sair | Esc ou Ctrl+C |
 
+No Android, as mesmas ações vêm do teclado físico e do controle: direcional e
+analógico esquerdo para as direções, e A/B/X/Y (no DualShock, ✕/○/□/△) e L1/R1
+para `primary`, `back`, `ability1`, `ability2`, `bumpL` e `bumpR`.
+
 `key` vale o estado de todas as ações ativas, separadas por espaço, como
 `"leftBegin up"`. Com a regra de comparação "contém" (seção 5.4), `?key =
 leftBegin` e `?key = begin` funcionam como no jogo.
@@ -765,6 +769,71 @@ Um erro de execução interrompe o frame, aparece na barra de status e é
 listado uma vez ao sair. No modo `--frames`, os erros vão para a saída de erro,
 e o código de saída é 1.
 
+### 15.6 Teclado e controle (extensão do mindstone)
+
+Estes dois globais **não existem no Stone Story**; scripts que os usam só rodam
+no `mindstone`. Eles dão acesso direto ao teclado físico e aos controles, além
+das dez ações do `key`. [D]
+
+**Teclado**
+
+| Uso | Valor |
+|---|---|
+| `keyboard.Down(nome)` | `true` enquanto a tecla está apertada |
+| `keyboard.Pressed(nome)` | `true` só no frame em que a tecla desceu |
+| `keyboard.Released(nome)` | `true` só no frame em que a tecla subiu |
+| `keyboard.Held()` | array com os nomes das teclas apertadas, em ordem alfabética |
+| `keyboard.text` | o texto digitado neste frame, com acentos e maiúsculas |
+
+Nomes de teclas (sem diferença de maiúsculas): letras `a`…`z`, dígitos `0`…`9`,
+`space`, `enter`, `tab`, `backspace`, `delete`, `escape`, `up`, `down`, `left`,
+`right`, `shift`, `ctrl`, `alt`, `f1`…`f12`, `home`, `end`, `pageup`,
+`pagedown`, `insert`, `numpad0`…`numpad9`, e para pontuação `minus`, `equals`,
+`comma`, `period`, `slash`, `semicolon`, `apostrophe`, `grave`, `leftbracket`,
+`rightbracket`, `backslash`. O próprio caractere também vale: `keyboard.Down("-")`
+é o mesmo que `keyboard.Down(minus)`. Aliases: `esc`, `return`, `del`, `pgup`,
+`pgdn`, `control`.
+
+Um toque mais curto que um frame aparece como `Pressed` e `Released` no mesmo
+frame. Esc sai do jogo e não chega ao script.
+
+**Controle**
+
+| Uso | Valor |
+|---|---|
+| `gamepad.Down(botão[, i])` | `true` enquanto o botão está apertado |
+| `gamepad.Pressed(botão[, i])`, `gamepad.Released(botão[, i])` | só no frame em que mudou |
+| `gamepad.Held([i])` | array com os botões apertados |
+| `gamepad.lx`, `ly`, `rx`, `ry` | analógicos, de -1 a 1 (y positivo é para baixo) |
+| `gamepad.l2`, `r2` | gatilhos, de 0 a 1 |
+| `gamepad.Axis(eixo[, i])` | os mesmos eixos de qualquer controle |
+| `gamepad.connected`, `gamepad.name`, `gamepad.count` | o primeiro controle, e quantos há |
+| `gamepad.IsConnected(i)`, `gamepad.Name(i)` | o controle `i` |
+
+O índice `i` vai de 0 a 3 e é opcional (padrão 0). Os controles recebem os
+índices na ordem em que são conectados.
+
+Botões, no layout genérico e com os nomes do DualShock/DualSense:
+
+| Genérico | DualShock 4 | Outros nomes |
+|---|---|---|
+| `a` | `cross` | |
+| `b` | `circle` | |
+| `x` | `square` | |
+| `y` | `triangle` | |
+| `l1`, `r1` | | `lb`, `rb` |
+| `l2`, `r2` | | `lt`, `rt` (também são eixos) |
+| `l3`, `r3` | | `ls`, `rs` |
+| `start` | `options` | `menu` |
+| `select` | `share`, `create` | `view` |
+| `home` | `ps` | `guide`, `mode` |
+| `up`, `down`, `left`, `right` | direcional | |
+
+O botão PS/Home sai do jogo e não chega ao script.
+
+No terminal, o `keyboard` funciona com a mesma regra de soltura estimada da
+seção 15.3, e não há controles (`gamepad.connected` é `false`).
+
 ---
 
 ## 16. Estado atual da implementação
@@ -775,6 +844,7 @@ e o código de saída é 1.
 | Interpretador (seções 5 a 11) | Implementado |
 | Biblioteca padrão (seção 14) | Implementada |
 | Runtime de terminal e console (seção 15) | Implementado |
+| Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

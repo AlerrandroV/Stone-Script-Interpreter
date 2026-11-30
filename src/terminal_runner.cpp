@@ -4,6 +4,7 @@
 #include <chrono>
 #include <iostream>
 #include <thread>
+#include <unordered_map>
 
 #include "stone/terminal.hpp"
 
@@ -28,6 +29,68 @@ int action_for_key(int key) {
     }
 }
 
+// Name of a terminal key for the `keyboard` namespace (SPEC 15.6).
+std::string key_name(int key) {
+    switch (key) {
+        case kKeyUp: return "up";
+        case kKeyDown: return "down";
+        case kKeyLeft: return "left";
+        case kKeyRight: return "right";
+        case kKeyEnter: return "enter";
+        case 9: return "tab";
+        case 127: return "backspace";
+        default: break;
+    }
+    if (key < 32 || key >= 0x110000) return "";
+    std::string s;
+    utf8_append(s, static_cast<char32_t>(key));
+    return normalize_key_name(s);
+}
+
+// Most terminals never report key releases. Like Keys::update, a key
+// counts as released once its auto-repeat stops (SPEC 15.3).
+class HeldKeys {
+public:
+    void press(Runtime& rt, const std::string& name, double now, bool repeat) {
+        State& k = keys_[name];
+        if (!k.held) {
+            rt.key_event(name, true);
+            k.held = true;
+            k.repeating = repeat;
+        } else if (!k.precise && !k.repeating && !repeat && now - k.last < kTapGap) {
+            // Auto-repeat never starts this fast: this is a second tap.
+            rt.key_event(name, false);
+            rt.key_event(name, true);
+        } else {
+            k.repeating = true;
+        }
+        k.last = now;
+    }
+    void release(Runtime& rt, const std::string& name) {
+        State& k = keys_[name];
+        k.precise = true;
+        if (k.held) rt.key_event(name, false);
+        k.held = false;
+    }
+    void update(Runtime& rt, double now) {
+        for (auto& [name, k] : keys_) {
+            if (!k.held || k.precise) continue;
+            if (now - k.last > (k.repeating ? 0.12 : 0.6)) {
+                rt.key_event(name, false);
+                k.held = false;
+            }
+        }
+    }
+
+private:
+    static constexpr double kTapGap = 0.25;  // same rule as Keys
+    struct State {
+        bool held = false, precise = false, repeating = false;
+        double last = 0;
+    };
+    std::unordered_map<std::string, State> keys_;
+};
+
 } // namespace
 
 int run_in_terminal(Runtime& rt) {
@@ -37,6 +100,7 @@ int run_in_terminal(Runtime& rt) {
         return 1;
     }
     Renderer renderer;
+    HeldKeys held;
     std::string title;
     using clock = std::chrono::steady_clock;
     const auto start = clock::now();
@@ -48,6 +112,19 @@ int run_in_terminal(Runtime& rt) {
                 rt.request_quit();
                 break;
             }
+            const std::string name = key_name(ev.key);
+            if (!name.empty()) {
+                if (ev.type == KeyEvent::Release) {
+                    held.release(rt, name);
+                } else {
+                    held.press(rt, name, now, ev.type == KeyEvent::Repeat);
+                    if (ev.key >= 32 && ev.key < 0x110000 && ev.key != 127) {
+                        std::string text;
+                        utf8_append(text, static_cast<char32_t>(ev.key));
+                        rt.text_event(text);
+                    }
+                }
+            }
             int a = action_for_key(ev.key);
             if (a < 0) continue;
             if (ev.type == KeyEvent::Release) rt.keys().release(a);
@@ -55,6 +132,7 @@ int run_in_terminal(Runtime& rt) {
         }
         if (rt.quit_requested()) break;
         rt.keys().update(now);
+        held.update(rt, now);
         if (term.take_resized()) renderer.invalidate();
 
         rt.step();

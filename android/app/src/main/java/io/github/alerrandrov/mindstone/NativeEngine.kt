@@ -25,6 +25,14 @@ object NativeEngine {
     const val BUMP_L = 8
     const val BUMP_R = 9
 
+    // Gamepad axes, in the order of stone::Gamepad::Axis.
+    const val AXIS_LX = 0
+    const val AXIS_LY = 1
+    const val AXIS_RX = 2
+    const val AXIS_RY = 3
+    const val AXIS_L2 = 4
+    const val AXIS_R2 = 5
+
     @JvmStatic external fun create(path: String, scriptsDir: String, storageDir: String): Long
     @JvmStatic external fun destroy(handle: Long)
     @JvmStatic external fun loadErrors(handle: Long): String
@@ -32,6 +40,11 @@ object NativeEngine {
     @JvmStatic external fun frame(handle: Long): IntArray
     @JvmStatic external fun press(handle: Long, action: Int)
     @JvmStatic external fun release(handle: Long, action: Int)
+    @JvmStatic external fun keyEvent(handle: Long, name: String, down: Boolean)
+    @JvmStatic external fun textEvent(handle: Long, text: String)
+    @JvmStatic external fun padConnected(handle: Long, index: Int, connected: Boolean, name: String)
+    @JvmStatic external fun padButton(handle: Long, index: Int, name: String, down: Boolean)
+    @JvmStatic external fun padAxis(handle: Long, index: Int, axis: Int, value: Float)
     @JvmStatic external fun lastError(handle: Long): String
     @JvmStatic external fun quitRequested(handle: Long): Boolean
     @JvmStatic external fun configInt(handle: Long, key: Int): Int

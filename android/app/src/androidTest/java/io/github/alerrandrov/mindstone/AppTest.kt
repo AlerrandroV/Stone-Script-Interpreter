@@ -6,6 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.InputEvent
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,6 +20,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -125,6 +131,32 @@ class AppTest {
 
     private val yellow = { r: Int, g: Int, b: Int -> r > 200 && g > 200 && b < 90 }
 
+    private fun inject(event: InputEvent) {
+        assertTrue("could not inject $event", instrumentation.uiAutomation.injectInputEvent(event, true))
+    }
+
+    /** A gamepad button, as a DualShock 4 sends it. */
+    private fun gamepadButton(keyCode: Int) {
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            inject(KeyEvent(now, now, action, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_GAMEPAD))
+        }
+    }
+
+    /** Moves a gamepad's sticks/axes (joystick motion event). */
+    private fun gamepadAxes(vararg axes: Pair<Int, Float>) {
+        val now = SystemClock.uptimeMillis()
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_UNKNOWN })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply { for ((a, v) in axes) setAxisValue(a, v) })
+        val event = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, 1, props, coords, 0, 0, 1f, 1f,
+            KeyCharacterMap.VIRTUAL_KEYBOARD, 0, InputDevice.SOURCE_JOYSTICK, 0)
+        inject(event)
+        event.recycle()
+    }
+
+    private fun assertGameCloses(why: String) =
+        assertTrue(why, device.wait(Until.gone(By.pkg(pkg)), TIMEOUT))
+
     // --------------------------------------------------------------- tests
 
     @Test
@@ -174,10 +206,11 @@ class AppTest {
         shot("06-cobrinha")
         assertPixels("placar-da-cobrinha", 6, yellow)
 
-        find(By.desc("▼"), "botão ▼").click()
+        assertFalse("on-screen buttons should be gone", device.hasObject(By.desc("▼")))
+        device.pressKeyCode(KeyEvent.KEYCODE_DPAD_DOWN)
         SystemClock.sleep(800)
-        assertTrue("the game closed after a button press", appIsRunning())
-        shot("07-cobrinha-depois-do-botao")
+        assertTrue("the game closed after a key press", appIsRunning())
+        shot("07-cobrinha-depois-da-seta")
     }
 
     @Test
@@ -211,6 +244,68 @@ class AppTest {
         find(By.text("Não foi possível rodar"), "diálogo de erro de sintaxe")
         shot("10-erro-de-sintaxe")
         find(By.res("android:id/button1"), "botão OK").click()
+    }
+
+    @Test
+    fun keyboardKeysAndTextReachTheScript() {
+        writeScript("teclado", "?keyboard.Pressed(k) & keyboard.text = k\n  loc.Leave()\n>`1,1,#ffff00,aperte K\n")
+        launch(GameActivity::class.java, "teclado.ss")
+        SystemClock.sleep(1000)
+        device.pressKeyCode(KeyEvent.KEYCODE_K)
+        assertGameCloses("keyboard.Pressed(k) / keyboard.text did not see the K key")
+    }
+
+    @Test
+    fun gamepadButtonReachesTheScript() {
+        writeScript(
+            "controle",
+            "?gamepad.Pressed(cross) & gamepad.connected & key = primaryBegin\n  loc.Leave()\n>`1,1,#ffff00,aperte X\n",
+        )
+        launch(GameActivity::class.java, "controle.ss")
+        SystemClock.sleep(1000)
+        gamepadButton(KeyEvent.KEYCODE_BUTTON_A)
+        assertGameCloses("the cross button did not reach gamepad.Pressed(cross) and key")
+    }
+
+    @Test
+    fun gamepadStickReachesTheScript() {
+        writeScript("analogico", "?gamepad.lx > 0.5 & key = right\n  loc.Leave()\n>`1,1,#ffff00,analogico\n")
+        launch(GameActivity::class.java, "analogico.ss")
+        SystemClock.sleep(1000)
+        gamepadAxes(MotionEvent.AXIS_X to 1f)
+        assertGameCloses("the left stick did not reach gamepad.lx and the right action")
+    }
+
+    @Test
+    fun escapeAndPsButtonLeaveTheGame() {
+        writeScript("parado", ">`1,1,#ffff00,parado\n")
+        launch(GameActivity::class.java, "parado.ss")
+        SystemClock.sleep(800)
+        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
+        assertGameCloses("Esc did not leave the game")
+
+        launch(GameActivity::class.java, "parado.ss")
+        SystemClock.sleep(800)
+        gamepadButton(KeyEvent.KEYCODE_BUTTON_MODE)
+        assertGameCloses("the PS button did not leave the game")
+    }
+
+    @Test
+    fun editorTabIndentsAndCtrlZUndoes() {
+        writeScript("tab", "x\n")
+        launch(EditorActivity::class.java, "tab.ss")
+        find(By.textStartsWith("✓"), "editor sem erros")
+        find(By.clazz(EditText::class.java), "editor").click()
+        SystemClock.sleep(300)
+        device.pressKeyCode(KeyEvent.KEYCODE_TAB)
+        waitFor("dois espaços inseridos pelo Tab") {
+            find(By.clazz(EditText::class.java), "editor").text.replace("\n", "").length == 3
+        }
+        shot("11-editor-tab")
+        device.pressKeyCode(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+        waitFor("Ctrl+Z desfez o Tab") {
+            find(By.clazz(EditText::class.java), "editor").text.replace("\n", "") == "x"
+        }
     }
 
     @Test

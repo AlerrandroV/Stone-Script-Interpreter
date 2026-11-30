@@ -10,8 +10,6 @@
     <color name="error">#FF6B6B</color>
     <color name="ok">#7CD992</color>
     <color name="game_background">#000000</color>
-    <color name="pad">#33FFFFFF</color>
-    <color name="pad_down">#884FC3F7</color>
 
     <color name="syn_keyword">#C792EA</color>
     <color name="syn_command">#82AAFF</color>

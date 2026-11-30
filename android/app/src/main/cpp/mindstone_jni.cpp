@@ -168,6 +168,49 @@ JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_release
     e->rt->keys().release(action);
 }
 
+// Physical keyboard and gamepads (SPEC 15.6). Names are normalized in C++.
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_keyEvent(JNIEnv* env, jclass, jlong handle,
+                                                                                  jstring name, jboolean down) {
+    Engine* e = engine(handle);
+    const std::string key = to_utf8(env, name);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->key_event(key, down == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_textEvent(JNIEnv* env, jclass, jlong handle,
+                                                                                   jstring text) {
+    Engine* e = engine(handle);
+    const std::string t = to_utf8(env, text);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->text_event(t);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_padConnected(JNIEnv* env, jclass,
+                                                                                      jlong handle, jint index,
+                                                                                      jboolean connected,
+                                                                                      jstring name) {
+    Engine* e = engine(handle);
+    const std::string n = to_utf8(env, name);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->gamepad_connected(index, connected == JNI_TRUE, n);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_padButton(JNIEnv* env, jclass, jlong handle,
+                                                                                   jint index, jstring name,
+                                                                                   jboolean down) {
+    Engine* e = engine(handle);
+    const std::string button = to_utf8(env, name);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->gamepad_button(index, button, down == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_padAxis(JNIEnv*, jclass, jlong handle,
+                                                                                 jint index, jint axis, jfloat value) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->gamepad_axis(index, axis, value);
+}
+
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_lastError(JNIEnv* env, jclass,
                                                                                       jlong handle) {
     Engine* e = engine(handle);

@@ -235,7 +235,17 @@ void Terminal::parse(std::vector<KeyEvent>& out) {
             ++i;
             continue;
         }
-        if (b < 0x20 || b == 0x7f) {
+        if (b == '\t') {
+            emit(9);
+            ++i;
+            continue;
+        }
+        if (b == 0x7f || b == 8) {
+            emit(127);
+            ++i;
+            continue;
+        }
+        if (b < 0x20) {
             ++i;
             continue;
         }

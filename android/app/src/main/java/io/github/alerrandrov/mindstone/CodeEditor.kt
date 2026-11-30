@@ -11,6 +11,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import kotlin.math.max
@@ -206,6 +207,17 @@ class CodeEditor(context: Context) : EditText(context) {
             gutterWidth = gutterText.measureText("0".repeat(digits)) + context.dp(14)
             setPadding(gutterWidth.toInt() + context.dp(6), paddingTop, paddingRight, paddingBottom)
         }
+    }
+
+    // Physical keyboards: Tab indents instead of moving the focus away.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_TAB && !event.hasModifiers(KeyEvent.META_SHIFT_ON) &&
+            !event.isCtrlPressed && !event.isAltPressed
+        ) {
+            insertAtCursor("  ")
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {

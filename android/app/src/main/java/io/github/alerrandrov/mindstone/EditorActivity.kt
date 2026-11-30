@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.MenuItem
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
@@ -86,6 +87,24 @@ class EditorActivity : Activity() {
             updateStatus()
         }
         runCheck()
+    }
+
+    // Physical keyboard shortcuts.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val ctrl = event.isCtrlPressed
+            val handled = when {
+                ctrl && event.keyCode == KeyEvent.KEYCODE_S -> onMenu(MENU_SAVE)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_Z && event.isShiftPressed -> onMenu(MENU_REDO)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_Z -> onMenu(MENU_UNDO)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_Y -> onMenu(MENU_REDO)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_R -> onMenu(MENU_RUN)
+                event.keyCode == KeyEvent.KEYCODE_F5 -> onMenu(MENU_RUN)
+                else -> false
+            }
+            if (handled) return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onPause() {

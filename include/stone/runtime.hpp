@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <ostream>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,41 @@ private:
     bool all_precise_ = false;
 };
 
+// Named digital inputs (keyboard keys, gamepad buttons) with the edges of
+// the current frame: Pressed and Released are true for one frame.
+class ButtonSet {
+public:
+    void press(const std::string& name);
+    void release(const std::string& name);
+    void release_all();
+    bool down(const std::string& name) const;
+    bool pressed(const std::string& name) const;
+    bool released(const std::string& name) const;
+    std::vector<std::string> held() const;  // sorted
+    void end_frame();
+
+private:
+    struct State {
+        bool down = false, pressed = false, released = false;
+    };
+    std::unordered_map<std::string, State> s_;
+};
+
+// One game controller (SPEC 15.6).
+struct Gamepad {
+    enum Axis { LX, LY, RX, RY, L2, R2, kAxes };
+    bool connected = false;
+    std::string name;
+    ButtonSet buttons;
+    float axes[kAxes] = {0, 0, 0, 0, 0, 0};
+};
+
+// Canonical input names (SPEC 15.6): lower case, with aliases resolved, so
+// "Space", " " and "space" are the same key and "cross" is button "a".
+std::string normalize_key_name(const std::string& name);
+std::string normalize_button_name(const std::string& name);
+int axis_index(const std::string& name);  // -1 if unknown
+
 // Runs a script frame by frame and draws it: the host for `mindstone`.
 class Runtime : public Host {
 public:
@@ -89,6 +125,15 @@ public:
     bool quit_requested() const { return quit_; }  // loc.Leave() or the user
     void request_quit() { quit_ = true; }
 
+    // Keyboard and gamepad events from the host, applied right away; the
+    // frame's Pressed/Released edges and typed text clear after each step.
+    static constexpr int kMaxGamepads = 4;
+    void key_event(const std::string& name, bool down);
+    void text_event(const std::string& utf8);
+    void gamepad_connected(int index, bool connected, const std::string& name);
+    void gamepad_button(int index, const std::string& name, bool down);
+    void gamepad_axis(int index, int axis, float value);
+
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
     void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) override;
 
@@ -107,6 +152,9 @@ private:
     std::vector<PrintOp> prints_;
     int message_row_ = 0;
     Keys keys_;
+    ButtonSet keyboard_;
+    std::string typed_;
+    Gamepad pads_[kMaxGamepads];
     long frame_ = 0;
     bool quit_ = false;
     std::vector<std::string> errors_;  // unique messages, in order

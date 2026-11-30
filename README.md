@@ -134,8 +134,10 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 ## App para Android
 
 A pasta [`android/`](android/README.md) tem o app MindStone: editor com cores
-de sintaxe e verificação de erros, lista de scripts e tela de jogo com
-controles na tela. Ele usa o mesmo núcleo C++ do `mindstone`.
+de sintaxe e verificação de erros, lista de scripts e tela de jogo controlada
+por teclado físico ou controle (como o DualShock 4). Ele usa o mesmo núcleo C++
+do `mindstone`, e os scripts podem ler teclas e botões diretamente com
+`keyboard` e `gamepad`, uma extensão da linguagem.
 
 O CI gera o APK a cada push na `main`. Para que cada versão nova atualize por
 cima da anterior, o APK é assinado sempre com a mesma chave; veja como criá-la
