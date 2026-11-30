@@ -52,6 +52,7 @@ class AppTest {
         // the system bars, dimming everything behind it. Users dismiss it
         // once; mark it as seen so it does not cover the game.
         device.executeShellCommand("settings put secure immersive_mode_confirmations confirmed")
+        dismissSystemDialogs()
     }
 
     @After
@@ -66,7 +67,30 @@ class AppTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         if (script != null) intent.putExtra("name", script)
         context.startActivity(intent)
+        if (device.wait(Until.hasObject(By.pkg(pkg).depth(0)), TIMEOUT)) return
+        // Something else may be covering the app: try once more without it.
+        dismissSystemDialogs()
         assertTrue("the app did not come to the front", device.wait(Until.hasObject(By.pkg(pkg).depth(0)), TIMEOUT))
+    }
+
+    /**
+     * Closes system dialogs left by other apps. On the emulators, a crash in
+     * a preinstalled app (Messages, on API 24) leaves "... has stopped" over
+     * everything until someone answers it.
+     */
+    private fun dismissSystemDialogs() {
+        device.executeShellCommand("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
+        repeat(3) {
+            val dialog = device.findObject(By.pkg("android").textContains("has stopped"))
+                ?: device.findObject(By.pkg("android").textContains("keeps stopping"))
+                ?: device.findObject(By.pkg("android").textContains("isn't responding"))
+                ?: return
+            val button = device.findObject(By.res("android:id/aerr_close"))
+                ?: device.findObject(By.res("android:id/button1"))
+                ?: device.findObject(By.res("android:id/aerr_wait"))
+            if (button != null) button.click() else device.pressBack()
+            device.wait(Until.gone(By.text(dialog.text)), 2_000)
+        }
     }
 
     private fun find(selector: BySelector, what: String): UiObject2 =
@@ -311,9 +335,11 @@ class AppTest {
 
     @Test
     fun locLeaveClosesTheGame() {
-        // Three seconds at 30 fps: long enough to see the game open first.
-        writeScript("sair", ">`1,1,saindo\n?time = 90\n  loc.Leave()\n")
+        // Leaves on Enter, so a slow emulator cannot close the game before
+        // the test has seen it open.
+        writeScript("sair", ">`1,1,saindo\n?keyboard.Pressed(enter)\n  loc.Leave()\n")
         launch(GameActivity::class.java, "sair.ss")
+        device.pressEnter()
         assertTrue("loc.Leave() did not close the game", device.wait(Until.gone(By.pkg(pkg)), TIMEOUT))
     }
 
