@@ -78,6 +78,13 @@ android {
             // Installs next to the signed app instead of clashing with it.
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // The interpreter is ~30x slower without optimization (-O0), too
+            // slow to play with; keep debug symbols but optimize anyway.
+            externalNativeBuild {
+                cmake {
+                    arguments += listOf("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
+                }
+            }
         }
     }
 
