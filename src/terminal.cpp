@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <cstdio>
 #include <optional>
 #include <cstdlib>
 #include <cstring>
@@ -29,7 +30,7 @@ void on_winch(int) { g_resized = true; }
 // Last-resort restore if the program exits without closing the terminal.
 void restore_at_exit() {
     if (!g_have_original) return;
-    const char* seq = "\x1b[<u\x1b[0m\x1b[?25h\x1b[?1049l";
+    const char* seq = "\x1b[?1003l\x1b[?1006l\x1b[<u\x1b[0m\x1b[?25h\x1b[?1049l";
     ssize_t ignored = ::write(STDOUT_FILENO, seq, std::strlen(seq));
     (void)ignored;
     tcsetattr(STDIN_FILENO, TCSAFLUSH, &g_original);
@@ -88,15 +89,16 @@ bool Terminal::open() {
     const char* ct = std::getenv("COLORTERM");
     truecolor_ = ct && (std::strstr(ct, "truecolor") || std::strstr(ct, "24bit"));
     // Alternate screen, hide cursor, clear, kitty keyboard flags 1|2
-    // (disambiguate + report press/repeat/release).
-    write("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[>3u");
+    // (disambiguate + report press/repeat/release), and mouse reports for
+    // every motion in the SGR format (1003 + 1006).
+    write("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[>3u\x1b[?1003h\x1b[?1006h");
     open_ = true;
     return true;
 }
 
 void Terminal::close() {
     if (open_) {
-        write("\x1b[<u\x1b[0m\x1b[?25h\x1b[?1049l");
+        write("\x1b[?1003l\x1b[?1006l\x1b[<u\x1b[0m\x1b[?25h\x1b[?1049l");
         fcntl(STDIN_FILENO, F_SETFL, saved_flags_);
         tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved_->tio);
         g_have_original = false;
@@ -153,6 +155,12 @@ std::vector<KeyEvent> Terminal::poll() {
     return out;
 }
 
+std::vector<MouseEvent> Terminal::take_mouse() {
+    std::vector<MouseEvent> out;
+    out.swap(mouse_);
+    return out;
+}
+
 void Terminal::parse(std::vector<KeyEvent>& out) {
     std::size_t i = 0;
     auto emit = [&](int key, KeyEvent::Type type = KeyEvent::Press) { out.push_back(KeyEvent{type, key}); };
@@ -176,6 +184,28 @@ void Terminal::parse(std::vector<KeyEvent>& out) {
                 char fin = pending_[j];
                 std::string params = pending_.substr(i + 2, j - i - 2);
                 i = j + 1;
+                // SGR mouse: ESC [ < button ; x ; y (M press/motion, m release).
+                if (!params.empty() && params[0] == '<' && (fin == 'M' || fin == 'm')) {
+                    int code = 0, mx = 0, my = 0;
+                    if (std::sscanf(params.c_str() + 1, "%d;%d;%d", &code, &mx, &my) == 3) {
+                        MouseEvent ev;
+                        ev.x = mx - 1;
+                        ev.y = my - 1;
+                        ev.button = code & 3;
+                        if (code & 64) {
+                            ev.type = MouseEvent::Wheel;
+                            ev.wheel = (code & 1) ? -1 : 1;
+                        } else if (fin == 'm') {
+                            ev.type = MouseEvent::Release;
+                        } else if (code & 32) {
+                            ev.type = MouseEvent::Move;
+                        } else {
+                            ev.type = MouseEvent::Press;
+                        }
+                        mouse_.push_back(ev);
+                    }
+                    continue;
+                }
                 if (!params.empty() && (params[0] == '?' || params[0] == '>' || params[0] == '<')) continue;
                 // Split "a;b;c" and read the kitty event type from "mods:event".
                 std::vector<std::string> fields;
@@ -291,6 +321,8 @@ std::string Renderer::render(const Screen& screen, const Layout& layout, const s
     const int b = border ? 1 : 0;
     const int ox = std::max(0, (layout.cols - (w + 2 * b)) / 2);
     const int oy = std::max(0, (layout.rows - (h + 2 * b + 1)) / 2);
+    origin_x_ = ox + b;
+    origin_y_ = oy + b;
 
     const bool same_layout = valid_ && last_.width() == w && last_.height() == h && last_layout_.cols == layout.cols &&
                              last_layout_.rows == layout.rows && last_layout_.border == layout.border &&

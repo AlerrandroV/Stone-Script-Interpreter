@@ -247,6 +247,8 @@ void Runtime::step() {
     typed_.clear();
     for (auto& pad : pads_) pad.buttons.end_frame();
     for (auto& f : touch_.fingers) f.pressed = f.released = false;
+    mouse_.buttons.end_frame();
+    mouse_.wheel = 0;
     ++frame_;
 }
 
@@ -294,8 +296,26 @@ void Runtime::touch_event(int action, int slot, int x, int y) {
         f.down = false;
         f.released = true;
     }
-    f.x = touch_.last_x = x;
-    f.y = touch_.last_y = y;
+    f.x = touch_.last_x = pointer_x_ = x;
+    f.y = touch_.last_y = pointer_y_ = y;
+}
+
+void Runtime::mouse_move(int x, int y) {
+    mouse_.present = true;
+    mouse_.x = pointer_x_ = x;
+    mouse_.y = pointer_y_ = y;
+}
+
+void Runtime::mouse_button(const std::string& button, bool down) {
+    mouse_.present = true;
+    const std::string name = normalize_key_name(button);
+    if (down) mouse_.buttons.press(name);
+    else mouse_.buttons.release(name);
+}
+
+void Runtime::mouse_wheel(int delta) {
+    mouse_.present = true;
+    mouse_.wheel += delta;
 }
 
 void Runtime::gamepad_connected(int index, bool connected, const std::string& name) {
@@ -558,8 +578,8 @@ void Runtime::register_globals() {
 
     // The pointer: on a touch screen, where a finger last touched.
     auto input = std::make_shared<HostObject>("input");
-    input->getter("x", [this] { return Value::integer(touch_.last_x); })
-        .getter("y", [this] { return Value::integer(touch_.last_y); });
+    input->getter("x", [this] { return Value::integer(pointer_x_); })
+        .getter("y", [this] { return Value::integer(pointer_y_); });
     in.set_global("input", Value::object(input));
 
     // SPEC 15.7: touch screen (mindstone extension).
@@ -649,6 +669,38 @@ void Runtime::register_globals() {
             return Value::boolean(hit);
         });
     in.set_global("touch", Value::object(touch));
+
+    // SPEC 15.8: the mouse (mindstone extension). The button is optional
+    // and defaults to the left one.
+    auto mouse_button_arg = [](Interpreter& in, Args& a, const char* fn, SourceLoc loc) {
+        check_arity(in, a, 0, 1, fn, loc);
+        std::string b = a.empty() ? "left" : normalize_key_name(in.to_text(a[0]));
+        if (b != "left" && b != "right" && b != "middle") {
+            in.fail(loc, std::string(fn) + ": unknown button '" + b + "' (use left, right or middle)");
+        }
+        return b;
+    };
+    auto mouse = std::make_shared<HostObject>("mouse");
+    mouse->getter("x", [this] { return Value::integer(mouse_.x); })
+        .getter("y", [this] { return Value::integer(mouse_.y); })
+        .getter("wheel", [this] { return Value::integer(mouse_.wheel); })
+        .getter("present", [this] { return Value::boolean(mouse_.present); })
+        .method("Down", [this, mouse_button_arg](Interpreter& in, Args& a, SourceLoc loc) {
+            return Value::boolean(mouse_.buttons.down(mouse_button_arg(in, a, "mouse.Down", loc)));
+        })
+        .method("Pressed", [this, mouse_button_arg](Interpreter& in, Args& a, SourceLoc loc) {
+            return Value::boolean(mouse_.buttons.pressed(mouse_button_arg(in, a, "mouse.Pressed", loc)));
+        })
+        .method("Released", [this, mouse_button_arg](Interpreter& in, Args& a, SourceLoc loc) {
+            return Value::boolean(mouse_.buttons.released(mouse_button_arg(in, a, "mouse.Released", loc)));
+        })
+        .method("In", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 4, 4, "mouse.In", loc);
+            int rx = arg_int(in, a[0], "mouse.In", loc), ry = arg_int(in, a[1], "mouse.In", loc);
+            int rw = arg_int(in, a[2], "mouse.In", loc), rh = arg_int(in, a[3], "mouse.In", loc);
+            return Value::boolean(mouse_.x >= rx && mouse_.x < rx + rw && mouse_.y >= ry && mouse_.y < ry + rh);
+        });
+    in.set_global("mouse", Value::object(mouse));
 
     // SPEC 15.6: physical keyboard and gamepads (mindstone extension).
     auto names_array = [](const std::vector<std::string>& names) {

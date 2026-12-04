@@ -97,6 +97,15 @@ struct Touch {
     int last_x = -1, last_y = -1;  // last position of any finger
 };
 
+// The mouse (SPEC 15.8): position in screen cells, buttons "left", "right"
+// and "middle", and the wheel turned during the frame.
+struct Mouse {
+    bool present = false;  // a mouse event has arrived
+    int x = -1, y = -1;
+    ButtonSet buttons;
+    int wheel = 0;
+};
+
 // Canonical input names (SPEC 15.6): lower case, with aliases resolved, so
 // "Space", " " and "space" are the same key and "cross" is button "a".
 std::string normalize_key_name(const std::string& name);
@@ -151,6 +160,9 @@ public:
     // Touch (SPEC 15.7): slot is the finger, x and y are screen cells.
     enum TouchAction { kTouchDown = 0, kTouchMove = 1, kTouchUp = 2, kTouchCancel = 3 };
     void touch_event(int action, int slot, int x, int y);
+    void mouse_move(int x, int y);
+    void mouse_button(const std::string& button, bool down);
+    void mouse_wheel(int delta);  // positive: rolled up, away from the user
 
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
     void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) override;
@@ -174,6 +186,8 @@ private:
     std::string typed_;
     Gamepad pads_[kMaxGamepads];
     Touch touch_;
+    Mouse mouse_;
+    int pointer_x_ = -1, pointer_y_ = -1;  // input.x/y: last mouse or touch
     long frame_ = 0;
     bool quit_ = false;
     std::vector<std::string> errors_;  // unique messages, in order

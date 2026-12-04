@@ -314,10 +314,43 @@ void touch_screen() {
     fs::remove_all(dir);
 }
 
+void mouse() {
+    char tmpl[] = "/tmp/mindstone-mouse-XXXXXX";
+    fs::path dir = mkdtemp(tmpl);
+    fs::path file = dir / "mouse.ss";
+    std::ofstream(file) <<
+        "var log = \"\"\n"
+        "log = \"\" + mouse.present + \" \" + mouse.x + \",\" + mouse.y + \" \" + input.x + \",\" + input.y + \" w\" + mouse.wheel\n"
+        "?mouse.Pressed()\n  log = log + \" P\"\n"
+        "?mouse.Down(\"Right\")\n  log = log + \" R\"\n"
+        "?mouse.Released(\"left\")\n  log = log + \" L\"\n"
+        "?mouse.In(10, 5, 3, 2)\n  log = log + \" in\"\n"
+        ">`0,0,@log@\n";
+    Runtime rt(Runtime::Options{});
+    Diagnostics d(file.string());
+    CHECK(rt.load_file(file.string(), d));
+
+    CHECK_EQ(row0(rt), std::string("false -1,-1 -1,-1 w0"));
+    rt.mouse_move(11, 6);
+    rt.mouse_button("left", true);
+    rt.mouse_wheel(1);
+    rt.mouse_wheel(1);
+    CHECK_EQ(row0(rt), std::string("true 11,6 11,6 w2 P in"));
+    rt.mouse_button("left", false);
+    rt.mouse_button("right", true);
+    rt.mouse_move(2, 3);
+    CHECK_EQ(row0(rt), std::string("true 2,3 2,3 w0 R L"));
+    rt.touch_event(Runtime::kTouchDown, 0, 7, 8);  // input follows the last pointer
+    CHECK_EQ(row0(rt), std::string("true 2,3 7,8 w0 R"));
+
+    fs::remove_all(dir);
+}
+
 int main() {
     key_timing();
     keyboard_and_gamepad();
     touch_screen();
+    mouse();
     input_api_errors_and_queries();
     same_frame_tap();
     config_and_size();

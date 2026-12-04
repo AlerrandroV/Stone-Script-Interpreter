@@ -93,6 +93,31 @@ private:
 
 } // namespace
 
+// SPEC 15.8: mouse reports become mouse events in screen cells (a pointer
+// outside the screen counts as its nearest edge). The left button also acts
+// as finger 0 of the touch screen, so games made for touch work with a mouse.
+static void handle_mouse(Runtime& rt, const std::vector<MouseEvent>& events, const Renderer& renderer) {
+    static const char* const names[] = {"left", "middle", "right"};
+    const int w = rt.screen().width(), h = rt.screen().height();
+    for (const MouseEvent& ev : events) {
+        const int x = std::clamp(ev.x - renderer.origin_x(), 0, std::max(0, w - 1));
+        const int y = std::clamp(ev.y - renderer.origin_y(), 0, std::max(0, h - 1));
+        rt.mouse_move(x, y);
+        switch (ev.type) {
+            case MouseEvent::Wheel: rt.mouse_wheel(ev.wheel); break;
+            case MouseEvent::Press:
+                if (ev.button < 3) rt.mouse_button(names[ev.button], true);
+                if (ev.button == 0) rt.touch_event(Runtime::kTouchDown, 0, x, y);
+                break;
+            case MouseEvent::Release:
+                if (ev.button < 3) rt.mouse_button(names[ev.button], false);
+                if (ev.button == 0) rt.touch_event(Runtime::kTouchUp, 0, x, y);
+                break;
+            case MouseEvent::Move: rt.touch_event(Runtime::kTouchMove, 0, x, y); break;
+        }
+    }
+}
+
 int run_in_terminal(Runtime& rt) {
     Terminal term;
     if (!term.open()) {
@@ -131,6 +156,7 @@ int run_in_terminal(Runtime& rt) {
             else rt.keys().press(a, now, ev.type == KeyEvent::Repeat);
         }
         if (rt.quit_requested()) break;
+        handle_mouse(rt, term.take_mouse(), renderer);
         rt.keys().update(now);
         held.update(rt, now);
         if (term.take_resized()) renderer.invalidate();

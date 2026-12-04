@@ -757,7 +757,7 @@ lidos como tecla segurada.
 | `loc.Leave()` | encerra o programa |
 | `loc.name`, `loc.id` | `config.title` |
 | `sys.os`, `sys.isPC`, `sys.isMobile` | o sistema (`"Linux"`, `"macOS"`…), `true`, `false`. No app Android: `"Android"`, `false`, `true` |
-| `input.x`, `input.y` | célula onde um dedo tocou por último (seção 15.7); `-1` antes do primeiro toque e no terminal |
+| `input.x`, `input.y` | célula do ponteiro: onde o mouse está (seção 15.8) ou onde um dedo tocou por último (seção 15.7); `-1` antes do primeiro evento |
 
 Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e
 `enable` são aceitos e ignorados. No console, eles aparecem na tela como
@@ -861,7 +861,33 @@ Um toque mais curto que um frame aparece como `Pressed` e `Released` no mesmo
 frame. Quando o app perde o foco, todos os dedos são soltos. `input.x` e
 `input.y` acompanham o último toque, como o ponteiro do mouse no jogo.
 
-No terminal não há toque: `touch.count` é `0` e as posições são `-1`.
+No terminal, o botão esquerdo do mouse faz o papel do dedo 0 (seção 15.8),
+para que jogos feitos para toque funcionem com mouse.
+
+### 15.8 Mouse (extensão do mindstone)
+
+O global `mouse` **não existe no Stone Story**. No terminal, o `mindstone`
+pede ao terminal os relatórios de mouse no formato SGR (modos 1003 e 1006 do
+xterm), que funcionam no xterm, GNOME Terminal, Konsole, kitty, WezTerm,
+Alacritty, foot, iTerm2, Windows Terminal e no tmux com `set -g mouse on`.
+Enquanto o jogo roda, o terminal não seleciona texto com o mouse; na maioria
+deles, segurar Shift seleciona mesmo assim.
+
+| Uso | Valor |
+|---|---|
+| `mouse.x`, `mouse.y` | célula sob o ponteiro, ou `-1` antes do primeiro movimento. Fora da tela do jogo, conta a borda mais próxima |
+| `mouse.Down([botão])` | `true` enquanto o botão está apertado |
+| `mouse.Pressed([botão])`, `mouse.Released([botão])` | só no frame em que mudou |
+| `mouse.wheel` | quanto a roda girou neste frame: positivo para cima (para longe de você), negativo para baixo |
+| `mouse.In(x, y, w, h)` | o ponteiro está dentro do retângulo |
+| `mouse.present` | `true` depois do primeiro evento de mouse |
+
+Os botões são `left` (padrão), `right` e `middle`. O botão esquerdo também
+move o dedo 0 do `touch`, e `input.x`/`input.y` seguem o ponteiro.
+
+No app Android, um mouse conectado funciona como toque: o clique e o arrasto
+com o botão principal chegam pelo `touch`. O global `mouse` ainda não recebe
+eventos lá.
 
 ---
 
@@ -875,6 +901,7 @@ No terminal não há toque: `touch.count` é `0` e as posições são `-1`.
 | Runtime de terminal e console (seção 15) | Implementado |
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | Toque na tela (seção 15.7) | Implementado no Android |
+| Mouse (seção 15.8) | Implementado no terminal |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

@@ -86,7 +86,9 @@ ctest --test-dir build
 ```
 
 Teclas: setas ou WASD; Enter/Espaço = `primary`; X = `back`; Q/E =
-`ability1`/`ability2`; Z/C = `bumpL`/`bumpR`.
+`ability1`/`ability2`; Z/C = `bumpL`/`bumpR`. O mouse também funciona: os
+scripts o leem com `mouse` e `input.x`/`input.y`, e o botão esquerdo conta
+como toque (seções 15.7 e 15.8 da especificação).
 
 ### Configuração do jogo
 
