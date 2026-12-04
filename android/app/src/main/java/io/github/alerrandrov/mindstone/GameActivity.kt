@@ -23,8 +23,9 @@ import android.widget.FrameLayout
 /**
  * Runs a script full screen. A game thread steps the interpreter at
  * config.fps; the screen follows config.orientation. Input comes from a
- * physical keyboard and gamepads (see [GameInput]); there are no on-screen
- * controls. Back, Esc or the gamepad's PS/Home button leave the game.
+ * physical keyboard, gamepads (see [GameInput]) and touches on the screen,
+ * which the script reads itself: the app draws no controls of its own.
+ * Back, Esc or the gamepad's PS/Home button leave the game.
  */
 class GameActivity : Activity(), InputManager.InputDeviceListener {
     private var handle = 0L
@@ -62,6 +63,9 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
             }
         }
         gameView = GameView(this)
+        gameView.onTouch = { action, slot, x, y ->
+            if (handle != 0L) NativeEngine.touch(handle, action, slot, x, y)
+        }
         val root = FrameLayout(this).apply { setBackgroundColor(color(R.color.game_background)) }
         root.addView(gameView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
@@ -89,7 +93,7 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
     override fun onPause() {
         super.onPause()
         inputManager?.unregisterInputDeviceListener(this)
-        input.releaseAll()
+        releaseInput()
         stopLoop()
     }
 
@@ -104,10 +108,15 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!::gameView.isInitialized) return
-        if (hasFocus) hideSystemBars() else input.releaseAll()
+        if (hasFocus) hideSystemBars() else releaseInput()
     }
 
     // ------------------------------------------------------------ input
+
+    private fun releaseInput() {
+        input.releaseAll()
+        if (handle != 0L) NativeEngine.touch(handle, NativeEngine.TOUCH_CANCEL, 0, 0, 0)
+    }
 
     override fun onInputDeviceAdded(deviceId: Int) = input.deviceAdded(InputDevice.getDevice(deviceId))
     override fun onInputDeviceRemoved(deviceId: Int) = input.deviceRemoved(deviceId)

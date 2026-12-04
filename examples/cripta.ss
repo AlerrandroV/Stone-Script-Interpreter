@@ -4,6 +4,8 @@
 //          Espaço ou Ctrl atira, Tab mostra o mapa, P pausa.
 // Controle: analógico esquerdo anda, direito vira, R2/R1/✕ atira,
 //          L1 corre, Share/Select mostra o mapa, Options pausa.
+// Toque:   arraste no lado esquerdo para andar, no direito para mirar;
+//          ATIRAR atira, MAPA e PAUSA no canto de cima.
 //
 // Ache a saída verde de cada fase. O melhor tempo fica salvo no storage.
 // Usa as extensões keyboard e gamepad do mindstone (SPEC 15.6).
@@ -425,6 +427,52 @@ var vis = []
 var fwd = 0.0
 var lado = 0.0
 var giro = 0.0
+var olhar = 0.0       // colunas arrastadas para mirar neste frame
+var usouToque = false // os controles de toque só aparecem depois do 1º toque
+var olharX = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+// Áreas de toque: analógico à esquerda de STICK_W, botões na direita.
+var STICK_W = 40
+var FX = 98
+var FY = 21
+var FW = 19
+var FH = 9
+var MX = 86
+var PX = 98
+var BY = 1
+var BW = 10
+var BH = 3
+
+func InBox(x, y, bx, by, bw, bh)
+  return x >= bx & x < bx + bw & y >= by & y < by + bh
+
+// Um dedo que começou num botão não mira nem anda.
+func OnButton(x, y)
+  return InBox(x, y, FX, FY, FW, FH) | InBox(x, y, MX, BY, BW, BH) | InBox(x, y, PX, BY, BW, BH)
+
+func ReadTouch()
+  var sx = 0
+  var sy = 0
+  olhar = 0.0
+  ?touch.Pressed() & !usouToque
+    usouToque = true
+    msg = "Arraste à esquerda para andar e à direita para mirar"
+    msgT = 150
+  for i = 0 .. 9
+    ?touch.Down(i)
+      sx = touch.StartX(i)
+      sy = touch.StartY(i)
+      ?OnButton(sx, sy)
+        ?InBox(touch.X(i), touch.Y(i), FX, FY, FW, FH)
+          atira = true
+      :?sx < STICK_W
+        lado = lado + math.Clamp((touch.X(i) - sx) / 8.0, -1, 1)
+        fwd = fwd - math.Clamp((touch.Y(i) - sy) / 4.0, -1, 1)
+      :
+        ?!touch.Pressed(i)
+          olhar = olhar + touch.X(i) - olharX[i]
+        olharX[i] = touch.X(i)
+  fwd = math.Clamp(fwd, -1, 1)
+  lado = math.Clamp(lado, -1, 1)
 var atira = false
 var corre = false
 
@@ -456,6 +504,7 @@ func ReadInput()
   atira = keyboard.Down("space") | keyboard.Down("ctrl") | gamepad.r2 > 0.4
   atira = atira | gamepad.Down("r1") | gamepad.Down("a")
   corre = keyboard.Down("shift") | gamepad.Down("l1") | gamepad.Down("l3")
+  ReadTouch()
 
 // ---------------------------------------------------------------- jogador
 
@@ -522,7 +571,7 @@ func UpdatePlayer()
   var vel = 0.075
   ?corre
     vel = 0.12
-  ang = ang + giro * 0.065
+  ang = ang + giro * 0.065 + olhar * 0.045
   dirX = math.Cos(ang)
   dirY = math.Sin(ang)
   plX = -dirY * PLANE
@@ -881,6 +930,31 @@ func RenderWeapon()
     Blit(T_CLARAO, bx + 6, by - 4)
   Blit(T_ARMA, bx, by)
 
+// Controles de toque: só depois do primeiro toque, para não cobrir a tela
+// de quem joga com teclado ou controle.
+func RenderTouch()
+  var sx = 0
+  var sy = 0
+  var achou = false
+  for i = 0 .. 9
+    ?touch.Down(i) & touch.StartX(i) < STICK_W & !OnButton(touch.StartX(i), touch.StartY(i))
+      sx = touch.StartX(i)
+      sy = touch.StartY(i)
+      draw.Box(sx - 8, sy - 4, 17, 9, "#8090a0", -6)
+      draw.Bg(sx + math.Clamp(touch.X(i) - sx, -8, 8) - 1, sy + math.Clamp(touch.Y(i) - sy, -4, 4), "#c8d4e0", 3, 1)
+      achou = true
+  ?!achou
+    draw.Box(4, VH - 13, 17, 9, "#4a525c", -6)
+    >`10,@VH - 9@,#6a737e,ANDAR
+  ?touch.In(FX, FY, FW, FH)
+    draw.Bg(FX, FY, "#5a1010", FW, FH)
+  draw.Box(FX, FY, FW, FH, "#c05050", -1)
+  >`@FX + 6@,@FY + 4@,#ff8080,ATIRAR
+  draw.Box(MX, BY, BW, BH, "#707880", -1)
+  >`@MX + 3@,@BY + 1@,#b0b8c0,MAPA
+  draw.Box(PX, BY, BW, BH, "#707880", -1)
+  >`@PX + 2@,@BY + 1@,#b0b8c0,PAUSA
+
 func Border(c)
   draw.Bg(0, 0, c, W, 1)
   draw.Bg(0, VH - 1, c, W, 1)
@@ -947,7 +1021,9 @@ func RenderHud()
 
 ?estado = 1 & (keyboard.Pressed("p") | gamepad.Pressed("start"))
   pausa = !pausa
-?keyboard.Pressed("tab") | gamepad.Pressed("select")
+?usouToque & estado = 1 & touch.PressedIn(PX, BY, BW, BH)
+  pausa = !pausa
+?keyboard.Pressed("tab") | gamepad.Pressed("select") | usouToque & touch.PressedIn(MX, BY, BW, BH)
   verMapa = !verMapa
 
 ?estado = 1 & !pausa
@@ -963,7 +1039,7 @@ func RenderHud()
       ?melhor = 0 | tempo < melhor
         melhor = tempo
         storage.Set("melhor", melhor)
-:?estado ! 1 & (keyboard.Pressed("enter") | keyboard.Pressed("space") | gamepad.Pressed("a") | gamepad.Pressed("start"))
+:?estado ! 1 & (keyboard.Pressed("enter") | keyboard.Pressed("space") | gamepad.Pressed("a") | gamepad.Pressed("start") | touch.Pressed())
   ?estado = 3
     tempo = 0
     LoadLevel(1)
@@ -989,6 +1065,8 @@ RenderSprites()
 ?estado = 1
   RenderWeapon()
   >`@W / 2@,@HOR@,#ffffff,+
+  ?usouToque
+    RenderTouch()
 ?dorT > 0
   Border("#c01818")
 :?pegouT > 0
@@ -1002,12 +1080,12 @@ RenderHud()
 ?pausa
   >c-4,-2,#ffffff,PAUSA
 ?estado = 2
-  draw.Bg(W / 2 - 16, 12, "#300808", 32, 5)
+  draw.Bg(W / 2 - 18, 12, "#300808", 36, 5)
   >c-6,-4,#ff4040,VOCÊ MORREU
-  >c-13,-2,#dddddd,Enter ou ✕ tenta de novo
+  >c-16,-2,#dddddd,Enter, ✕ ou toque: tentar de novo
 ?estado = 3
   draw.Bg(W / 2 - 20, 10, "#082010", 40, 8)
   >c-11,-6,#50ff90,VOCÊ ESCAPOU DA CRIPTA
   >c-9,-4,#ffffff,Tempo: @time.FormatDigital(tempo)@
   >c-9,-3,#ffffff,Recorde: @time.FormatDigital(melhor)@
-  >c-13,-1,#dddddd,Enter ou ✕ joga de novo
+  >c-16,-1,#dddddd,Enter, ✕ ou toque: jogar de novo

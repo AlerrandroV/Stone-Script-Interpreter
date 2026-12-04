@@ -272,9 +272,52 @@ void same_frame_tap() {
 
 } // namespace
 
+void touch_screen() {
+    char tmpl[] = "/tmp/mindstone-touch-XXXXXX";
+    fs::path dir = mkdtemp(tmpl);
+    fs::path file = dir / "touch.ss";
+    std::ofstream(file) <<
+        "var log = \"\"\n"
+        "log = \"\" + touch.count + \":\" + input.x + \",\" + input.y + \":\" + touch.x + \",\" + touch.y\n"
+        "?touch.Pressed()\n  log = log + \" P\"\n"
+        "?touch.Down()\n  log = log + \" D\"\n"
+        "?touch.Released()\n  log = log + \" R\"\n"
+        "?touch.Down(1)\n  log = log + \" d1@\" + touch.X(1) + \",\" + touch.Y(1) + \"<\" + touch.StartX(1) + \",\" + touch.StartY(1)\n"
+        "?touch.In(0, 0, 10, 5)\n  log = log + \" in\"\n"
+        "?touch.PressedIn(20, 10, 5, 5)\n  log = log + \" btn\"\n"
+        "log = log + \" \" + sys.isMobile + \" \" + sys.os\n"
+        ">`0,0,@log@\n";
+    Runtime::Options o;
+    o.os = "Android";
+    o.mobile = true;
+    Runtime rt(o);
+    Diagnostics d(file.string());
+    CHECK(rt.load_file(file.string(), d));
+
+    CHECK_EQ(row0(rt), std::string("0:-1,-1:-1,-1 true Android"));
+    rt.touch_event(Runtime::kTouchDown, 0, 3, 2);
+    CHECK_EQ(row0(rt), std::string("1:3,2:3,2 P D in true Android"));
+    rt.touch_event(Runtime::kTouchDown, 1, 21, 12);
+    rt.touch_event(Runtime::kTouchMove, 1, 30, 14);
+    CHECK_EQ(row0(rt), std::string("2:30,14:3,2 P D d1@30,14<21,12 in btn true Android"));
+    rt.touch_event(Runtime::kTouchUp, 0, 4, 2);
+    CHECK_EQ(row0(rt), std::string("1:4,2:30,14 D R d1@30,14<21,12 true Android"));
+    rt.touch_event(Runtime::kTouchCancel, 0, 0, 0);
+    CHECK_EQ(row0(rt), std::string("0:4,2:4,2 R true Android"));
+    // A tap shorter than a frame is still seen, and moves without a touch
+    // first are ignored.
+    rt.touch_event(Runtime::kTouchMove, 5, 9, 9);
+    rt.touch_event(Runtime::kTouchDown, 2, 6, 3);
+    rt.touch_event(Runtime::kTouchUp, 2, 6, 3);
+    CHECK_EQ(row0(rt), std::string("0:6,3:6,3 P R true Android"));
+
+    fs::remove_all(dir);
+}
+
 int main() {
     key_timing();
     keyboard_and_gamepad();
+    touch_screen();
     input_api_errors_and_queries();
     same_frame_tap();
     config_and_size();

@@ -45,6 +45,14 @@ object NativeEngine {
     @JvmStatic external fun padConnected(handle: Long, index: Int, connected: Boolean, name: String)
     @JvmStatic external fun padButton(handle: Long, index: Int, name: String, down: Boolean)
     @JvmStatic external fun padAxis(handle: Long, index: Int, axis: Int, value: Float)
+
+    // Touch actions (keep in sync with Runtime::TouchAction).
+    const val TOUCH_DOWN = 0
+    const val TOUCH_MOVE = 1
+    const val TOUCH_UP = 2
+    const val TOUCH_CANCEL = 3
+    const val TOUCH_SLOTS = 10
+    @JvmStatic external fun touch(handle: Long, action: Int, slot: Int, x: Int, y: Int)
     @JvmStatic external fun lastError(handle: Long): String
     @JvmStatic external fun quitRequested(handle: Long): Boolean
     @JvmStatic external fun configInt(handle: Long, key: Int): Int

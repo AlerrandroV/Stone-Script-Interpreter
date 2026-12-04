@@ -756,8 +756,8 @@ lidos como tecla segurada.
 | `loc.begin` | verdadeiro só no primeiro frame |
 | `loc.Leave()` | encerra o programa |
 | `loc.name`, `loc.id` | `config.title` |
-| `sys.os`, `sys.isPC`, `sys.isMobile` | `"Linux"`, `true`, `false` |
-| `input.x`, `input.y` | `-1` (sem mouse por enquanto) |
+| `sys.os`, `sys.isPC`, `sys.isMobile` | o sistema (`"Linux"`, `"macOS"`…), `true`, `false`. No app Android: `"Android"`, `false`, `true` |
+| `input.x`, `input.y` | célula onde um dedo tocou por último (seção 15.7); `-1` antes do primeiro toque e no terminal |
 
 Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e
 `enable` são aceitos e ignorados. No console, eles aparecem na tela como
@@ -834,6 +834,35 @@ O botão PS/Home sai do jogo e não chega ao script.
 No terminal, o `keyboard` funciona com a mesma regra de soltura estimada da
 seção 15.3, e não há controles (`gamepad.connected` é `false`).
 
+### 15.7 Toque na tela (extensão do mindstone)
+
+O global `touch` **não existe no Stone Story**. Ele lê a tela de toque do app
+Android, com vários dedos ao mesmo tempo. O app não desenha controles: cada
+script decide o que um toque faz. [D]
+
+Cada dedo recebe um **número de 0 a 9** quando toca a tela e fica com ele até
+sair. O primeiro dedo é o 0; um dedo novo pega o menor número livre.
+Posições são células da tela (coluna e linha); um dedo que sai da grade conta
+como a borda mais próxima.
+
+| Uso | Valor |
+|---|---|
+| `touch.Down([i])` | `true` enquanto algum dedo (ou o dedo `i`) está na tela |
+| `touch.Pressed([i])` | `true` só no frame em que o dedo tocou |
+| `touch.Released([i])` | `true` só no frame em que o dedo saiu |
+| `touch.x`, `touch.y` | posição do primeiro dedo na tela; sem dedos, a do último toque; `-1` se nunca houve toque |
+| `touch.count` | quantos dedos estão na tela |
+| `touch.X(i)`, `touch.Y(i)` | posição atual (ou a última) do dedo `i`, ou `-1` |
+| `touch.StartX(i)`, `touch.StartY(i)` | onde o dedo `i` tocou, útil para analógicos virtuais |
+| `touch.In(x, y, w, h)` | algum dedo está agora dentro do retângulo |
+| `touch.PressedIn(x, y, w, h)` | algum dedo tocou neste frame dentro do retângulo, útil para botões |
+
+Um toque mais curto que um frame aparece como `Pressed` e `Released` no mesmo
+frame. Quando o app perde o foco, todos os dedos são soltos. `input.x` e
+`input.y` acompanham o último toque, como o ponteiro do mouse no jogo.
+
+No terminal não há toque: `touch.count` é `0` e as posições são `-1`.
+
 ---
 
 ## 16. Estado atual da implementação
@@ -845,6 +874,7 @@ seção 15.3, e não há controles (`gamepad.connected` é `false`).
 | Biblioteca padrão (seção 14) | Implementada |
 | Runtime de terminal e console (seção 15) | Implementado |
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
+| Toque na tela (seção 15.7) | Implementado no Android |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

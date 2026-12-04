@@ -84,6 +84,19 @@ struct Gamepad {
     float axes[kAxes] = {0, 0, 0, 0, 0, 0};
 };
 
+// Fingers on a touch screen (SPEC 15.7). A finger keeps its slot from the
+// moment it touches until it lifts. Positions are screen cells.
+struct Touch {
+    static constexpr int kSlots = 10;
+    struct Finger {
+        bool down = false, pressed = false, released = false;
+        int x = -1, y = -1;    // current (or last) position
+        int sx = -1, sy = -1;  // where it touched
+    };
+    Finger fingers[kSlots];
+    int last_x = -1, last_y = -1;  // last position of any finger
+};
+
 // Canonical input names (SPEC 15.6): lower case, with aliases resolved, so
 // "Space", " " and "space" are the same key and "cross" is button "a".
 std::string normalize_key_name(const std::string& name);
@@ -99,6 +112,8 @@ public:
         std::string storage_dir;
         std::uint32_t seed = 0;
         bool console = false;  // prints go to stdout instead of the screen
+        std::string os;        // sys.os; empty means the build platform
+        bool mobile = false;   // sys.isMobile (and not sys.isPC)
     };
     struct Press {
         long frame;
@@ -133,6 +148,9 @@ public:
     void gamepad_connected(int index, bool connected, const std::string& name);
     void gamepad_button(int index, const std::string& name, bool down);
     void gamepad_axis(int index, int axis, float value);
+    // Touch (SPEC 15.7): slot is the finger, x and y are screen cells.
+    enum TouchAction { kTouchDown = 0, kTouchMove = 1, kTouchUp = 2, kTouchCancel = 3 };
+    void touch_event(int action, int slot, int x, int y);
 
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
     void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) override;
@@ -155,6 +173,7 @@ private:
     ButtonSet keyboard_;
     std::string typed_;
     Gamepad pads_[kMaxGamepads];
+    Touch touch_;
     long frame_ = 0;
     bool quit_ = false;
     std::vector<std::string> errors_;  // unique messages, in order

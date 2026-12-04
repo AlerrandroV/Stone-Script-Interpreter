@@ -321,6 +321,27 @@ class AppTest {
     }
 
     @Test
+    fun touchReachesTheScript() {
+        // Leaves when a tap lands on the left half and then on the right half
+        // of the grid, which also checks the cell coordinates.
+        writeScript(
+            "toque",
+            "var lados = 0\n" +
+                "?touch.Released() & sys.isMobile & lados = 0 & input.x < screen.w / 2\n  lados = 1\n" +
+                "?touch.Released() & lados = 1 & touch.x > screen.w / 2 & input.y >= 0\n  loc.Leave()\n" +
+                ">`1,1,#ffff00,toque @lados@\n",
+        )
+        launch(GameActivity::class.java, "toque.ss")
+        SystemClock.sleep(1000)
+        val y = device.displayHeight / 2
+        device.click(device.displayWidth / 2 - device.displayWidth / 8, y)
+        SystemClock.sleep(500)
+        assertTrue("the first tap closed the game", appIsRunning())
+        device.click(device.displayWidth / 2 + device.displayWidth / 8, y)
+        assertGameCloses("the taps did not reach touch and input")
+    }
+
+    @Test
     fun escapeAndPsButtonLeaveTheGame() {
         writeScript("parado", ">`1,1,#ffff00,parado\n")
         launch(GameActivity::class.java, "parado.ss")

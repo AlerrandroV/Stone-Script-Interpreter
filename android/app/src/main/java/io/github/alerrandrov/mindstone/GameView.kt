@@ -10,6 +10,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.SparseArray
+import android.view.MotionEvent
 import android.view.View
 import kotlin.math.min
 import kotlin.math.round
@@ -41,6 +42,9 @@ class GameView(context: Context) : View(context) {
     private var errorLayoutText = ""
     private var errorLayoutWidth = 0
     private val glyphs = SparseArray<String>()
+
+    /** Receives touches as (action, finger, column, row); see NativeEngine.TOUCH_*. */
+    var onTouch: ((action: Int, slot: Int, x: Int, y: Int) -> Unit)? = null
 
     // Glyph proportions of the monospace font, per unit of text size.
     private val glyphWidth: Float
@@ -80,6 +84,38 @@ class GameView(context: Context) : View(context) {
         originY = (height - cellH * rows) / 2f
         baseline = glyphAscent * size
     }
+
+    // Touches outside the grid count as its nearest edge, so a finger that
+    // slides off a virtual stick keeps pushing it.
+    private fun column(px: Float) = ((px - originX) / cellW).toInt().coerceIn(0, cols - 1)
+    private fun row(py: Float) = ((py - originY) / cellH).toInt().coerceIn(0, rows - 1)
+
+    private fun sendTouch(event: MotionEvent, index: Int, action: Int) {
+        val slot = event.getPointerId(index)
+        if (slot < NativeEngine.TOUCH_SLOTS) {
+            onTouch?.invoke(action, slot, column(event.getX(index)), row(event.getY(index)))
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (cols == 0 || cellW <= 0f || onTouch == null) return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                sendTouch(event, event.actionIndex, NativeEngine.TOUCH_DOWN)
+            MotionEvent.ACTION_MOVE ->
+                for (i in 0 until event.pointerCount) sendTouch(event, i, NativeEngine.TOUCH_MOVE)
+            MotionEvent.ACTION_POINTER_UP -> sendTouch(event, event.actionIndex, NativeEngine.TOUCH_UP)
+            MotionEvent.ACTION_UP -> {
+                sendTouch(event, event.actionIndex, NativeEngine.TOUCH_UP)
+                performClick()
+            }
+            MotionEvent.ACTION_CANCEL -> onTouch?.invoke(NativeEngine.TOUCH_CANCEL, 0, 0, 0)
+        }
+        return true
+    }
+
+    // The game reads touches itself; a click only matters for accessibility.
+    override fun performClick(): Boolean = super.performClick()
 
     private fun glyph(cp: Int): String {
         var s = glyphs.get(cp)

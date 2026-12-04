@@ -17,14 +17,17 @@ Exemplos que vêm no app: `hello.ss`, `snake.ss` (cobrinha) e `cripta.ss`, um
 tiro em primeira pessoa com corredores, três fases e monstros, feito todo em
 StoneScript. Na Cripta: analógico esquerdo anda, direito vira, R2 atira, L1
 corre, Share mostra o mapa e Options pausa. No teclado: WASD ou setas, Espaço
-atira, Shift corre, Tab mostra o mapa e P pausa.
+atira, Shift corre, Tab mostra o mapa e P pausa. Na tela de toque: arraste no
+lado esquerdo para andar, no direito para mirar, e use os botões ATIRAR, MAPA
+e PAUSA, que aparecem no primeiro toque.
 
 Android 7.0 ou mais novo (API 24).
 
 ## Controles
 
-O app não tem botões na tela: use um teclado físico ou um controle
-(testado com DualShock 4).
+O app não desenha botões próprios: use um teclado físico, um controle
+(testado com DualShock 4) ou a tela de toque, que cada script lê do seu jeito
+com o global `touch` (seção 15.7 da especificação).
 
 | Ação do `key` | Teclado | DualShock 4 |
 |---|---|---|

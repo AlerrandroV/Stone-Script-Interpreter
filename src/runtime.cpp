@@ -246,6 +246,7 @@ void Runtime::step() {
     keyboard_.end_frame();
     typed_.clear();
     for (auto& pad : pads_) pad.buttons.end_frame();
+    for (auto& f : touch_.fingers) f.pressed = f.released = false;
     ++frame_;
 }
 
@@ -272,6 +273,30 @@ void Runtime::key_event(const std::string& name, bool down) {
 }
 
 void Runtime::text_event(const std::string& utf8) { typed_ += utf8; }
+
+void Runtime::touch_event(int action, int slot, int x, int y) {
+    if (action == kTouchCancel) {
+        for (auto& f : touch_.fingers) {
+            if (f.down) f.released = true;
+            f.down = false;
+        }
+        return;
+    }
+    if (slot < 0 || slot >= Touch::kSlots) return;
+    Touch::Finger& f = touch_.fingers[slot];
+    if (action == kTouchDown) {
+        f.down = f.pressed = true;
+        f.sx = x;
+        f.sy = y;
+    } else if (!f.down) {
+        return;  // a move or lift without a touch first
+    } else if (action == kTouchUp) {
+        f.down = false;
+        f.released = true;
+    }
+    f.x = touch_.last_x = x;
+    f.y = touch_.last_y = y;
+}
 
 void Runtime::gamepad_connected(int index, bool connected, const std::string& name) {
     if (index < 0 || index >= kMaxGamepads) return;
@@ -531,9 +556,99 @@ void Runtime::register_globals() {
         .method("Pause", [](Interpreter&, Args&, SourceLoc) { return Value::null(); });
     in.set_global("loc", Value::object(loc));
 
+    // The pointer: on a touch screen, where a finger last touched.
     auto input = std::make_shared<HostObject>("input");
-    input->value("x", Value::integer(-1)).value("y", Value::integer(-1));
+    input->getter("x", [this] { return Value::integer(touch_.last_x); })
+        .getter("y", [this] { return Value::integer(touch_.last_y); });
     in.set_global("input", Value::object(input));
+
+    // SPEC 15.7: touch screen (mindstone extension).
+    auto finger_at = [this](Interpreter& in, Args& a, std::size_t pos, const char* fn, SourceLoc loc) -> Touch::Finger& {
+        int i = arg_int(in, a[pos], fn, loc);
+        if (i < 0 || i >= Touch::kSlots) {
+            in.fail(loc, std::string(fn) + ": finger must be 0 to " + std::to_string(Touch::kSlots - 1));
+        }
+        return touch_.fingers[i];
+    };
+    // With no argument: any finger. With one: that finger.
+    auto any_finger = [this, finger_at](Interpreter& in, Args& a, const char* fn, SourceLoc loc,
+                                        bool Touch::Finger::*flag) {
+        check_arity(in, a, 0, 1, fn, loc);
+        if (!a.empty()) return Value::boolean(finger_at(in, a, 0, fn, loc).*flag);
+        for (const auto& f : touch_.fingers) {
+            if (f.*flag) return Value::boolean(true);
+        }
+        return Value::boolean(false);
+    };
+    auto in_rect = [](Interpreter& in, Args& a, const char* fn, SourceLoc loc, int x, int y) {
+        check_arity(in, a, 4, 4, fn, loc);
+        int rx = arg_int(in, a[0], fn, loc), ry = arg_int(in, a[1], fn, loc);
+        int rw = arg_int(in, a[2], fn, loc), rh = arg_int(in, a[3], fn, loc);
+        return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+    };
+    // touch.x/y: the first finger on the screen, or where the last one was.
+    auto first_down = [this]() -> const Touch::Finger* {
+        for (const auto& f : touch_.fingers) {
+            if (f.down) return &f;
+        }
+        return nullptr;
+    };
+    auto touch = std::make_shared<HostObject>("touch");
+    touch->getter("x", [this, first_down] {
+             const Touch::Finger* f = first_down();
+             return Value::integer(f ? f->x : touch_.last_x);
+         })
+        .getter("y", [this, first_down] {
+            const Touch::Finger* f = first_down();
+            return Value::integer(f ? f->y : touch_.last_y);
+        })
+        .getter("count", [this] {
+            int n = 0;
+            for (const auto& f : touch_.fingers) n += f.down ? 1 : 0;
+            return Value::integer(n);
+        })
+        .method("Down", [any_finger](Interpreter& in, Args& a, SourceLoc loc) {
+            return any_finger(in, a, "touch.Down", loc, &Touch::Finger::down);
+        })
+        .method("Pressed", [any_finger](Interpreter& in, Args& a, SourceLoc loc) {
+            return any_finger(in, a, "touch.Pressed", loc, &Touch::Finger::pressed);
+        })
+        .method("Released", [any_finger](Interpreter& in, Args& a, SourceLoc loc) {
+            return any_finger(in, a, "touch.Released", loc, &Touch::Finger::released);
+        })
+        .method("X", [finger_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "touch.X", loc);
+            return Value::integer(finger_at(in, a, 0, "touch.X", loc).x);
+        })
+        .method("Y", [finger_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "touch.Y", loc);
+            return Value::integer(finger_at(in, a, 0, "touch.Y", loc).y);
+        })
+        .method("StartX", [finger_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "touch.StartX", loc);
+            return Value::integer(finger_at(in, a, 0, "touch.StartX", loc).sx);
+        })
+        .method("StartY", [finger_at](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "touch.StartY", loc);
+            return Value::integer(finger_at(in, a, 0, "touch.StartY", loc).sy);
+        })
+        .method("In", [this, in_rect](Interpreter& in, Args& a, SourceLoc loc) {
+            bool hit = false;
+            for (const auto& f : touch_.fingers) {
+                if (f.down && in_rect(in, a, "touch.In", loc, f.x, f.y)) hit = true;
+            }
+            if (!hit) in_rect(in, a, "touch.In", loc, -1, -1);  // still checks the arguments
+            return Value::boolean(hit);
+        })
+        .method("PressedIn", [this, in_rect](Interpreter& in, Args& a, SourceLoc loc) {
+            bool hit = false;
+            for (const auto& f : touch_.fingers) {
+                if (f.pressed && in_rect(in, a, "touch.PressedIn", loc, f.sx, f.sy)) hit = true;
+            }
+            if (!hit) in_rect(in, a, "touch.PressedIn", loc, -1, -1);
+            return Value::boolean(hit);
+        });
+    in.set_global("touch", Value::object(touch));
 
     // SPEC 15.6: physical keyboard and gamepads (mindstone extension).
     auto names_array = [](const std::vector<std::string>& names) {
@@ -615,9 +730,21 @@ void Runtime::register_globals() {
     in.set_global("gamepad", Value::object(gamepad));
 
     auto sys = std::make_shared<HostObject>("sys");
-    sys->value("isPC", Value::boolean(true))
-        .value("isMobile", Value::boolean(false))
-        .value("os", Value::string("Linux"))
+    std::string os = options_.os;
+    if (os.empty()) {
+#if defined(__ANDROID__)
+        os = "Android";
+#elif defined(__APPLE__)
+        os = "macOS";
+#elif defined(_WIN32)
+        os = "Windows";
+#else
+        os = "Linux";
+#endif
+    }
+    sys->value("isPC", Value::boolean(!options_.mobile))
+        .value("isMobile", Value::boolean(options_.mobile))
+        .value("os", Value::string(os))
         .value("fileUrl", Value::string("local"));
     in.set_global("sys", Value::object(sys));
 

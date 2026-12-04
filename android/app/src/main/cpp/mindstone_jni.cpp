@@ -90,6 +90,8 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
         stone::Runtime::Options o;
         o.search_paths.push_back(to_utf8(env, scripts_dir));
         o.storage_dir = to_utf8(env, storage_dir);
+        o.os = "Android";
+        o.mobile = true;
         e->rt = std::make_unique<stone::Runtime>(o);
         e->rt->keys().set_precise(true);  // touch and gamepads report releases
         const std::string file = to_utf8(env, path);
@@ -209,6 +211,16 @@ JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_padAxis
     Engine* e = engine(handle);
     std::lock_guard<std::mutex> lock(e->mutex);
     e->rt->gamepad_axis(index, axis, value);
+}
+
+// Touch screen (SPEC 15.7): action 0 down, 1 move, 2 up, 3 cancel; x and y
+// are screen cells.
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_touch(JNIEnv*, jclass, jlong handle,
+                                                                               jint action, jint slot, jint x,
+                                                                               jint y) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->touch_event(action, slot, x, y);
 }
 
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_lastError(JNIEnv* env, jclass,
