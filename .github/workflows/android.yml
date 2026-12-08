@@ -137,16 +137,17 @@ jobs:
 
       # The runner's cmdline-tools are older than its SDK and warn "SDK XML
       # versions up to 3" on every sdkmanager call the emulator action makes.
+      # 21.0 is the newest that reads it quietly: 22.0 and later warn that
+      # sdkmanager itself is deprecated in favour of the Android CLI.
       - name: Update the Android command-line tools
         run: |
-          yes | sdkmanager --install "cmdline-tools;latest" > /dev/null || true
-          best=""; best_rev=0
-          for d in "$ANDROID_HOME"/cmdline-tools/*/; do
-            rev=$(sed -n 's/^Pkg.Revision=\([0-9]*\).*/\1/p' "$d/source.properties" 2>/dev/null)
-            if [ -x "$d/bin/sdkmanager" ] && [ "${rev:-0}" -gt "$best_rev" ]; then best="$d"; best_rev=$rev; fi
-          done
-          echo "Using cmdline-tools $best_rev from $best"
-          echo "${best}bin" >> "$GITHUB_PATH"
+          zip=commandlinetools-linux-15641748_latest.zip  # 21.0
+          curl -fsSL -o "$RUNNER_TEMP/cmdline-tools.zip" "https://dl.google.com/android/repository/$zip"
+          rm -rf "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/mindstone"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/mindstone"
+          grep Pkg.Revision "$ANDROID_HOME/cmdline-tools/mindstone/source.properties"
+          echo "$ANDROID_HOME/cmdline-tools/mindstone/bin" >> "$GITHUB_PATH"
 
       # The script below writes tests-failed when the tests ran and failed.
       # Without it, a failure means the emulator itself did not come up (a
