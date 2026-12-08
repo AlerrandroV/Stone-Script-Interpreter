@@ -143,11 +143,11 @@ jobs:
         run: |
           zip=commandlinetools-linux-15641748_latest.zip  # 21.0
           curl -fsSL -o "$RUNNER_TEMP/cmdline-tools.zip" "https://dl.google.com/android/repository/$zip"
-          rm -rf "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/mindstone"
+          # The action puts cmdline-tools/latest first on PATH, so replace it.
+          rm -rf "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP"
-          mv "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/mindstone"
-          grep Pkg.Revision "$ANDROID_HOME/cmdline-tools/mindstone/source.properties"
-          echo "$ANDROID_HOME/cmdline-tools/mindstone/bin" >> "$GITHUB_PATH"
+          mv "$RUNNER_TEMP/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          grep Pkg.Revision "$ANDROID_HOME/cmdline-tools/latest/source.properties"
 
       # The script below writes tests-failed when the tests ran and failed.
       # Without it, a failure means the emulator itself did not come up (a
