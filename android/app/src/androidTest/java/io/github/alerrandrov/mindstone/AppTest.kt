@@ -344,27 +344,33 @@ class AppTest {
     /** A mouse event at screen pixel (x, y), as a USB or Bluetooth mouse sends it. */
     private fun mouse(action: Int, x: Int, y: Int, buttons: Int = 0, scroll: Float = 0f) {
         val now = SystemClock.uptimeMillis()
+        // A gesture's events share the down time, or the dispatcher drops them.
+        if (action == MotionEvent.ACTION_DOWN) mouseDownTime = now
+        val downTime = if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) mouseDownTime else now
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
         val coords = arrayOf(MotionEvent.PointerCoords().apply {
             this.x = x.toFloat()
             this.y = y.toFloat()
             if (scroll != 0f) setAxisValue(MotionEvent.AXIS_VSCROLL, scroll)
         })
-        val event = MotionEvent.obtain(now, now, action, 1, props, coords, 0, buttons, 1f, 1f,
+        val event = MotionEvent.obtain(downTime, now, action, 1, props, coords, 0, buttons, 1f, 1f,
             0, 0, InputDevice.SOURCE_MOUSE, 0)
         inject(event)
         event.recycle()
     }
 
+    private var mouseDownTime = 0L
+
     @Test
     fun mouseReachesTheScript() {
         // Hover and wheel on the left half, then a right click on the right
-        // half that must not count as a touch.
+        // half that must not count as a touch. It leaves when the button is
+        // let go, so the window is still there for the whole click.
         writeScript(
             "rato",
             "var etapa = 0\n" +
                 "?etapa = 0 & mouse.present & mouse.wheel > 0 & mouse.x < screen.w / 2\n  etapa = 1\n" +
-                "?etapa = 1 & mouse.Pressed(\"right\") & mouse.x > screen.w / 2 & touch.count = 0\n  loc.Leave()\n" +
+                "?etapa = 1 & mouse.Released(\"right\") & mouse.x > screen.w / 2 & touch.count = 0\n  loc.Leave()\n" +
                 ">`1,1,#ffff00,mouse @etapa@\n",
         )
         launch(GameActivity::class.java, "rato.ss")
