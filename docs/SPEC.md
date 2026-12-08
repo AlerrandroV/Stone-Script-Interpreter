@@ -885,9 +885,10 @@ deles, segurar Shift seleciona mesmo assim.
 Os botões são `left` (padrão), `right` e `middle`. O botão esquerdo também
 move o dedo 0 do `touch`, e `input.x`/`input.y` seguem o ponteiro.
 
-No app Android, um mouse conectado funciona como toque: o clique e o arrasto
-com o botão principal chegam pelo `touch`. O global `mouse` ainda não recebe
-eventos lá.
+No app Android, um mouse USB ou Bluetooth funciona igual: o ponteiro sem
+clique, a roda e os três botões chegam ao `mouse`, e o botão principal também
+é o dedo 0 do `touch`. O clique com o botão direito fica com o script e não
+volta para a tela anterior.
 
 ---
 
@@ -901,7 +902,7 @@ eventos lá.
 | Runtime de terminal e console (seção 15) | Implementado |
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | Toque na tela (seção 15.7) | Implementado no Android |
-| Mouse (seção 15.8) | Implementado no terminal |
+| Mouse (seção 15.8) | Implementado no terminal e no Android |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

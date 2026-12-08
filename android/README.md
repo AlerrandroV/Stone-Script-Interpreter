@@ -26,8 +26,9 @@ Android 7.0 ou mais novo (API 24).
 ## Controles
 
 O app não desenha botões próprios: use um teclado físico, um controle
-(testado com DualShock 4) ou a tela de toque, que cada script lê do seu jeito
-com o global `touch` (seção 15.7 da especificação).
+(testado com DualShock 4), a tela de toque ou um mouse, que cada script lê do
+seu jeito com os globais `touch` e `mouse` (seções 15.7 e 15.8 da
+especificação). O botão principal do mouse também conta como toque.
 
 | Ação do `key` | Teclado | DualShock 4 |
 |---|---|---|

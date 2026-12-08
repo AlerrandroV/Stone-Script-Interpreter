@@ -53,6 +53,9 @@ object NativeEngine {
     const val TOUCH_CANCEL = 3
     const val TOUCH_SLOTS = 10
     @JvmStatic external fun touch(handle: Long, action: Int, slot: Int, x: Int, y: Int)
+    @JvmStatic external fun mouseMove(handle: Long, x: Int, y: Int)
+    @JvmStatic external fun mouseButton(handle: Long, button: String, down: Boolean)
+    @JvmStatic external fun mouseWheel(handle: Long, delta: Int)
     @JvmStatic external fun lastError(handle: Long): String
     @JvmStatic external fun quitRequested(handle: Long): Boolean
     @JvmStatic external fun configInt(handle: Long, key: Int): Int

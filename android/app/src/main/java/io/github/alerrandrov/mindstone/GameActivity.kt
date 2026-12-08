@@ -63,8 +63,19 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
             }
         }
         gameView = GameView(this)
-        gameView.onTouch = { action, slot, x, y ->
-            if (handle != 0L) NativeEngine.touch(handle, action, slot, x, y)
+        gameView.pointer = object : GameView.Pointer {
+            override fun touch(action: Int, slot: Int, x: Int, y: Int) {
+                if (handle != 0L) NativeEngine.touch(handle, action, slot, x, y)
+            }
+            override fun mouseMove(x: Int, y: Int) {
+                if (handle != 0L) NativeEngine.mouseMove(handle, x, y)
+            }
+            override fun mouseButton(button: String, down: Boolean) {
+                if (handle != 0L) NativeEngine.mouseButton(handle, button, down)
+            }
+            override fun mouseWheel(delta: Int) {
+                if (handle != 0L) NativeEngine.mouseWheel(handle, delta)
+            }
         }
         val root = FrameLayout(this).apply { setBackgroundColor(color(R.color.game_background)) }
         root.addView(gameView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -115,6 +126,7 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun releaseInput() {
         input.releaseAll()
+        if (::gameView.isInitialized) gameView.releaseMouse()
         if (handle != 0L) NativeEngine.touch(handle, NativeEngine.TOUCH_CANCEL, 0, 0, 0)
     }
 

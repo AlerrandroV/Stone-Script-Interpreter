@@ -341,6 +341,50 @@ class AppTest {
         assertGameCloses("the taps did not reach touch and input")
     }
 
+    /** A mouse event at screen pixel (x, y), as a USB or Bluetooth mouse sends it. */
+    private fun mouse(action: Int, x: Int, y: Int, buttons: Int = 0, scroll: Float = 0f) {
+        val now = SystemClock.uptimeMillis()
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply {
+            this.x = x.toFloat()
+            this.y = y.toFloat()
+            if (scroll != 0f) setAxisValue(MotionEvent.AXIS_VSCROLL, scroll)
+        })
+        val event = MotionEvent.obtain(now, now, action, 1, props, coords, 0, buttons, 1f, 1f,
+            0, 0, InputDevice.SOURCE_MOUSE, 0)
+        inject(event)
+        event.recycle()
+    }
+
+    @Test
+    fun mouseReachesTheScript() {
+        // Hover and wheel on the left half, then a right click on the right
+        // half that must not count as a touch.
+        writeScript(
+            "rato",
+            "var etapa = 0\n" +
+                "?etapa = 0 & mouse.present & mouse.wheel > 0 & mouse.x < screen.w / 2\n  etapa = 1\n" +
+                "?etapa = 1 & mouse.Pressed(\"right\") & mouse.x > screen.w / 2 & touch.count = 0\n  loc.Leave()\n" +
+                ">`1,1,#ffff00,mouse @etapa@\n",
+        )
+        launch(GameActivity::class.java, "rato.ss")
+        SystemClock.sleep(1000)
+        val y = device.displayHeight / 2
+        val left = device.displayWidth / 2 - device.displayWidth / 8
+        val right = device.displayWidth / 2 + device.displayWidth / 8
+        mouse(MotionEvent.ACTION_HOVER_ENTER, left, y)
+        mouse(MotionEvent.ACTION_HOVER_MOVE, left, y)
+        mouse(MotionEvent.ACTION_SCROLL, left, y, scroll = 1f)
+        SystemClock.sleep(500)
+        assertTrue("the wheel closed the game", appIsRunning())
+        mouse(MotionEvent.ACTION_HOVER_MOVE, right, y)
+        mouse(MotionEvent.ACTION_HOVER_EXIT, right, y)
+        mouse(MotionEvent.ACTION_DOWN, right, y, MotionEvent.BUTTON_SECONDARY)
+        SystemClock.sleep(100)
+        mouse(MotionEvent.ACTION_UP, right, y)
+        assertGameCloses("the hover, wheel and right click did not reach mouse")
+    }
+
     @Test
     fun escapeAndPsButtonLeaveTheGame() {
         writeScript("parado", ">`1,1,#ffff00,parado\n")

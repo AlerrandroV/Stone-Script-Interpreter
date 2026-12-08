@@ -223,6 +223,30 @@ JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_touch(J
     e->rt->touch_event(action, slot, x, y);
 }
 
+// Mouse (SPEC 15.8): position in screen cells, buttons by name, wheel steps.
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_mouseMove(JNIEnv*, jclass, jlong handle,
+                                                                                   jint x, jint y) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->mouse_move(x, y);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_mouseButton(JNIEnv* env, jclass,
+                                                                                     jlong handle, jstring name,
+                                                                                     jboolean down) {
+    Engine* e = engine(handle);
+    const std::string button = to_utf8(env, name);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->mouse_button(button, down == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_mouseWheel(JNIEnv*, jclass, jlong handle,
+                                                                                    jint delta) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    e->rt->mouse_wheel(delta);
+}
+
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_lastError(JNIEnv* env, jclass,
                                                                                       jlong handle) {
     Engine* e = engine(handle);

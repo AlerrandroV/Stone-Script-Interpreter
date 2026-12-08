@@ -10,9 +10,12 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.SparseArray
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.round
 
 /**
@@ -43,8 +46,18 @@ class GameView(context: Context) : View(context) {
     private var errorLayoutWidth = 0
     private val glyphs = SparseArray<String>()
 
-    /** Receives touches as (action, finger, column, row); see NativeEngine.TOUCH_*. */
-    var onTouch: ((action: Int, slot: Int, x: Int, y: Int) -> Unit)? = null
+    /** Where touches and the mouse go, in grid cells (SPEC 15.7 and 15.8). */
+    interface Pointer {
+        fun touch(action: Int, slot: Int, x: Int, y: Int)  // action: NativeEngine.TOUCH_*
+        fun mouseMove(x: Int, y: Int)
+        fun mouseButton(button: String, down: Boolean)
+        fun mouseWheel(delta: Int)
+    }
+
+    var pointer: Pointer? = null
+
+    // Mouse buttons held, as MotionEvent.BUTTON_* bits.
+    private var mouseButtons = 0
 
     // Glyph proportions of the monospace font, per unit of text size.
     private val glyphWidth: Float
@@ -93,12 +106,66 @@ class GameView(context: Context) : View(context) {
     private fun sendTouch(event: MotionEvent, index: Int, action: Int) {
         val slot = event.getPointerId(index)
         if (slot < NativeEngine.TOUCH_SLOTS) {
-            onTouch?.invoke(action, slot, column(event.getX(index)), row(event.getY(index)))
+            pointer?.touch(action, slot, column(event.getX(index)), row(event.getY(index)))
         }
     }
 
+    private fun isMouse(event: MotionEvent) =
+        event.isFromSource(InputDevice.SOURCE_MOUSE) || event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE
+
+    /**
+     * Compares the event's buttons with the ones held and reports the
+     * changes. As in the terminal, the left button is also finger 0.
+     */
+    private fun syncMouseButtons(state: Int, x: Int, y: Int) {
+        val p = pointer ?: return
+        val changed = state xor mouseButtons
+        for ((bit, name) in MOUSE_BUTTONS) {
+            if (changed and bit == 0) continue
+            val down = state and bit != 0
+            p.mouseButton(name, down)
+            if (bit == MotionEvent.BUTTON_PRIMARY) {
+                p.touch(if (down) NativeEngine.TOUCH_DOWN else NativeEngine.TOUCH_UP, 0, x, y)
+            }
+        }
+        mouseButtons = state
+    }
+
+    private fun onMouse(event: MotionEvent): Boolean {
+        val p = pointer ?: return false
+        val x = column(event.x)
+        val y = row(event.y)
+        p.mouseMove(x, y)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_SCROLL -> {
+                val v = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                if (v != 0f) p.mouseWheel(if (v > 0) max(1, v.roundToInt()) else min(-1, v.roundToInt()))
+            }
+            // Lifting the last button ends the gesture, whatever buttonState says.
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> syncMouseButtons(0, x, y)
+            else -> {
+                if (mouseButtons and MotionEvent.BUTTON_PRIMARY != 0) p.touch(NativeEngine.TOUCH_MOVE, 0, x, y)
+                syncMouseButtons(event.buttonState and MOUSE_BUTTON_BITS, x, y)
+            }
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
+        return true
+    }
+
+    /** Releases the mouse buttons, for when the game loses focus. */
+    fun releaseMouse() {
+        if (mouseButtons != 0) syncMouseButtons(0, -1, -1)
+    }
+
+    // Hover, wheel and button changes: a mouse with no button held.
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (cols > 0 && cellW > 0f && isMouse(event) && onMouse(event)) return true
+        return super.onGenericMotionEvent(event)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (cols == 0 || cellW <= 0f || onTouch == null) return super.onTouchEvent(event)
+        if (cols == 0 || cellW <= 0f || pointer == null) return super.onTouchEvent(event)
+        if (isMouse(event)) return onMouse(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
                 sendTouch(event, event.actionIndex, NativeEngine.TOUCH_DOWN)
@@ -109,7 +176,7 @@ class GameView(context: Context) : View(context) {
                 sendTouch(event, event.actionIndex, NativeEngine.TOUCH_UP)
                 performClick()
             }
-            MotionEvent.ACTION_CANCEL -> onTouch?.invoke(NativeEngine.TOUCH_CANCEL, 0, 0, 0)
+            MotionEvent.ACTION_CANCEL -> pointer?.touch(NativeEngine.TOUCH_CANCEL, 0, 0, 0)
         }
         return true
     }
@@ -184,5 +251,14 @@ class GameView(context: Context) : View(context) {
         canvas.translate(pad.toFloat(), (height - boxHeight + pad).toFloat())
         layout.draw(canvas)
         canvas.restore()
+    }
+
+    private companion object {
+        val MOUSE_BUTTONS = listOf(
+            MotionEvent.BUTTON_PRIMARY to "left",
+            MotionEvent.BUTTON_SECONDARY to "right",
+            MotionEvent.BUTTON_TERTIARY to "middle",
+        )
+        const val MOUSE_BUTTON_BITS = MotionEvent.BUTTON_PRIMARY or MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_TERTIARY
     }
 }

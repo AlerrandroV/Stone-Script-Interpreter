@@ -5,8 +5,9 @@
 // Controle: analógico esquerdo anda, direito vira, R2/R1/✕ atira,
 //          L1 corre, Share/Select mostra o mapa, Options pausa.
 // Toque:   arraste no lado esquerdo para andar, no direito para mirar;
-//          ATIRAR atira, MAPA e PAUSA no canto de cima. No terminal, o
-//          mouse faz o mesmo: arraste com o botão esquerdo e clique.
+//          ATIRAR atira, MAPA e PAUSA no canto de cima. No terminal e
+//          no Android, o mouse faz o mesmo: arraste com o botão esquerdo
+//          e clique.
 //
 // Ache a saída verde de cada fase. O melhor tempo fica salvo no storage.
 // Usa as extensões keyboard e gamepad do mindstone (SPEC 15.6).
