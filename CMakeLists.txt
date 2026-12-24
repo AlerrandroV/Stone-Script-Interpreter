@@ -73,9 +73,11 @@ target_compile_options(stone_core PRIVATE ${MINDSTONE_WARNINGS})
 # math.Noise gives the same bits everywhere: no fused multiply-add (ARM, POWER,
 # RISC-V, s390x), and SSE2 instead of the x87's longer numbers on 32-bit x86.
 if(NOT MSVC)
-  set(MINDSTONE_EXACT_MATH -ffp-contract=off)
-  include(CheckCXXSourceCompiles)
-  check_cxx_source_compiles("#ifndef __i386__\n#error no\n#endif\nint main() { return 0; }" MINDSTONE_X86_32)
+  set(MINDSTONE_EXACT_MATH -ffp-contract=off -Os)  # small: every game carries it
+  # Not check_cxx_source_compiles: including its module here changes how the
+  # checks of libgit2 (cmake/libgit2.cmake) compile, and they fail.
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/x86_32.cpp "#ifndef __i386__\n#error no\n#endif\nint main() { return 0; }\n")
+  try_compile(MINDSTONE_X86_32 ${CMAKE_CURRENT_BINARY_DIR}/x86_32 ${CMAKE_CURRENT_BINARY_DIR}/x86_32.cpp)
   if(MINDSTONE_X86_32)
     list(APPEND MINDSTONE_EXACT_MATH -msse2 -mfpmath=sse)
   endif()
