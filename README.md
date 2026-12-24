@@ -295,7 +295,8 @@ Com o APK do app MindStone (`mindstone-VERSÃO.apk`, do Release ou dos
 artifacts do CI) como runtime, o build gera um **app Android** só com o jogo:
 abre direto em tela cheia, com o nome do jogo embaixo do ícone, e instala ao
 lado do MindStone e de outros jogos. Não precisa do SDK do Android nem de
-Java: o `mindstone` mesmo monta e assina o APK.
+Java: o `mindstone` mesmo monta e assina o APK. No celular, o próprio app faz
+isso em **Gerar jogo** (veja [`android/README.md`](android/README.md#gerar-jogo)).
 
 ```sh
 ./build/mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-0.2.0.apk
@@ -313,6 +314,10 @@ Java: o `mindstone` mesmo monta e assina o APK.
 - **Identificador:** o pacote do app é `io.github.mindstone.game.NOME`
   (`--package com.seunome.jogo` para escolher). Mudar o pacote ou a chave
   cria outro app.
+- **Ícone:** `--icon imagem.png`, um PNG quadrado (432x432 basta). Sem ele, fica
+  o do MindStone.
+- **Permissões:** o jogo não pede nenhuma, nem a de internet que o MindStone usa
+  para os pacotes.
 - **Versão:** a do runtime, ou `--version-code N --version-name 1.2`. Cada
   atualização precisa de um `--version-code` maior ou igual ao anterior.
 
@@ -341,8 +346,8 @@ OFL 1.1, veja [`third_party/unifont`](third_party/unifont/README.md)).
 
 A pasta [`android/`](android/README.md) tem o app MindStone: projetos com pastas,
 abas e exportação em `.zip`, editor com cores de sintaxe e verificação de erros, console StoneScript,
-terminal com os comandos `mindstone run/check/edit` e tela de jogo controlada
-por teclado físico, controle (como o DualShock 4) ou toque. Ele usa o mesmo
+terminal com os comandos `mindstone run/check/edit/build`, geração do jogo como
+app Android ou página web e tela de jogo controlada por teclado físico, controle (como o DualShock 4) ou toque. Ele usa o mesmo
 núcleo C++ do `mindstone`, e os scripts podem ler teclas, botões e dedos
 diretamente com `keyboard`, `gamepad` e `touch`, uma extensão da linguagem.
 

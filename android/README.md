@@ -15,6 +15,8 @@ dois.
   ao erro).
 - **Jogo**: tela cheia, com teclado físico e controle (sem botões na tela).
   A orientação segue `config.orientation`.
+- **Gerar jogo** (menu ⋮ do projeto): faz do projeto um app Android ou uma
+  página web, sem PC nem internet.
 - **Console e terminal** (menu ⋮ da lista ou do projeto), em duas abas. As
   duas sessões continuam abertas quando você sai da tela.
 - **Visual** Material 3, claro ou escuro como o sistema. No Android 12 ou mais
@@ -29,6 +31,8 @@ Dentro da área privada do app (`~` no terminal):
 | `projects/NOME/` | os arquivos do projeto, `project.cfg`, `packages.cfg` e `packages/` |
 | `saves/NOME/` | o que os scripts do projeto gravam com `storage` |
 | `packages/` | pacotes instalados com `mindstone pkg -g`, para todos os projetos |
+| `builds/NOME/` | o último app e a última página gerados do projeto |
+| `keys/` | a chave que assina os seus jogos |
 
 **Rodar** (▶) roda sempre o arquivo principal, mesmo com outro aberto. Ele fica
 em `project.cfg`:
@@ -64,6 +68,55 @@ Na primeira abertura, os scripts soltos viram o projeto **Meus scripts**, com
 os pacotes e tudo o que os jogos já tinham salvado. Nada é apagado. O que não
 for reconhecido em `storage/` fica onde está.
 
+## Gerar jogo
+
+No menu ⋮ do projeto, ou segurando o projeto na lista. Escolha o nome, a
+versão e o ícone, toque em **Gerar** e depois em **Instalar**,
+**Compartilhar** ou **Salvar**. Um erro em qualquer arquivo que o jogo usa
+aparece com o arquivo e a linha; toque nele para abrir o editor ali.
+
+- **App Android** (`.apk`): funciona no Android 7 ou mais novo, sem o
+  MindStone instalado e sem nenhuma permissão. Na primeira vez, o Android pede
+  para permitir que o MindStone instale apps. O Play Protect pode avisar que
+  não conhece o app, porque ele não vem da loja: confira se foi você quem o
+  gerou e continue.
+- **Página web** (`.html`): um arquivo só, que abre em qualquer navegador. Para
+  jogar por um link, inclusive no iPhone, ponha o arquivo num site, como o
+  GitHub Pages ou o itch.io (que o quer com o nome `index.html`).
+
+As escolhas ficam em `project.cfg` e vão junto no `.zip`:
+
+```
+name = Cripta
+version = 1.0
+version_code = 3
+package = io.github.mindstone.game.cripta
+icon = icone.png
+```
+
+O `package` é a identidade do jogo no Android. Ele é escolhido no primeiro app
+gerado e não muda se você renomear o projeto, para a versão nova atualizar a
+antiga sem perder os dados salvos. A cópia feita com **Duplicar** é outro jogo.
+O `version_code` cresce sozinho a cada app gerado.
+
+### A chave dos seus jogos
+
+Todos os seus jogos são assinados com uma chave criada no primeiro app gerado.
+Ela existe só neste celular e não vai para o backup do Google. **Se ela se
+perder, os jogos já instalados não podem mais ser atualizados**: é preciso
+desinstalar cada um, o que apaga os dados salvos.
+
+Em **Chave de assinatura** (menu ⋮ da lista ou da tela Gerar jogo) dá para
+salvar uma cópia, um arquivo `.p12` com senha, e restaurá-la em outro celular.
+Sem a senha a cópia não serve, e ninguém consegue recuperá-la. Quem tiver a
+cópia e a senha pode fazer atualizações dos seus jogos: não compartilhe.
+
+Para usar a mesma chave no PC, com `mindstone build --key chave.pem`:
+
+```sh
+openssl pkcs12 -in mindstone-chave.p12 -nodes -out chave.pem
+```
+
 ## Console
 
 É o mesmo console do `mindstone` sem arquivo: digite StoneScript linha por
@@ -96,14 +149,14 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `mindstone edit ARQUIVO` | abre no editor (textos de qualquer projeto) |
 | `mindstone console` | vai para a aba do console |
 | `mindstone pkg …` | instala pacotes em `packages/` da pasta atual (veja o README principal) |
+| `mindstone build` | gera o app do projeto da pasta atual; com `--web`, a página |
 | `mindstone version` | mostra a versão |
 | `clear` / `exit` | limpa a tela / reinicia o shell |
 
 Os pacotes instalados na pasta do projeto funcionam nos scripts e no
 console dele com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
 valem para todos os projetos. Por causa dos pacotes, o app pede a permissão de
-internet. Os jogos gerados com `mindstone build` usam este app como base, então
-também vêm com essa permissão.
+internet. Os jogos gerados não a têm.
 
 O terminal não é um terminal de verdade (o Android não dá um pseudo-terminal
 ao app): os programas veem a saída como arquivo, então não há cores nem
@@ -232,6 +285,14 @@ export MINDSTONE_KEYSTORE_PASSWORD='sua senha'
 ./gradlew assembleRelease
 ```
 
+### Com a página web
+
+Para o app gerar páginas, ele precisa da base `mindstone-web.html`. O Gradle a
+pega de `build-web/` na raiz do repositório (veja *Compilar* na seção web do
+README principal) ou de `-Pmindstone.webRuntime=CAMINHO`, a partir de
+`android/`. Sem ela, o app compila do mesmo jeito e só não oferece a página. O
+CI sempre a inclui.
+
 ## Testes de interface
 
 `app/src/androidTest` tem testes que usam o app de verdade com o UI
@@ -243,7 +304,11 @@ e a Cripta (desenho e controle). Eles conferem os pixels da tela para garantir
 que o jogo desenhou, e salvam uma captura de cada etapa, com todas as telas em
 claro e escuro.
 
-As regras de projetos, arquivos, zip e cores têm testes que não precisam de
+Depois deles, o CI instala jogos feitos pelo `mindstone build` do PC e um feito
+dentro do próprio app, atualiza este por cima para conferir que os dados
+continuam, e joga no Chromium a página gerada no emulador.
+
+As regras de projetos, arquivos, zip, chave e cores têm testes que não precisam de
 aparelho (`app/src/test`): `./gradlew testDebugUnitTest`.
 
 O CI roda esses testes em emuladores com Android 7.0 (API 24), 11 (API 30) e
@@ -262,7 +327,7 @@ cd android
 Os projetos e o que os jogos salvam ficam na área privada do app e entram no
 backup automático do Android, que guarda no máximo 25 MB por app. Use
 **Exportar .zip** para tirar um projeto do app, ou **Salvar cópia em…** para um
-arquivo.
+arquivo. Os jogos gerados e a chave de assinatura não entram nesse backup.
 
 ## Jogos feitos com `mindstone build`
 
