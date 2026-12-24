@@ -82,12 +82,14 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
                 }
             }
             setOnKeyListener { _, code, event ->
-                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val down = event.action == KeyEvent.ACTION_DOWN
                 when {
-                    code == KeyEvent.KEYCODE_DPAD_UP -> { historyStep(-1); true }
-                    code == KeyEvent.KEYCODE_DPAD_DOWN -> { historyStep(1); true }
-                    code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER -> { submit(); true }
-                    event.isCtrlPressed -> onCtrlKey?.invoke(code) ?: false
+                    // The release is consumed too: a single-line field would
+                    // otherwise move the focus to the next view on Enter.
+                    code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER -> { if (down) submit(); true }
+                    code == KeyEvent.KEYCODE_DPAD_UP -> { if (down) historyStep(-1); true }
+                    code == KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) historyStep(1); true }
+                    down && event.isCtrlPressed -> onCtrlKey?.invoke(code) ?: false
                     else -> false
                 }
             }
