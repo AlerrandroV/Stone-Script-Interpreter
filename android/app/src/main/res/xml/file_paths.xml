@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What FileProvider may share: files of projects, one at a time. -->
+<!-- What FileProvider may share: files of projects and the games made from them, one at a time. -->
 <paths>
     <files-path name="projects" path="projects/" />
+    <files-path name="builds" path="builds/" />
 </paths>

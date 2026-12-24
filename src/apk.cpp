@@ -393,6 +393,10 @@ bool patch_manifest(const std::string& in, const ApkRequest& req, std::string& o
                 const std::string element = m.str(rd(b, ext + 4, 4));
                 bool is_slot = false;
                 if (pass == 1) ++depth;
+                if (pass == 1 && element == "queries") {  // looking at other apps: only the IDE
+                    removing_at = depth;
+                    removed.emplace_back(at, at + size);
+                }
                 const std::uint32_t attr_start = rd(b, ext + 8, 2), attr_size = rd(b, ext + 10, 2),
                                     attr_count = rd(b, ext + 12, 2);
                 for (std::uint32_t i = 0; i < attr_count; ++i) {

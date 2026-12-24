@@ -58,7 +58,8 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
         deleteTree(aside)
         if (!aside.mkdirs()) throw IOException("a pasta de resultados não pôde ser criada")
         try {
-            val made = File(aside, Names.sanitizeFile("${info.name}-${info.version}.${target.extension}"))
+            val title = if (target == BuildTarget.APK) "${info.name}-${info.version}" else info.name
+            val made = File(aside, Names.sanitizeFile("$title.${target.extension}"))
             val r = NativeEngine.build(
                 script = project.file(main).path, root = project.dir.path, runtime = runtime(target, aside).path,
                 output = made.path, name = info.name, packageName = packageName, versionCode = code,
@@ -77,7 +78,7 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
             }
             // The identity first: a game out there with a package nobody noted could not be updated.
             if (target == BuildTarget.APK) {
-                project.saveGameInfo(info.copy(versionCode = code, packageName = packageName))
+                project.saveGameInfo(project.gameInfo().copy(versionCode = code, packageName = packageName))
             }
             val final = File(folder, made.name)
             moveFile(made, final)

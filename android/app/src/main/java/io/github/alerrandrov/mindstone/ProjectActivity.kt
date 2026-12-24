@@ -65,6 +65,7 @@ class ProjectActivity : IdeActivity() {
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             add(0, MENU_RUN, 2, R.string.action_run).setIcon(R.drawable.ic_run)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            add(0, MENU_BUILD, 3, R.string.action_build_game)
             add(0, MENU_RUN_FILE, 3, R.string.action_run_file)
             add(0, MENU_SAVE, 4, R.string.action_save)
             add(0, MENU_ERRORS, 5, R.string.action_errors)
@@ -226,6 +227,7 @@ class ProjectActivity : IdeActivity() {
             MENU_CONSOLE -> openTools(ToolsActivity.TAB_CONSOLE)
             MENU_TERMINAL -> openTools(ToolsActivity.TAB_TERMINAL)
             MENU_SHARE -> shareText()
+            MENU_BUILD -> if (tabs.saveAll()) BuildActivity.open(this, project.name)
             MENU_EXPORT -> if (tabs.saveAll()) exporter.start(project)
             else -> return false
         }
@@ -357,6 +359,7 @@ class ProjectActivity : IdeActivity() {
         private const val MENU_TERMINAL = 8
         private const val MENU_RUN_FILE = 9
         private const val MENU_EXPORT = 10
+        private const val MENU_BUILD = 11
 
         /** Opens a project, and a file of it; a project screen that is already open is used again. */
         fun open(context: Context, project: String, rel: String? = null, line: Int = 0) {

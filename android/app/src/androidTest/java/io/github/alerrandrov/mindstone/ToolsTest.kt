@@ -20,6 +20,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -142,6 +143,50 @@ class ToolsTest : UiTest() {
         val output = find(By.textContains("resultado 1042"), "saída deitado")
         shot("31-console-deitado")
         assertTrue("only ${output.visibleBounds}", output.visibleBounds.height() > 40 * context.resources.displayMetrics.density)
+        // The end of it: the last thing printed, not the first.
+        val screen = frontActivity()!!
+        var more = true
+        instrumentation.runOnMainSync {
+            val panel = generateSequence(screen.currentFocus!!.parent) { it.parent }.filterIsInstance<TermPanel>().first()
+            more = panel.getChildAt(0).canScrollVertically(1)
+        }
+        assertFalse("the last line is hidden", more)
+    }
+
+    @Test
+    fun buildFromTheTerminal() {
+        val p = project("Meu jogo", "main.ss" to ">`1,1,oi\n")
+        open(p)
+        tab("Terminal")
+        prompt("/Meu jogo")
+        typeLine("mindstone build")
+        find(By.textContains("gerado: ~/builds/Meu jogo/Meu_jogo-1.0.apk"), "apk gerado")
+        assertEquals(1, p.gameInfo().versionCode)
+        p.write("main.ss", "?1 < 2 < 3\n  >oi\n")
+        typeLine("mindstone build")
+        find(By.textContains("main.ss:1:"), "erro com a linha")
+        shot("32-terminal-build")
+        assertEquals(1, p.gameInfo().versionCode)
+    }
+
+    @Test
+    fun buildWebFromTheTerminal() {
+        open(project("P", "main.ss" to ">`1,1,oi\n"))
+        tab("Terminal")
+        prompt("/P")
+        typeLine("mindstone build --web")
+        find(By.textContains("gerado: ~/builds/P/P.html"), "página gerada")
+    }
+
+    @Test
+    fun buildOutsideAProjectIsExplained() {
+        open(null)
+        tab("Terminal")
+        prompt("/projects")
+        typeLine("mindstone build")
+        find(By.textContains("entre na pasta de um projeto"), "explicação")
+        typeLine("mindstone build --nada")
+        find(By.textContains("uso: mindstone build [--web]"), "uso")
     }
 
     @Test

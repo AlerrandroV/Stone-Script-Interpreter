@@ -59,9 +59,10 @@ class ProjectStore(val files: File) {
         if (!newName.equals(project.name, ignoreCase = true) && isTaken(newName)) throw taken(newName)
         val to = at(newName)
         moveFolder(project.dir, to.dir)
-        if (project.saves.exists()) {
-            if (!newName.equals(project.name, ignoreCase = true)) deleteTree(to.saves)
-            moveFolder(project.saves, to.saves)
+        for ((old, new) in listOf(project.saves to to.saves, builds(project) to builds(to))) {
+            if (!old.exists()) continue
+            if (!newName.equals(project.name, ignoreCase = true)) deleteTree(new)
+            moveFolder(old, new)
         }
         return to
     }
@@ -82,6 +83,7 @@ class ProjectStore(val files: File) {
     fun delete(project: Project) {
         deleteTree(project.dir)
         deleteTree(project.saves)
+        deleteTree(builds(project))
     }
 
     fun projectsWithPackage(name: String): List<Project> = list().filter { it.gameInfo().packageName == name }
@@ -123,13 +125,14 @@ class ProjectStore(val files: File) {
         return p
     }
 
-    /** An empty project folder, with no leftover saves of an older one. */
+    /** An empty project folder, with nothing left over from an older one. */
     private fun reserve(name: String): Project {
         checkName(name)
         if (isTaken(name)) throw taken(name)
         val p = at(name)
         if (!p.dir.mkdirs()) throw ProjectException("Não foi possível criar a pasta do projeto")
         deleteTree(p.saves)
+        deleteTree(builds(p))
         return p
     }
 

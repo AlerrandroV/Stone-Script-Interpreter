@@ -145,6 +145,22 @@ class ProjectStoreTest {
         assertNull(store.get("A"))
     }
 
+    /** The games already made go along with the project, and not to another one of the same name. */
+    @Test
+    fun builtGamesFollowTheProject() {
+        val a = store.create("A", "")
+        store.builds(a).put("A-1.0.apk")
+        val b = store.rename(a, "B")
+        assertFalse(store.builds(a).exists())
+        assertTrue(File(store.builds(b), "A-1.0.apk").isFile)
+        val lower = store.rename(b, "b")
+        assertEquals(listOf("b"), File(tmp.root, "builds").list()!!.toList())
+        store.delete(lower)
+        assertFalse(store.builds(lower).exists())
+        File(tmp.root, "builds/C").put("C-1.0.apk")
+        assertFalse(store.builds(store.create("C", "")).exists())
+    }
+
     @Test
     fun duplicateDoesNotCopySaves() {
         val p = store.create("A", "texto")

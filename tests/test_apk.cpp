@@ -239,6 +239,7 @@ void test_what_a_game_carries() {
     CHECK(!plain.has("uses-permission", "android.permission.INTERNET"));
     CHECK(!plain.has("uses-permission", "android.permission.REQUEST_INSTALL_PACKAGES"));
     CHECK(plain.has("uses-permission", "com.exemplo.teste.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"));
+    CHECK(!plain.has("queries", ""));
     CHECK(plain.has("activity", "io.github.alerrandrov.mindstone.MainActivity"));
     CHECK_EQ(plain.files.count("assets/examples/hello.ss"), std::size_t(0));
     CHECK_EQ(plain.files.count("assets/mindstone-web.html"), std::size_t(0));

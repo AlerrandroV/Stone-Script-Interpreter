@@ -232,9 +232,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: android
-          # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
-          # on the emulator after the tests.
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android ../game2.apk io.github.mindstone.game.outro_jogo || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+          script: sh tools/ci-emulator.sh
 
       - name: Run the UI tests (second attempt, emulator did not start)
         if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') == ''
@@ -247,9 +245,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: android
-          # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
-          # on the emulator after the tests.
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android ../game2.apk io.github.mindstone.game.outro_jogo || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+          script: sh tools/ci-emulator.sh
 
       - name: Fail if the UI tests failed
         if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') != ''

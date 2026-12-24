@@ -66,6 +66,9 @@ class LookTest : UiTest() {
         find(By.desc("Arquivos"), "botão da gaveta").click()
         find(By.desc("Novo arquivo"), "gaveta")
         look("gaveta")
+        launch(BuildActivity::class.java, "project" to "Visual")
+        find(By.text("Escolher imagem"), "tela de gerar")
+        look("gerar")
         launch(ToolsActivity::class.java, "project" to "Visual")
         find(By.textContains("console StoneScript"), "console")
         for (line in listOf("1 + 2", "NaoExiste()")) {

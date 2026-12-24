@@ -25,6 +25,7 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     private val promptView = TextView(context)
     val input = EditText(context)
     private val keys = LinearLayout(context)
+    private val keyBar = HorizontalScrollView(context)
     private var transcript: Transcript? = null
     private var history: MutableList<String> = mutableListOf()
     private var historyIndex = 0
@@ -100,12 +101,23 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
         addView(row)
 
         keys.setBackgroundColor(context.themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
-        addView(HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(keys)
-        })
+        keyBar.isHorizontalScrollBarEnabled = false
+        keyBar.addView(keys)
+        addView(keyBar)
         addKey("↑") { historyStep(-1) }
         addKey("↓") { historyStep(1) }
+    }
+
+    /** On its side under a tall keyboard, the extra keys give their room to the output. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        keyBar.visibility = if (MeasureSpec.getSize(heightMeasureSpec) < context.dp(180)) GONE else VISIBLE
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    /** The keyboard opening must not cover the last lines. */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        scrollToEnd()
     }
 
     fun addKey(label: String, action: () -> Unit) {

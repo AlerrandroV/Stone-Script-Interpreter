@@ -122,7 +122,7 @@ object ShellSession {
     val history = mutableListOf<String>()
     var busy = false
         private set
-    private var pkgBusy = false  // a `mindstone pkg` is downloading
+    private var toolBusy = false  // a `mindstone pkg` is downloading
     var cwd: File? = null
         private set
     var onPromptChanged: (() -> Unit)? = null
@@ -141,7 +141,7 @@ object ShellSession {
     fun ensure(context: Context, project: Project?) {
         val changed = project?.dir != this.project?.dir
         if (process != null) {
-            if (!changed || busy || pkgBusy) return
+            if (!changed || busy || toolBusy) return
             this.project = project
             val dir = shellQuote(folder(context).path)
             busy = true
@@ -242,7 +242,7 @@ object ShellSession {
     }
 
     fun prompt(): String {
-        if (pkgBusy) return "… "
+        if (toolBusy) return "… "
         if (busy) return "> "
         val dir = cwd?.path ?: "?"
         // The app's files folder is ~, under either of its names
@@ -267,8 +267,8 @@ object ShellSession {
 
     fun submit(activity: Activity, line: String) {
         ensure(activity, project)
-        if (pkgBusy) {
-            transcript.append(Transcript.dim("espere o mindstone pkg terminar") + "\n")
+        if (toolBusy) {
+            transcript.append(Transcript.dim("espere o comando do mindstone terminar") + "\n")
             return
         }
         if (busy) {
@@ -312,7 +312,7 @@ object ShellSession {
     /** Closes the shell and forgets its folder, history and text. */
     fun reset() {
         close()
-        pkgBusy = false
+        toolBusy = false
         history.clear()
         transcript.clear()
     }
@@ -358,7 +358,7 @@ object ShellSession {
         // --index takes a path relative to the shell's folder, or an URL.
         val i = list.indexOf("--index")
         if (i >= 0 && i + 1 < list.size && !list[i + 1].contains("://")) list[i + 1] = resolve(list[i + 1]).path
-        pkgBusy = true
+        toolBusy = true
         onPromptChanged?.invoke()
         thread(name = "mindstone-pkg", isDaemon = true) {
             val r = try {
@@ -367,10 +367,46 @@ object ShellSession {
                 arrayOf("1", "", "mindstone pkg: ${e.message}\n")
             }
             main.post {
-                pkgBusy = false
+                toolBusy = false
                 transcript.append(r[1])
                 if (r[2].isNotEmpty()) transcript.append(Transcript.red(r[2].trimEnd()) + "\n")
                 if (r[0] != "0") transcript.append(Transcript.dim("[saiu com ${r[0]}]") + "\n")
+                onPromptChanged?.invoke()
+            }
+        }
+    }
+
+    /** `mindstone build`: the same as the "Gerar jogo" screen, with what is in project.cfg. */
+    private fun build(activity: Activity, args: List<String>) {
+        fun problem(text: String) = transcript.append(Transcript.red(text) + "\n")
+        if (args.any { it != "--web" }) return problem("uso: mindstone build [--web]")
+        val app = activity.applicationContext
+        val store = ProjectStore.open(app)
+        val project = store.projectOf(cwd ?: folder(app)) ?: return problem("entre na pasta de um projeto (cd NOME)")
+        val target = if (args.isEmpty()) BuildTarget.APK else BuildTarget.WEB
+        toolBusy = true
+        onPromptChanged?.invoke()
+        thread(name = "mindstone-build", isDaemon = true) {
+            val r = try {
+                GameBuilder(app, store).build(project, target)
+            } catch (e: Throwable) {
+                BuildOutcome.Failed("Não foi possível gerar o jogo: ${e.message}")
+            }
+            main.post {
+                toolBusy = false
+                val problems = if (r is BuildOutcome.Done) r.warnings else (r as BuildOutcome.Failed).problems
+                for (p in problems) {
+                    val line = "${p.file}:${p.line}:${p.col}: ${p.message}"
+                    if (p.warning) transcript.append(Transcript.dim("aviso: $line") + "\n") else problem(line)
+                }
+                when (r) {
+                    is BuildOutcome.Failed -> problem(r.message)
+                    is BuildOutcome.Done -> {
+                        transcript.append(Transcript.green("gerado: ~/builds/${project.name}/${r.file.name}") + "\n")
+                        transcript.append(Transcript.dim("para instalar ou compartilhar, abra Gerar jogo no menu do projeto") + "\n")
+                        if (r.newKey) transcript.append(Transcript.dim("uma chave de assinatura foi criada: salve uma cópia dela nessa tela") + "\n")
+                    }
+                }
                 onPromptChanged?.invoke()
             }
         }
@@ -415,6 +451,7 @@ object ShellSession {
             }
             "console" -> onSwitchToConsole?.invoke()
             "pkg" -> pkg(activity, args.drop(1))
+            "build" -> build(activity, args.drop(1))
             else -> out(Transcript.red("comando desconhecido: mindstone ${args[0]} (veja mindstone help)"))
         }
     }
@@ -427,6 +464,8 @@ object ShellSession {
         |  mindstone console         vai para o console StoneScript
         |  mindstone pkg COMANDO     pacotes: search, info, install, update, remove, list
         |                            (mindstone pkg help explica cada um)
+        |  mindstone build           gera o app Android do projeto da pasta atual
+        |  mindstone build --web     gera a página web
         |  mindstone version         mostra a versão
         |Do terminal:
         |  clear      limpa a tela

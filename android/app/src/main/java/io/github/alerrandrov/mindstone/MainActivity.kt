@@ -27,6 +27,7 @@ class MainActivity : IdeActivity() {
 
     private lateinit var store: ProjectStore
     private lateinit var exporter: ProjectExporter
+    private lateinit var keys: KeyCopies
     private lateinit var empty: View
     private val adapter = Adapter()
     private var items: List<Item> = emptyList()
@@ -46,6 +47,7 @@ class MainActivity : IdeActivity() {
         }
         store = ProjectStore.open(this)
         exporter = ProjectExporter(this)
+        keys = KeyCopies(this) {}
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -55,7 +57,8 @@ class MainActivity : IdeActivity() {
         toolbar.menu.add(0, MENU_IMPORT, 0, R.string.action_import_project)
         toolbar.menu.add(0, MENU_TERMINAL, 1, R.string.action_terminal)
         toolbar.menu.add(0, MENU_CONSOLE, 2, R.string.action_console)
-        toolbar.menu.add(0, MENU_ABOUT, 3, R.string.action_about)
+        toolbar.menu.add(0, MENU_KEY, 3, R.string.signing_key)
+        toolbar.menu.add(0, MENU_ABOUT, 4, R.string.action_about)
         toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
         root.addView(toolbar)
 
@@ -122,6 +125,7 @@ class MainActivity : IdeActivity() {
         when (id) {
             MENU_IMPORT -> pickImport()
             MENU_ABOUT -> showAbout()
+            MENU_KEY -> keys.show()
             MENU_CONSOLE -> ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE, null)
             MENU_TERMINAL -> ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL, null)
             else -> return false
@@ -139,6 +143,7 @@ class MainActivity : IdeActivity() {
     private fun showActions(project: Project) {
         val actions = listOf<Pair<Int, () -> Unit>>(
             R.string.action_run to { withMain(project) { GameActivity.runFile(this, project.file(it)) } },
+            R.string.action_build_game to { BuildActivity.open(this, project.name) },
             R.string.action_rename to { rename(project) },
             R.string.action_duplicate to { inBackground({ store.duplicate(project) }) { refresh() } },
             R.string.action_export_zip to { exporter.start(project) },
@@ -153,6 +158,7 @@ class MainActivity : IdeActivity() {
             if (renamed.name != project.name) {
                 ConsoleSession.leave(project)
                 ShellSession.leave(project)
+                Builds.forget(project.name)
             }
             ScreenMemory.renamed(this, project.name, renamed.name)
             refresh()
@@ -162,6 +168,7 @@ class MainActivity : IdeActivity() {
         confirm(getString(R.string.confirm_delete_project, project.name), getString(R.string.action_delete)) {
             ConsoleSession.leave(project)
             ShellSession.leave(project)
+            Builds.forget(project.name)
             inBackground({ store.delete(project) }) {
                 ScreenMemory.deleted(this, project.name)
                 refresh()
@@ -229,5 +236,6 @@ class MainActivity : IdeActivity() {
         const val MENU_ABOUT = 2
         const val MENU_CONSOLE = 3
         const val MENU_TERMINAL = 4
+        const val MENU_KEY = 5
     }
 }

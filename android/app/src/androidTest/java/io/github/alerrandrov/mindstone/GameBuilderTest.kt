@@ -125,7 +125,7 @@ class GameBuilderTest : UiTest() {
             is BuildOutcome.Done -> made
             is BuildOutcome.Failed -> throw AssertionError(made.message)
         }
-        assertEquals("Pagina_jogo-1.0.html", r.file.name)
+        assertEquals("Pagina_jogo.html", r.file.name)
         assertFalse(r.newKey)
         assertFalse("a page is not signed", SigningKeys(context.filesDir).exists)
         assertEquals("only APKs count versions", 0, p.gameInfo().versionCode)
@@ -136,6 +136,20 @@ class GameBuilderTest : UiTest() {
         // One of each kind.
         apk(p)
         assertEquals(r.file, builder.last(p, BuildTarget.WEB))
+    }
+
+    /**
+     * Two versions of a game, for android/tools/test-built-game.sh to
+     * install one over the other: the second, made after renaming the
+     * project, must be the same app and find what the first one stored.
+     */
+    @Test
+    fun versionsForTheWorkflow() {
+        val p = project("Jogo do celular", "main.ss" to "storage.Set(\"dado\", 41)\n")
+        apk(p).file.copyTo(File(shots, "gerado-1.apk"), overwrite = true)
+        val renamed = store.rename(p, "Outro nome")
+        renamed.write("main.ss", "storage.Set(\"lido\", storage.Get(\"dado\", 0) + 1)\n")
+        apk(renamed).file.copyTo(File(shots, "gerado-2.apk"), overwrite = true)
     }
 
     @Test

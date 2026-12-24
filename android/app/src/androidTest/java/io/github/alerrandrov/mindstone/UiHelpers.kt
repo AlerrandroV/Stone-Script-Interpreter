@@ -36,14 +36,14 @@ import java.util.regex.Pattern
 /**
  * What the screen tests share: they drive the real app on an emulator.
  * Every step saves a screenshot to
- * /sdcard/Android/data/<package>/files/screenshots for CI to collect.
+ * files/screenshots, which android/tools/collect-screenshots.sh brings.
  */
 abstract class UiTest {
     protected val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val context: Context = instrumentation.targetContext
     protected val device: UiDevice = UiDevice.getInstance(instrumentation)
     protected val pkg: String = context.packageName
-    protected val shots = File(context.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+    protected val shots = File(context.filesDir, "screenshots").apply { mkdirs() }
     protected val prefix = "api${Build.VERSION.SDK_INT}"
 
     /**
