@@ -112,6 +112,36 @@ class ToolsTest : UiTest() {
     }
 
     @Test
+    fun gitInTheTerminal() {
+        GitAuthor("Ana", "ana@example.com").save(context.filesDir)
+        val p = project("P", "main.ss" to "um\n", "sub/a.ss" to "antes\n")
+        open(p)
+        tab("Terminal")
+        prompt("/P")
+        typeLine("git status")
+        find(By.textContains("comece em Versões"), "projeto sem histórico")
+        Versions(store, p).start()
+        typeLine("git status")
+        find(By.textContains("novo:    sub/a.ss"), "git status")
+        typeLine("git commit -m \"Do terminal\"")
+        find(By.textContains("salva, com 2 arquivo(s)"), "git commit")
+        typeLine("clear")
+        typeLine("git log")
+        find(By.textContains("Do terminal"), "git log")
+        typeLine("cd sub")
+        prompt("/P/sub")
+        p.file("sub/a.ss").writeText("depois\n")
+        typeLine("git diff a.ss")
+        find(By.textContains("+ depois"), "git diff")
+        shot("20-git-no-terminal")
+        typeLine("git restore a.ss")
+        find(By.textContains("sub/a.ss está como na última versão"), "git restore")
+        assertEquals("antes\n", p.read("sub/a.ss"))
+        typeLine("git push")
+        find(By.textContains("só estes comandos"), "comando que não existe")
+    }
+
+    @Test
     fun gameRunFromTheTerminalReportsToTheConsole() {
         open(project("P", "falha.ss" to ">`1,1,#ffff00,vai falhar\nBoom()\n"))
         tab("Terminal")

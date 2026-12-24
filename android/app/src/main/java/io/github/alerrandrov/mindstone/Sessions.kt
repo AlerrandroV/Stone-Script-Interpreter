@@ -268,7 +268,7 @@ object ShellSession {
     fun submit(activity: Activity, line: String) {
         ensure(activity, project)
         if (toolBusy) {
-            transcript.append(Transcript.dim("espere o comando do mindstone terminar") + "\n")
+            transcript.append(Transcript.dim("espere o comando anterior terminar") + "\n")
             return
         }
         if (busy) {
@@ -285,6 +285,7 @@ object ShellSession {
             "exit" -> { restart(activity, "shell reiniciado"); return }
             "help" -> { transcript.append(HELP); return }
             "mindstone" -> { mindstone(activity, words.drop(1)); return }
+            "git" -> { git(activity, words.drop(1)); return }
         }
         lineOpen = true
         busy = true
@@ -417,6 +418,41 @@ object ShellSession {
         }
     }
 
+    /** `git`, for the project of the shell's folder. */
+    private fun git(activity: Activity, args: List<String>) {
+        fun problem(text: String) = transcript.append(Transcript.red(text.trimEnd()) + "\n")
+        val command = GitCommand.parse(args)
+        if (command is GitCommand.Unknown) return problem(command.message)
+        val app = activity.applicationContext
+        val store = ProjectStore.open(app)
+        val dir = cwd ?: folder(app)
+        val project = store.projectOf(dir) ?: return problem("entre na pasta de um projeto (cd NOME)")
+        val versions = Versions(store, project)
+        if (!versions.started) return problem("este projeto ainda não guarda versões; comece em Versões, no menu do projeto")
+        toolBusy = true
+        onPromptChanged?.invoke()
+        thread(name = "mindstone-git", isDaemon = true) {
+            var error: String? = null
+            val text = try {
+                command.run(versions) { path ->
+                    // Only the folder is followed: a link may be in the place of the file.
+                    val file = resolve(path).normalize()
+                    project.relative(file.parentFile ?: file)?.let { if (it.isEmpty()) file.name else "$it/${file.name}" }
+                        ?: throw ProjectException("não é um arquivo deste projeto: $path")
+                }
+            } catch (e: Throwable) {
+                error = e.message ?: e.toString()
+                ""
+            }
+            main.post {
+                toolBusy = false
+                transcript.append(text)
+                error?.let { problem(it) }
+                onPromptChanged?.invoke()
+            }
+        }
+    }
+
     private fun mindstone(activity: Activity, args: List<String>) {
         fun out(s: String) = transcript.append(s + "\n")
         fun needFile(): File? {
@@ -472,6 +508,8 @@ object ShellSession {
         |  mindstone build           gera o app Android do projeto da pasta atual
         |  mindstone build --web     gera a página web
         |  mindstone version         mostra a versão
+        |Versões do projeto da pasta atual:
+        |${GitCommand.HELP.trimEnd().replace("\n", "\n        |")}
         |Do terminal:
         |  clear      limpa a tela
         |  exit       reinicia o shell
