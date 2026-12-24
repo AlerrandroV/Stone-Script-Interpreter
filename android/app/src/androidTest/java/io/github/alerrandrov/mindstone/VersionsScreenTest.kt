@@ -4,6 +4,7 @@ import android.net.Uri
 import android.view.View
 import android.widget.CheckBox
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.widget.EditText
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
@@ -217,7 +218,8 @@ class VersionsScreenTest : UiTest() {
         launch(ProjectActivity::class.java, "project" to "P", "file" to "novo.ss")
         find(By.text("novo.ss"), "aba do arquivo novo")
         find(By.text("main.ss"), "aba do principal").click()
-        editor().text = "cccc"
+        assertEditorHas("aaaa")  // the tab has changed
+        fill(By.clazz(EditText::class.java), "editor", "cccc")
         menu("Versões")
         find(By.text("Primeira"), "versão antiga").click()
         press("Voltar para esta versão")
@@ -229,7 +231,7 @@ class VersionsScreenTest : UiTest() {
         // The arrow: Android 16 drops a Back key that comes while the screen is still changing.
         find(By.desc("Voltar"), "seta").click()
         waitFor("editor") { frontActivity() is ProjectActivity }
-        waitFor("texto antigo na aba") { editor().text == "aaaa" }
+        assertEditorHas("aaaa")
         assertFalse("a aba do arquivo que sumiu", device.hasObject(By.text("novo.ss")))
         assertEquals("cccc", GitEngine.diff(v.project.dir.path, v.history()[1].id, "main.ss").lines.single { it.kind == '+' }.text)
     }

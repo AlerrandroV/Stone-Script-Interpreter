@@ -6,7 +6,6 @@ import android.widget.EditText
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,14 +28,6 @@ class ProjectTest : UiTest() {
     private fun type(text: String, tab: String) {
         editor().text = text
         find(By.text("$tab •"), "$tab com mudança não salva")
-    }
-
-    private fun assertEditorHas(text: String) = waitFor("editor com $text") {
-        try {
-            device.findObject(By.clazz(EditText::class.java))?.text?.contains(text) == true
-        } catch (e: StaleObjectException) {
-            false  // drawn again meanwhile
-        }
     }
 
     private fun openTwoTabs(p: Project, first: String, second: String) {

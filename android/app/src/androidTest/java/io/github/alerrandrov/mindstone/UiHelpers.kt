@@ -140,6 +140,14 @@ abstract class UiTest {
         find(selector, what).text = text
     }
 
+    protected fun assertEditorHas(text: String) = waitFor("editor com $text") {
+        try {
+            device.findObject(By.clazz(EditText::class.java))?.text?.contains(text) == true
+        } catch (e: StaleObjectException) {
+            false  // drawn again meanwhile
+        }
+    }
+
     /** Finds it further down too. */
     protected fun reach(selector: BySelector, text: String, what: String): UiObject2 {
         if (!device.wait(Until.hasObject(selector), 3_000)) {
