@@ -2,7 +2,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <unistd.h>
 
 #include "check.hpp"
 #include "stone/interpreter.hpp"
@@ -77,8 +76,7 @@ bool error_contains(const Result& r, const std::string& fragment) {
 struct TempDir {
     fs::path path;
     TempDir() {
-        char tmpl[] = "/tmp/mindstone-test-XXXXXX";
-        path = mkdtemp(tmpl);
+        path = make_temp_dir("mindstone-test");
     }
     ~TempDir() {
         std::error_code ec;

@@ -735,8 +735,10 @@ leftBegin` e `?key = begin` funcionam como no jogo.
 
 Terminais comuns não avisam quando uma tecla é solta. Nos que implementam o
 protocolo de teclado do kitty (kitty, WezTerm, foot, Ghostty), o `mindstone`
-pede esse protocolo e recebe as solturas exatas. Nos outros, a soltura é
-estimada pelo ritmo da repetição automática:
+pede esse protocolo e recebe as solturas exatas. No Windows (Windows
+Terminal e o console clássico) as teclas são lidas como eventos do console,
+que também trazem as solturas exatas. Nos outros, a soltura é estimada pelo
+ritmo da repetição automática:
 
 - uma tecla é considerada solta quando a repetição para (0,12 s sem
   repetição, ou 0,6 s antes de a repetição começar);
@@ -869,7 +871,8 @@ para que jogos feitos para toque funcionem com mouse.
 O global `mouse` **não existe no Stone Story**. No terminal, o `mindstone`
 pede ao terminal os relatórios de mouse no formato SGR (modos 1003 e 1006 do
 xterm), que funcionam no xterm, GNOME Terminal, Konsole, kitty, WezTerm,
-Alacritty, foot, iTerm2, Windows Terminal e no tmux com `set -g mouse on`.
+Alacritty, foot, iTerm2 e no tmux com `set -g mouse on`. No Windows, o mouse
+vem dos eventos do console, no Windows Terminal e no console clássico.
 Enquanto o jogo roda, o terminal não seleciona texto com o mouse; na maioria
 deles, segurar Shift seleciona mesmo assim.
 
@@ -920,9 +923,11 @@ scripts, com o caminho relativo à pasta do script principal.
   `--press`, `--seed`, `--width`, `--height`, `--fps`, `--storage`,
   `--no-storage`). O `storage` fica em
   `$XDG_DATA_HOME/mindstone/games/NOME/` (ou
-  `~/.local/share/mindstone/games/NOME/`).
+  `~/.local/share/mindstone/games/NOME/`); no Windows, em
+  `%LOCALAPPDATA%\mindstone\games\NOME\`.
 - **Outros sistemas:** como nada é compilado, `--runtime` aceita o
-  `mindstone` de outro sistema e gera o jogo para ele. O runtime precisa
+  `mindstone` de outro sistema e gera o jogo para ele. Para Windows, o
+  arquivo gerado sempre termina em `.exe`. O runtime precisa
   conter o texto `mindstone-bundle-runtime-v1`; os anteriores a esta função
   são recusados, porque abririam o console em vez do jogo.
 
@@ -939,7 +944,7 @@ scripts, com o caminho relativo à pasta do script principal.
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | Toque na tela (seção 15.7) | Implementado no Android |
 | Mouse (seção 15.8) | Implementado no terminal e no Android |
-| Jogos empacotados (seção 15.9) | Implementado no terminal (Linux e macOS) |
+| Jogos empacotados (seção 15.9) | Implementado no terminal (Linux, macOS e Windows) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

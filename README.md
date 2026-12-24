@@ -53,6 +53,7 @@ Cada execução do CI compila e testa o `mindstone` nestas plataformas:
 |---|---|
 | Linux | x86_64, arm64, armv7, i386, riscv64, ppc64le, s390x |
 | macOS | arm64 (Apple Silicon), x86_64 (Intel) |
+| Windows 10 e 11 | x86_64, arm64 |
 
 Os binários de Linux precisam da glibc 2.35 ou mais nova (Ubuntu 22.04,
 Debian 12, Fedora 36 e posteriores; riscv64 e s390x precisam da glibc 2.41,
@@ -65,6 +66,30 @@ GitHub. É de lá que o `install.sh` baixa. Para publicar uma versão:
 ```sh
 git tag v0.1.0
 git push origin v0.1.0
+```
+
+### Windows
+
+O `install.sh` é só para Linux e macOS. No Windows, baixe o
+`mindstone-windows-x86_64.zip` (ou `-arm64`) do último Release ou dos
+artifacts do CI e extraia onde quiser. O `mindstone.exe` fica em `bin\` e
+não precisa de mais nada instalado. Rode no Windows Terminal ou no console
+do Windows (Windows 10 ou mais novo):
+
+```bat
+bin\mindstone.exe share\mindstone\examples\cripta.ss
+```
+
+No Windows, teclado e mouse são lidos direto do console, então o momento em
+que uma tecla é solta é exato. O `storage` fica em
+`%LOCALAPPDATA%\mindstone\`.
+
+Para compilar, com o Visual Studio 2022 (ou as Build Tools) e o CMake:
+
+```bat
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release
 ```
 
 ### Compilar sem instalar
@@ -148,8 +173,9 @@ O build leva junto o script e todos os que ele importa com `import` e `new`,
 procurando nas mesmas pastas que o interpretador (inclusive `-I`). Scripts
 com erro de sintaxe são recusados antes de gerar o arquivo. O jogo pronto
 aceita só as opções de execução (`--frames`, `--seed`, `--no-storage`…) e
-guarda o `storage` em `~/.local/share/mindstone/games/NOME/`, separado dos
-outros jogos.
+guarda o `storage` em `~/.local/share/mindstone/games/NOME/` (no Windows,
+`%LOCALAPPDATA%\mindstone\games\NOME\`), separado dos outros jogos. Para
+Windows, o arquivo gerado sempre termina em `.exe`.
 
 Nada é compilado: o build copia o próprio `mindstone` e anexa os scripts no
 fim. Por isso dá para gerar o jogo de **outro sistema** a partir do seu,
@@ -182,8 +208,8 @@ em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-de
   Stone Story. Scripts que dependem dele dão erro dizendo qual nome falta.
 - Ainda não implementados: `ui`, `music`, `ambient`, `BigNumber` e funções de
   `key` como `key.Bind`.
-- Em terminais sem o protocolo de teclado do kitty, o momento em que uma tecla
-  é solta é estimado (seção 15.3 da especificação).
+- Em terminais de Linux e macOS sem o protocolo de teclado do kitty, o momento
+  em que uma tecla é solta é estimado (seção 15.3 da especificação).
 - As mensagens de erro do interpretador estão em inglês.
 
 ## Estado

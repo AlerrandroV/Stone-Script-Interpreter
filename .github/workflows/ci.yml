@@ -63,6 +63,40 @@ jobs:
           name: mindstone-${{ matrix.name }}
           path: mindstone-${{ matrix.name }}.tar.gz
 
+  # Windows with MSVC. The C++ runtime is linked statically, so the zip holds
+  # a single mindstone.exe that runs without installing anything else.
+  windows:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x86_64, os: windows-2022, arch: x64 }
+          - { name: windows-arm64, os: windows-11-arm, arch: ARM64 }
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure
+        run: cmake -S . -B build -A ${{ matrix.arch }}
+
+      - name: Build
+        run: cmake --build build --config Release -j 4
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package
+        shell: pwsh
+        run: |
+          cmake --install build --config Release --prefix stage
+          Compress-Archive -Path stage/* -DestinationPath mindstone-${{ matrix.name }}.zip
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mindstone-${{ matrix.name }}
+          path: mindstone-${{ matrix.name }}.zip
+
   # Architectures without GitHub runners, emulated with QEMU in Debian
   # containers. Slower, but catches 32-bit and big-endian (s390x) problems.
   emulated:
@@ -130,7 +164,7 @@ jobs:
   release:
     name: publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [native, emulated, sanitizers]
+    needs: [native, windows, emulated, sanitizers]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -144,7 +178,7 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: |
-          sha256sum mindstone-*.tar.gz > SHA256SUMS
+          sha256sum mindstone-*.tar.gz mindstone-*.zip > SHA256SUMS
           cat SHA256SUMS
 
       # The Android workflow may create the release first and add the APK;

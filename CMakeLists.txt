@@ -8,6 +8,17 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# MSVC: link the C++ runtime statically, so mindstone.exe (and every game
+# made with mindstone build) is a single file with no DLLs to install.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+if(MSVC)
+  # The sources are UTF-8 (box-drawing characters, Portuguese messages).
+  set(MINDSTONE_WARNINGS /W4 /utf-8 /permissive- /D_CRT_SECURE_NO_WARNINGS)
+else()
+  set(MINDSTONE_WARNINGS -Wall -Wextra -Wpedantic)
+endif()
+
 # OFF builds only the portable core (the Android app uses this).
 option(MINDSTONE_BUILD_CLI "Build the mindstone command-line tool and the tests" ON)
 
@@ -27,7 +38,7 @@ add_library(stone_core STATIC
   src/value.cpp
 )
 target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_options(stone_core PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(stone_core PRIVATE ${MINDSTONE_WARNINGS})
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(NOT MINDSTONE_BUILD_CLI)
@@ -39,10 +50,12 @@ add_library(stone_cli STATIC
   src/bundle.cpp
   src/console.cpp
   src/terminal.cpp
+  src/terminal_posix.cpp
+  src/terminal_windows.cpp
   src/terminal_runner.cpp
 )
 target_link_libraries(stone_cli PUBLIC stone_core)
-target_compile_options(stone_cli PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
 
 # The console uses GNU readline for history and line editing when available.
 find_path(READLINE_INCLUDE_DIR readline/readline.h)
@@ -58,6 +71,17 @@ endif()
 
 add_executable(mindstone src/mindstone.cpp)
 target_link_libraries(mindstone PRIVATE stone_cli)
+target_compile_options(mindstone PRIVATE ${MINDSTONE_WARNINGS})
+if(WIN32)
+  if(MSVC)
+    target_sources(mindstone PRIVATE windows/mindstone.manifest)
+  else()
+    enable_language(RC)
+    target_sources(mindstone PRIVATE windows/mindstone.rc)
+    # MinGW: no libstdc++/libgcc/winpthread DLLs next to the .exe.
+    target_link_options(mindstone PRIVATE -static)
+  endif()
+endif()
 
 # Release packages link the C++ runtime statically, so the binary runs on
 # systems with an older or different libstdc++.
@@ -76,7 +100,7 @@ enable_testing()
 foreach(t source lexer parser interpreter runtime)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE stone_core)
-  target_compile_options(test_${t} PRIVATE -Wall -Wextra)
+  target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
 
@@ -97,10 +121,10 @@ endforeach()
 # mindstone build: pack a game with imports, then run the executable from
 # another folder, where only the packed copies of the scripts can be found.
 add_test(NAME bundle_build
-         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste" -o ${CMAKE_BINARY_DIR}/bundle_game)
+         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste" -o ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX})
 set_tests_properties(bundle_build PROPERTIES FIXTURES_SETUP bundle PASS_REGULAR_EXPRESSION "lib/Ajudante.ss")
-add_test(NAME bundle_run COMMAND ${CMAKE_BINARY_DIR}/bundle_game --no-storage --frames 3)
+add_test(NAME bundle_run COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} --no-storage --frames 3)
 set_tests_properties(bundle_run PROPERTIES FIXTURES_REQUIRED bundle WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
                      PASS_REGULAR_EXPRESSION "ok 42 ajudante 3")
-add_test(NAME bundle_rejects_script_args COMMAND ${CMAKE_BINARY_DIR}/bundle_game outro.ss)
+add_test(NAME bundle_rejects_script_args COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} outro.ss)
 set_tests_properties(bundle_rejects_script_args PROPERTIES FIXTURES_REQUIRED bundle WILL_FAIL TRUE)

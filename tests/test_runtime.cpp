@@ -2,7 +2,6 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
-#include <unistd.h>
 
 #include "check.hpp"
 #include "stone/runtime.hpp"
@@ -19,8 +18,7 @@ struct Game {
 };
 
 Game play(const std::string& src, long frames, std::vector<Runtime::Press> presses = {}) {
-    char tmpl[] = "/tmp/mindstone-rt-XXXXXX";
-    fs::path dir = mkdtemp(tmpl);
+    fs::path dir = make_temp_dir("mindstone-rt");
     fs::path file = dir / "game.ss";
     std::ofstream(file) << src;
     Runtime::Options o;
@@ -197,8 +195,7 @@ std::string row0(Runtime& rt) {
 }
 
 void keyboard_and_gamepad() {
-    char tmpl[] = "/tmp/mindstone-input-XXXXXX";
-    fs::path dir = mkdtemp(tmpl);
+    fs::path dir = make_temp_dir("mindstone-input");
     fs::path file = dir / "input.ss";
     std::ofstream(file) <<
         "var log = \"\"\n"
@@ -255,8 +252,7 @@ void input_api_errors_and_queries() {
 
 // A tap shorter than a frame still shows up as Pressed and Released.
 void same_frame_tap() {
-    char tmpl[] = "/tmp/mindstone-tap-XXXXXX";
-    fs::path dir = mkdtemp(tmpl);
+    fs::path dir = make_temp_dir("mindstone-tap");
     fs::path file = dir / "tap.ss";
     std::ofstream(file) << ">`0,0,@keyboard.Pressed(k)@ @keyboard.Released(k)@ @keyboard.Down(k)@ @keyboard.Held()@\n";
     Runtime rt(Runtime::Options{});
@@ -273,8 +269,7 @@ void same_frame_tap() {
 } // namespace
 
 void touch_screen() {
-    char tmpl[] = "/tmp/mindstone-touch-XXXXXX";
-    fs::path dir = mkdtemp(tmpl);
+    fs::path dir = make_temp_dir("mindstone-touch");
     fs::path file = dir / "touch.ss";
     std::ofstream(file) <<
         "var log = \"\"\n"
@@ -315,8 +310,7 @@ void touch_screen() {
 }
 
 void mouse() {
-    char tmpl[] = "/tmp/mindstone-mouse-XXXXXX";
-    fs::path dir = mkdtemp(tmpl);
+    fs::path dir = make_temp_dir("mindstone-mouse");
     fs::path file = dir / "mouse.ss";
     std::ofstream(file) <<
         "var log = \"\"\n"

@@ -1,0 +1,2 @@
+// Embeds the manifest when building with MinGW (MSVC takes the .manifest directly).
+1 24 "mindstone.manifest"

@@ -17,6 +17,12 @@
 #include <mach-o/dyld.h>
 #include <stdlib.h>
 #elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #endif
 
@@ -365,12 +371,14 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         return 1;
     }
 
+    const bool windows = platform.rfind("Windows", 0) == 0;
     std::string output = opts.output;
     if (output.empty()) {
         output = (main_dir / main_path.stem()).string();
-        if (platform.rfind("Windows", 0) == 0) output += ".exe";
-        if (fs::equivalent(output, runtime_path, ec)) output += "-jogo";
+        if (fs::equivalent(output + (windows ? ".exe" : ""), runtime_path, ec)) output += "-jogo";
     }
+    // Windows only runs files named .exe.
+    if (windows && fs::path(output).extension().empty()) output += ".exe";
     std::string tmp = output + ".tmp";
     {
         std::ofstream o(tmp, std::ios::binary | std::ios::trunc);

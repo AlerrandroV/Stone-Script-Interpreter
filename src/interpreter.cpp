@@ -215,7 +215,7 @@ std::string Interpreter::display_path(const Module& m) const {
     auto relative_to = [&](const fs::path& base) -> std::string {
         if (base.empty()) return {};
         fs::path rel = fs::path(m.path).lexically_relative(base);
-        if (rel.empty() || rel.native().rfind("..", 0) == 0) return {};
+        if (rel.empty() || rel.string().rfind("..", 0) == 0) return {};
         return rel.string();
     };
     std::error_code ec;

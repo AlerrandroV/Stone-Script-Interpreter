@@ -427,14 +427,22 @@ using Args = std::vector<Value>;
 std::tm local_now() {
     std::time_t t = std::time(nullptr);
     std::tm out{};
+#ifdef _WIN32
+    localtime_s(&out, &t);
+#else
     localtime_r(&t, &out);
+#endif
     return out;
 }
 
 std::tm utc_now() {
     std::time_t t = std::time(nullptr);
     std::tm out{};
+#ifdef _WIN32
+    gmtime_s(&out, &t);
+#else
     gmtime_r(&t, &out);
+#endif
     return out;
 }
 

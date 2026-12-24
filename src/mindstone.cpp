@@ -64,10 +64,16 @@ int build_usage(std::ostream& os, int code) {
     return code;
 }
 
-// Where mindstone keeps its data: $XDG_DATA_HOME/mindstone or ~/.local/share/mindstone.
+// Where mindstone keeps its data: $XDG_DATA_HOME/mindstone or
+// ~/.local/share/mindstone; on Windows, %LOCALAPPDATA%/mindstone.
 std::string data_dir() {
+#ifdef _WIN32
+    if (const char* local = std::getenv("LOCALAPPDATA"); local && *local) return std::string(local) + "/mindstone";
+    if (const char* app = std::getenv("APPDATA"); app && *app) return std::string(app) + "/mindstone";
+#else
     if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) return std::string(xdg) + "/mindstone";
     if (const char* home = std::getenv("HOME"); home && *home) return std::string(home) + "/.local/share/mindstone";
+#endif
     return "";
 }
 
