@@ -234,7 +234,6 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
             tab.title.text = if (tab.dirty) "$label •" else label
             tab.close.contentDescription = activity.getString(R.string.close_file, label)
         }
-        bar.visibility = if (tabs.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun remember() = ScreenMemory.tabs(activity).edit()

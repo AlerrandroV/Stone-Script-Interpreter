@@ -34,6 +34,7 @@ class ProjectActivity : IdeActivity() {
     private lateinit var readOnlyNote: View
     private lateinit var empty: View
     private var opened = false
+    private var compact = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,8 +43,10 @@ class ProjectActivity : IdeActivity() {
             return
         }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = CompactColumn(this) {
+            compact = it
+            showBars()
+        }.apply {
             setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
         }
         toolbar = makeToolbar(project.name)
@@ -248,15 +251,23 @@ class ProjectActivity : IdeActivity() {
     fun tabsChanged() {
         val editing = tabs.activeFile != null
         empty.visibility = if (editing) View.GONE else View.VISIBLE
-        symbols.visibility = if (editing && !tabs.activeIsReadOnly) View.VISIBLE else View.GONE
         readOnlyNote.visibility = if (tabs.activeIsReadOnly) View.VISIBLE else View.GONE
-        status.visibility = if (editing) View.VISIBLE else View.GONE
+        showBars()
         toolbar.menu.apply {
             findItem(MENU_RUN_FILE).isVisible = tabs.activeKind == Project.Kind.STONE
             for (id in listOf(MENU_UNDO, MENU_REDO)) findItem(id).isEnabled = editing && !tabs.activeIsReadOnly
             for (id in listOf(MENU_SHARE, MENU_ERRORS)) findItem(id).isEnabled = editing
         }
         updateStatus()
+    }
+
+    private fun showBars() {
+        val editing = tabs.activeFile != null
+        fun View.show(yes: Boolean) { visibility = if (yes) View.VISIBLE else View.GONE }
+        toolbar.show(!compact)
+        tabs.bar.show(editing && !compact)
+        symbols.show(editing && !tabs.activeIsReadOnly)
+        status.show(editing && !compact)
     }
 
     fun updateStatus() {

@@ -51,6 +51,25 @@
     <color name="syn_color">#B3202F</color>
     <color name="syn_ascii">#4A5178</color>
 
+    <!-- The terminal's ANSI colors; see ContrastTest. -->
+    <color name="term_black">#1F1F1F</color>
+    <color name="term_red">#B3261E</color>
+    <color name="term_green">#2B6A30</color>
+    <color name="term_yellow">#7A5200</color>
+    <color name="term_blue">#1A4FB8</color>
+    <color name="term_magenta">#7B1FA2</color>
+    <color name="term_cyan">#00606F</color>
+    <color name="term_white">#55565A</color>
+    <color name="term_bright_black">#5C5D63</color>
+    <color name="term_bright_red">#A8101A</color>
+    <color name="term_bright_green">#1F6B1F</color>
+    <color name="term_bright_yellow">#6F5600</color>
+    <color name="term_bright_blue">#3345C4</color>
+    <color name="term_bright_magenta">#96158F</color>
+    <color name="term_bright_cyan">#005F85</color>
+    <color name="term_bright_white">#3A3A3C</color>
+    <color name="term_dim">#5A5B66</color>
+
     <!-- The game screen looks the same in light and dark. -->
     <color name="game_background">#000000</color>
     <color name="game_error">#FF6B6B</color>

@@ -129,6 +129,21 @@ class ToolsTest : UiTest() {
 
     private fun prompt(end: String) = find(By.textContains("$end $"), "prompt em $end")
 
+    /** On its side with the keyboard open, a phone must still show what was printed. */
+    @Test
+    fun sidewaysThereIsRoomForTheOutput() {
+        open(project("P"))
+        typeLine("\"resultado \" + 1042")
+        find(By.textContains("resultado 1042"), "saída em pé")
+        device.setOrientationLeft()
+        waitFor("tela deitada") { device.displayWidth > device.displayHeight }
+        find(By.clazz(EditText::class.java), "linha de comando").click()
+        SystemClock.sleep(1000)
+        val output = find(By.textContains("resultado 1042"), "saída deitado")
+        shot("31-console-deitado")
+        assertTrue("only ${output.visibleBounds}", output.visibleBounds.height() > 40 * context.resources.displayMetrics.density)
+    }
+
     @Test
     fun terminalStartsInTheProject() {
         val p = project("Ação 2")

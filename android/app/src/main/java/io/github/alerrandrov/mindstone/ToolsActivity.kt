@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
@@ -20,11 +21,15 @@ class ToolsActivity : IdeActivity() {
     private lateinit var terminal: TermPanel
     private lateinit var tabs: List<TextView>
     private var current = TAB_CONSOLE
+    private val onPromptChanged: () -> Unit = { terminal.setPrompt(ShellSession.prompt()) }
+    private val onSwitchToConsole: () -> Unit = { show(TAB_CONSOLE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val bars = mutableListOf<View>()
+        val root = CompactColumn(this) { compact ->
+            bars.forEach { it.visibility = if (compact) View.GONE else View.VISIBLE }
+        }.apply {
             setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
         }
         val toolbar = makeToolbar(getString(R.string.tools_title))
@@ -40,6 +45,7 @@ class ToolsActivity : IdeActivity() {
             }
         }
         root.addView(tabBar)
+        bars += listOf(toolbar, tabBar)
 
         console = TermPanel(this).apply {
             onSubmit = { line ->
@@ -80,8 +86,8 @@ class ToolsActivity : IdeActivity() {
         terminal.bind(ShellSession.transcript, ShellSession.history)
         console.setPrompt(ConsoleSession.prompt)
         terminal.setPrompt(ShellSession.prompt())
-        ShellSession.onPromptChanged = { terminal.setPrompt(ShellSession.prompt()) }
-        ShellSession.onSwitchToConsole = { show(TAB_CONSOLE) }
+        ShellSession.onPromptChanged = onPromptChanged
+        ShellSession.onSwitchToConsole = onSwitchToConsole
 
         show(savedInstanceState?.getInt(STATE_TAB) ?: intent.getIntExtra(EXTRA_TAB, TAB_CONSOLE))
     }
@@ -95,14 +101,15 @@ class ToolsActivity : IdeActivity() {
         super.onDestroy()
         console.unbind()
         terminal.unbind()
-        ShellSession.onPromptChanged = null
-        ShellSession.onSwitchToConsole = null
+        // A newer tools screen may be using the sessions already.
+        if (ShellSession.onPromptChanged === onPromptChanged) ShellSession.onPromptChanged = null
+        if (ShellSession.onSwitchToConsole === onSwitchToConsole) ShellSession.onSwitchToConsole = null
     }
 
     private fun show(tab: Int) {
         current = tab
-        console.visibility = if (tab == TAB_CONSOLE) android.view.View.VISIBLE else android.view.View.GONE
-        terminal.visibility = if (tab == TAB_TERMINAL) android.view.View.VISIBLE else android.view.View.GONE
+        console.visibility = if (tab == TAB_CONSOLE) View.VISIBLE else View.GONE
+        terminal.visibility = if (tab == TAB_TERMINAL) View.VISIBLE else View.GONE
         tabs.forEachIndexed { i, t -> t.setTextColor(themeColor(if (i == tab) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant)) }
         val panel = if (tab == TAB_CONSOLE) console else terminal
         panel.input.requestFocus()

@@ -8,6 +8,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.MaterialColors
@@ -50,6 +51,27 @@ fun Activity.drawBehindSystemBars() {
     }
 }
 
+/**
+ * A column that says when it gets too short for all its bars: a phone on its
+ * side with the keyboard open. Hiding some of them then keeps room for text.
+ */
+class CompactColumn(context: Context, private val onCompact: (Boolean) -> Unit) : LinearLayout(context) {
+    private var compact = false
+
+    init {
+        orientation = VERTICAL
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val now = MeasureSpec.getSize(heightMeasureSpec) < context.dp(280)
+        if (now != compact) {
+            compact = now
+            onCompact(now)  // before measuring the children, so it counts in this pass
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
 fun Activity.makeToolbar(title: String): MaterialToolbar = MaterialToolbar(this).apply {
     this.title = title
     setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
@@ -62,7 +84,8 @@ fun Context.barButton(label: String, onClick: () -> Unit): TextView = TextView(t
     setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
     setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface))
     gravity = Gravity.CENTER
-    minWidth = dp(44)
+    minWidth = dp(48)
+    minHeight = dp(48)
     setPadding(dp(10), dp(8), dp(10), dp(8))
     isClickable = true
     isFocusable = false

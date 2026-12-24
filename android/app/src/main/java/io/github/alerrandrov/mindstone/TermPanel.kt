@@ -34,6 +34,7 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     var onCtrlKey: ((Int) -> Boolean)? = null
 
     init {
+        TermColor.load(context)
         orientation = VERTICAL
         setBackgroundColor(context.themeColor(com.google.android.material.R.attr.colorSurface))
         output.apply {
@@ -121,7 +122,8 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     }
 
     fun unbind() {
-        transcript?.listener = null
+        // Another screen may have taken the session over already.
+        transcript?.let { if (it.listener === this) it.listener = null }
         transcript = null
     }
 

@@ -137,9 +137,11 @@ class ProjectTest : UiTest() {
         device.setOrientationLeft()
         waitFor("tela deitada") { device.displayWidth > device.displayHeight }
         assertEditorHas("var a = 3")
+        shot("23-projeto-deitado")
+        // With the keyboard open there is only room for the text; closing it brings the tabs back.
+        if (!device.wait(Until.hasObject(By.textStartsWith("b.ss")), 1_000)) device.pressBack()
         find(By.textStartsWith("b.ss"), "aba b.ss").click()
         assertEditorHas("var b = 2")
-        shot("23-projeto-deitado")
     }
 
     @Test

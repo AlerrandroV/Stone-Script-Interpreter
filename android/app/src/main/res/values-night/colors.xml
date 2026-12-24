@@ -44,10 +44,29 @@
     <color name="syn_command">#82AAFF</color>
     <color name="syn_string">#C3E88D</color>
     <color name="syn_number">#F78C6C</color>
-    <color name="syn_comment">#6A737D</color>
+    <color name="syn_comment">#949DA8</color>
     <color name="syn_operator">#FFCB6B</color>
     <color name="syn_print">#B8C0D8</color>
     <color name="syn_interp">#89DDFF</color>
     <color name="syn_color">#F07178</color>
     <color name="syn_ascii">#A6ACCD</color>
+
+    <!-- The terminal's ANSI colors; see ContrastTest. -->
+    <color name="term_black">#9A9AA3</color>
+    <color name="term_red">#FF8A80</color>
+    <color name="term_green">#7CD992</color>
+    <color name="term_yellow">#FFCB6B</color>
+    <color name="term_blue">#82AAFF</color>
+    <color name="term_magenta">#C792EA</color>
+    <color name="term_cyan">#89DDFF</color>
+    <color name="term_white">#D0D0D8</color>
+    <color name="term_bright_black">#A3A3AD</color>
+    <color name="term_bright_red">#FFA49C</color>
+    <color name="term_bright_green">#A5E8B4</color>
+    <color name="term_bright_yellow">#FFE08A</color>
+    <color name="term_bright_blue">#A9C4FF</color>
+    <color name="term_bright_magenta">#DDB6F5</color>
+    <color name="term_bright_cyan">#B5ECFF</color>
+    <color name="term_bright_white">#FFFFFF</color>
+    <color name="term_dim">#9E9EAE</color>
 </resources>
