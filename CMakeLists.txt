@@ -36,6 +36,7 @@ endif()
 
 # Terminal I/O and the interactive console.
 add_library(stone_cli STATIC
+  src/bundle.cpp
   src/console.cpp
   src/terminal.cpp
   src/terminal_runner.cpp
@@ -92,3 +93,14 @@ foreach(example hello snake cripta)
            COMMAND mindstone --no-storage --seed 3 --frames 300 --press 20:down --press 60:left
                    ${CMAKE_SOURCE_DIR}/examples/${example}.ss)
 endforeach()
+
+# mindstone build: pack a game with imports, then run the executable from
+# another folder, where only the packed copies of the scripts can be found.
+add_test(NAME bundle_build
+         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste" -o ${CMAKE_BINARY_DIR}/bundle_game)
+set_tests_properties(bundle_build PROPERTIES FIXTURES_SETUP bundle PASS_REGULAR_EXPRESSION "lib/Ajudante.ss")
+add_test(NAME bundle_run COMMAND ${CMAKE_BINARY_DIR}/bundle_game --no-storage --frames 3)
+set_tests_properties(bundle_run PROPERTIES FIXTURES_REQUIRED bundle WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+                     PASS_REGULAR_EXPRESSION "ok 42 ajudante 3")
+add_test(NAME bundle_rejects_script_args COMMAND ${CMAKE_BINARY_DIR}/bundle_game outro.ss)
+set_tests_properties(bundle_rejects_script_args PROPERTIES FIXTURES_REQUIRED bundle WILL_FAIL TRUE)

@@ -123,6 +123,8 @@ public:
         bool console = false;  // prints go to stdout instead of the screen
         std::string os;        // sys.os; empty means the build platform
         bool mobile = false;   // sys.isMobile (and not sys.isPC)
+        // Scripts of a game executable; see Interpreter::Options::files.
+        std::shared_ptr<const std::map<std::string, std::string>> files;
     };
     struct Press {
         long frame;
@@ -133,6 +135,8 @@ public:
     ~Runtime() override;
 
     bool load_file(const std::string& path, Diagnostics& diags);
+    // Loads the main script from memory; `path` names it in errors.
+    bool load_text(const std::string& path, const std::string& text, Diagnostics& diags);
     int run_headless(long frames, const std::vector<Press>& presses, std::ostream& out, std::ostream& err);
 
     void step();  // runs one frame and composes the screen

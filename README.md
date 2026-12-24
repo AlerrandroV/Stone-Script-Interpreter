@@ -134,6 +134,36 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 ./build/mindstone --frames 40 --press 10:down examples/snake.ss
 ```
 
+## Distribuir um jogo
+
+`mindstone build` gera um executável com o jogo dentro. Quem recebe só abre
+o arquivo; não precisa instalar o `mindstone` nem ter os scripts.
+
+```sh
+./build/mindstone build examples/cripta.ss              # gera examples/cripta
+./build/mindstone build jogo.ss --name "Meu Jogo" -o MeuJogo
+```
+
+O build leva junto o script e todos os que ele importa com `import` e `new`,
+procurando nas mesmas pastas que o interpretador (inclusive `-I`). Scripts
+com erro de sintaxe são recusados antes de gerar o arquivo. O jogo pronto
+aceita só as opções de execução (`--frames`, `--seed`, `--no-storage`…) e
+guarda o `storage` em `~/.local/share/mindstone/games/NOME/`, separado dos
+outros jogos.
+
+Nada é compilado: o build copia o próprio `mindstone` e anexa os scripts no
+fim. Por isso dá para gerar o jogo de **outro sistema** a partir do seu,
+passando o `mindstone` daquele sistema (de um Release ou dos artifacts do
+CI):
+
+```sh
+./build/mindstone build jogo.ss --runtime mindstone-macos-arm64/bin/mindstone -o jogo-mac
+```
+
+Por enquanto o jogo roda no terminal, como o `mindstone`. Os runtimes do
+Release 0.1.0 são anteriores ao build e são recusados; use os da próxima
+versão ou dos artifacts do CI.
+
 ## App para Android
 
 A pasta [`android/`](android/README.md) tem o app MindStone: editor com cores
@@ -150,8 +180,8 @@ em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-de
 
 - O estado de combate do jogo (`hp`, `foe`, `item`…) não existe fora do
   Stone Story. Scripts que dependem dele dão erro dizendo qual nome falta.
-- Ainda não implementados: `ui`, `music`, `ambient`, `BigNumber`, funções de
-  `key` como `key.Bind`, e mouse (`input.x`/`input.y`).
+- Ainda não implementados: `ui`, `music`, `ambient`, `BigNumber` e funções de
+  `key` como `key.Bind`.
 - Em terminais sem o protocolo de teclado do kitty, o momento em que uma tecla
   é solta é estimado (seção 15.3 da especificação).
 - As mensagens de erro do interpretador estão em inglês.

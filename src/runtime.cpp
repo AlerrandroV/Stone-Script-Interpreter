@@ -200,6 +200,7 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     io.search_paths = options_.search_paths;
     io.storage_dir = options_.storage_dir;
     io.seed = options_.seed;
+    io.files = options_.files;
     interp_ = std::make_unique<Interpreter>(*this, io);
     register_stdlib(*interp_);
     register_globals();
@@ -217,6 +218,10 @@ bool Runtime::load_file(const std::string& path, Diagnostics& diags) {
         return false;
     }
     std::string text((std::istreambuf_iterator<char>(in)), {});
+    return load_text(path, text, diags);
+}
+
+bool Runtime::load_text(const std::string& path, const std::string& text, Diagnostics& diags) {
     main_ = interp_->load_main(path, text, diags);
     if (cfg_.title.empty()) {
         std::string name = path.substr(path.find_last_of('/') + 1);

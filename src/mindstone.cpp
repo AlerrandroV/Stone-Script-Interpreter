@@ -4,9 +4,12 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "stone/bundle.hpp"
 #include "stone/console.hpp"
 #include "stone/lexer.hpp"
 #include "stone/parser.hpp"
@@ -23,6 +26,8 @@ int usage(std::ostream& os, int code) {
           "\n"
           "  mindstone                abre o console\n"
           "  mindstone jogo.ss        roda o script no terminal (Esc sai)\n"
+          "  mindstone build jogo.ss  gera um executável com o jogo dentro\n"
+          "                           (veja mindstone build --help)\n"
           "\n"
           "opções:\n"
           "  --check                  só verifica a sintaxe\n"
@@ -42,10 +47,59 @@ int usage(std::ostream& os, int code) {
     return code;
 }
 
-std::string default_storage_dir() {
-    if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) return std::string(xdg) + "/mindstone/storage";
-    if (const char* home = std::getenv("HOME"); home && *home) return std::string(home) + "/.local/share/mindstone/storage";
+int build_usage(std::ostream& os, int code) {
+    os << "uso: mindstone build [opções] jogo.ss\n"
+          "\n"
+          "Gera um executável que roda o jogo direto, sem precisar do mindstone\n"
+          "instalado. Leva junto o script e todos os que ele importa (import/new).\n"
+          "\n"
+          "opções:\n"
+          "  -o ARQUIVO               onde salvar (padrão: o nome do script, na mesma pasta)\n"
+          "  --name NOME              nome do jogo e da pasta do storage (padrão: o do script)\n"
+          "  --runtime ARQUIVO        mindstone de outro sistema, para gerar o jogo para ele\n"
+          "                           (padrão: este mindstone, para este sistema)\n"
+          "  -I PASTA                 pasta extra onde procurar import/new\n"
+          "\n"
+          "Os mindstone de cada sistema estão nos Releases do projeto no GitHub.\n";
+    return code;
+}
+
+// Where mindstone keeps its data: $XDG_DATA_HOME/mindstone or ~/.local/share/mindstone.
+std::string data_dir() {
+    if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) return std::string(xdg) + "/mindstone";
+    if (const char* home = std::getenv("HOME"); home && *home) return std::string(home) + "/.local/share/mindstone";
     return "";
+}
+
+std::string default_storage_dir() {
+    std::string base = data_dir();
+    return base.empty() ? base : base + "/storage";
+}
+
+int build_main(int argc, char** argv) {
+    BuildOptions b;
+    for (int i = 2; i < argc; ++i) {
+        std::string a = argv[i];
+        auto need = [&](const char* what) -> std::string {
+            if (i + 1 >= argc) {
+                std::cerr << "mindstone build: " << a << " precisa de " << what << "\n";
+                std::exit(2);
+            }
+            return argv[++i];
+        };
+        if (a == "--help" || a == "-h") return build_usage(std::cout, 0);
+        if (a == "-o") b.output = need("um arquivo");
+        else if (a == "--name") b.name = need("um nome");
+        else if (a == "--runtime") b.runtime = need("um arquivo");
+        else if (a == "-I") b.search_paths.push_back(need("uma pasta"));
+        else if (!a.empty() && a[0] == '-') {
+            std::cerr << "mindstone build: opção desconhecida '" << a << "'\n";
+            return build_usage(std::cerr, 2);
+        } else if (b.script.empty()) b.script = a;
+        else return build_usage(std::cerr, 2);
+    }
+    if (b.script.empty()) return build_usage(std::cerr, 2);
+    return build_game(b, argv[0], std::cout, std::cerr);
 }
 
 bool read_file(const std::string& path, std::string& out) {
@@ -78,8 +132,28 @@ bool parse_number(const char* s, long& out) {
 } // namespace
 
 int main(int argc, char** argv) {
+    // A game made by `mindstone build` carries its scripts at the end of the
+    // executable: run that game instead of the console.
+    Bundle bundle;
+    bool bundled = false;
+    {
+        std::string error;
+        bundled = read_bundle_from_file(self_executable_path(argv[0]), bundle, error);
+        if (!error.empty()) {
+            std::cerr << argv[0] << ": " << error << "\n";
+            return 1;
+        }
+    }
+    if (!bundled && argc >= 2 && std::strcmp(argv[1], "build") == 0) return build_main(argc, argv);
+
     Runtime::Options opts;
     opts.storage_dir = default_storage_dir();
+    if (bundled) {
+        // Each game keeps its storage apart from the others and from scripts
+        // run with mindstone.
+        std::string base = data_dir();
+        opts.storage_dir = base.empty() ? base : base + "/games/" + bundle.storage_id();
+    }
     std::string mode = "run";
     std::string path;
     long frames = -1;
@@ -103,6 +177,22 @@ int main(int argc, char** argv) {
             }
             return v;
         };
+        if (bundled) {
+            // The game's own options; the script and its folders are fixed.
+            bool allowed = a == "--help" || a == "-h" || a == "--version" || a == "--frames" || a == "--press" ||
+                           a == "--width" || a == "--height" || a == "--fps" || a == "--seed" ||
+                           a == "--storage" || a == "--no-storage";
+            if (a == "--help" || a == "-h") {
+                std::cout << bundle.name << ": jogo feito com mindstone " << kVersion
+                          << "\n\nopções: --frames N, --press F:AÇÃO, --seed N, --width N, --height N, --fps N,\n"
+                             "        --storage PASTA, --no-storage, --version\n";
+                return 0;
+            }
+            if (!allowed) {
+                std::cerr << bundle.name << ": opção desconhecida '" << a << "' (veja --help)\n";
+                return 2;
+            }
+        }
         if (a == "--help" || a == "-h") return usage(std::cout, 0);
         if (a == "--version") {
             std::cout << "mindstone " << kVersion << "\n";
@@ -141,6 +231,20 @@ int main(int argc, char** argv) {
         } else {
             return usage(std::cerr, 2);
         }
+    }
+
+    if (bundled) {
+        opts.files = std::make_shared<const std::map<std::string, std::string>>(bundle.files);
+        Runtime rt(opts);
+        std::string main = Interpreter::kBundlePrefix + bundle.main;
+        Diagnostics diags(bundle.main);
+        if (!rt.load_text(main, bundle.files.at(bundle.main), diags)) {
+            diags.print(std::cerr);
+            return 1;
+        }
+        if (rt.config().title.empty() || rt.config().title == bundle.main) rt.config().title = bundle.name;
+        if (frames >= 0) return rt.run_headless(frames, presses, std::cout, std::cerr);
+        return run_in_terminal(rt);
     }
 
     if (path.empty()) {

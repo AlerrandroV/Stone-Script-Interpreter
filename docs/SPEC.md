@@ -890,6 +890,42 @@ clique, a roda e os três botões chegam ao `mouse`, e o botão principal també
 é o dedo 0 do `touch`. O clique com o botão direito fica com o script e não
 volta para a tela anterior.
 
+### 15.9 Jogos empacotados (`mindstone build`)
+
+`mindstone build jogo.ss` gera um executável com o jogo dentro. O arquivo é
+uma cópia do runtime (`mindstone`) sem nenhuma mudança, seguida de um pacote
+com os scripts:
+
+```
+[runtime][pacote][tamanho do pacote: u64][assinatura de 8 bytes "MSBUNDL1"]
+
+pacote = "MSPK", versão (u32 = 1), quantidade (u32), e para cada entrada:
+         tamanho do nome (u32), nome, tamanho do conteúdo (u32), conteúdo
+```
+
+Os números são little endian. A entrada `.mindstone` guarda `name=` (nome do
+jogo) e `main=` (script principal), uma por linha. As outras entradas são os
+scripts, com o caminho relativo à pasta do script principal.
+
+- **O que entra:** o script principal e, recursivamente, todo script citado
+  por `import` ou `new`. Como esses caminhos são sempre literais, a lista é
+  completa. Cada nome é procurado na mesma ordem da seção 10: a pasta do
+  script que importa, a pasta do principal, a subpasta `Stonescript` dela e
+  as pastas `-I`. O arquivo entra no pacote com o caminho relativo à pasta
+  onde foi achado (as pastas `-I` contam como a raiz), então a busca dentro
+  do pacote acha o mesmo arquivo. Um nome não encontrado só gera aviso.
+- **Ao abrir:** o runtime lê o fim do próprio executável. Se a assinatura
+  estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
+  dentro do pacote. O jogo aceita só opções de execução (`--frames`,
+  `--press`, `--seed`, `--width`, `--height`, `--fps`, `--storage`,
+  `--no-storage`). O `storage` fica em
+  `$XDG_DATA_HOME/mindstone/games/NOME/` (ou
+  `~/.local/share/mindstone/games/NOME/`).
+- **Outros sistemas:** como nada é compilado, `--runtime` aceita o
+  `mindstone` de outro sistema e gera o jogo para ele. O runtime precisa
+  conter o texto `mindstone-bundle-runtime-v1`; os anteriores a esta função
+  são recusados, porque abririam o console em vez do jogo.
+
 ---
 
 ## 16. Estado atual da implementação
@@ -903,6 +939,7 @@ volta para a tela anterior.
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | Toque na tela (seção 15.7) | Implementado no Android |
 | Mouse (seção 15.8) | Implementado no terminal e no Android |
+| Jogos empacotados (seção 15.9) | Implementado no terminal (Linux e macOS) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

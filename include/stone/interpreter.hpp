@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 #include <memory>
 #include <functional>
 #include <random>
@@ -70,7 +71,13 @@ public:
         std::vector<std::string> search_paths;  // extra folders for import/new
         std::string storage_dir;                // empty: storage is kept in memory only
         std::uint32_t seed = 0;                 // 0: random seed
+        // Scripts packed into a game executable (mindstone build), by path
+        // relative to the main script's folder. When set, import and new
+        // look only here, and paths start with kBundlePrefix.
+        std::shared_ptr<const std::map<std::string, std::string>> files;
     };
+
+    static constexpr const char* kBundlePrefix = "bundle:/";
 
     static constexpr int kMaxCallDepth = 215;  // SPEC 7.4
 
@@ -158,6 +165,9 @@ private:
     int compare(const Value& a, const Value& b, SourceLoc loc);  // < > <= >=
 
     std::shared_ptr<Module> load_module(const std::string& name, SourceLoc loc);
+    std::shared_ptr<Module> load_bundle_module(const std::string& name, SourceLoc loc);
+    std::shared_ptr<Module> parse_module(const std::string& name, const std::string& key, const std::string& text,
+                                         SourceLoc loc);
     std::shared_ptr<ScriptInstance> import_module(const std::string& name, SourceLoc loc);
     std::shared_ptr<ScriptInstance> new_instance(const std::string& name, SourceLoc loc);
     void run_body(ScriptInstance& instance);

@@ -113,11 +113,33 @@ Interpreter::Interpreter(Host& host, Options options)
 
 Interpreter::~Interpreter() = default;
 
+namespace {
+
+bool is_bundle_path(const std::string& path) {
+    return path.rfind(Interpreter::kBundlePrefix, 0) == 0;
+}
+
+// "bundle:/lib/a.ss" -> "bundle:/lib/"
+std::string bundle_dir(const std::string& path) {
+    return path.substr(0, path.find_last_of('/') + 1);
+}
+
+} // namespace
+
 std::shared_ptr<ScriptInstance> Interpreter::load_main(const std::string& path, std::string_view text,
                                                        Diagnostics& diags) {
     auto script = std::make_unique<Script>(parse_source(text, diags));
     if (diags.has_errors()) return nullptr;
     auto mod = std::make_shared<Module>();
+    if (is_bundle_path(path)) {
+        // Inside a game executable: paths stay as they are, no filesystem.
+        mod->path = path;
+        mod->name = path.substr(path.find_last_of('/') + 1);
+        mod->add_script(std::move(script));
+        main_dir_ = bundle_dir(path);
+        modules_[mod->path] = mod;
+        return std::make_shared<ScriptInstance>(mod);
+    }
     std::error_code ec;
     fs::path abs = fs::absolute(path, ec);
     mod->path = ec ? path : abs.lexically_normal().string();
@@ -189,6 +211,7 @@ const Module* Interpreter::current_module() const {
 // every path would show up in full.
 std::string Interpreter::display_path(const Module& m) const {
     if (m.path.empty() || m.path[0] == '<') return m.path;
+    if (is_bundle_path(m.path)) return m.path.substr(std::string(kBundlePrefix).size());
     auto relative_to = [&](const fs::path& base) -> std::string {
         if (base.empty()) return {};
         fs::path rel = fs::path(m.path).lexically_relative(base);
@@ -726,7 +749,54 @@ Value Interpreter::eval_call(const Call& c) {
 
 // --------------------------------------------------------------- modules
 
+std::shared_ptr<Module> Interpreter::load_bundle_module(const std::string& name, SourceLoc loc) {
+    // The same search order as on disk: the importing script's folder, the
+    // main script's folder and its Stonescript subfolder.
+    std::vector<std::string> dirs;
+    if (const Module* cur = current_module(); cur && is_bundle_path(cur->path)) dirs.push_back(bundle_dir(cur->path));
+    dirs.push_back(main_dir_);
+    dirs.push_back(main_dir_ + "Stonescript/");
+
+    static const char* const exts[] = {".ss", ".txt", ".stone"};
+    std::string key;
+    const std::string* text = nullptr;
+    for (const auto& dir : dirs) {
+        for (const char* ext : exts) {
+            std::string cand = dir + name + ext;  // dir is "bundle:/..." ending in '/'
+            auto it = options_.files->find(cand.substr(std::string(kBundlePrefix).size()));
+            if (it != options_.files->end()) {
+                key = cand;
+                text = &it->second;
+                break;
+            }
+        }
+        if (text) break;
+    }
+    if (!text) fail(loc, "script '" + name + "' not found (tried " + name + ".ss, .txt and .stone)");
+    if (auto it = modules_.find(key); it != modules_.end()) return it->second;
+    return parse_module(name, key, *text, loc);
+}
+
+std::shared_ptr<Module> Interpreter::parse_module(const std::string& name, const std::string& key,
+                                                  const std::string& text, SourceLoc loc) {
+    Diagnostics diags(key);
+    auto script = std::make_unique<Script>(parse_source(text, diags));
+    if (diags.has_errors()) {
+        const auto& d = diags.items().front();
+        std::string more = diags.items().size() > 1 ? " (and " + std::to_string(diags.items().size() - 1) + " more)" : "";
+        fail(loc, "syntax error in '" + name + "' at " + std::to_string(d.loc.line) + ":" + std::to_string(d.loc.col) +
+                      ": " + d.message + more);
+    }
+    auto mod = std::make_shared<Module>();
+    mod->path = key;
+    mod->name = name;
+    mod->add_script(std::move(script));
+    modules_[key] = mod;
+    return mod;
+}
+
 std::shared_ptr<Module> Interpreter::load_module(const std::string& name, SourceLoc loc) {
+    if (options_.files) return load_bundle_module(name, loc);
     std::vector<fs::path> dirs;
     if (const Module* cur = current_module(); cur && !cur->path.empty() && cur->path[0] != '<') {
         dirs.push_back(fs::path(cur->path).parent_path());
@@ -759,20 +829,7 @@ std::shared_ptr<Module> Interpreter::load_module(const std::string& name, Source
 
     std::ifstream in(found, std::ios::binary);
     std::string text((std::istreambuf_iterator<char>(in)), {});
-    Diagnostics diags(found.string());
-    auto script = std::make_unique<Script>(parse_source(text, diags));
-    if (diags.has_errors()) {
-        const auto& d = diags.items().front();
-        std::string more = diags.items().size() > 1 ? " (and " + std::to_string(diags.items().size() - 1) + " more)" : "";
-        fail(loc, "syntax error in '" + name + "' at " + std::to_string(d.loc.line) + ":" + std::to_string(d.loc.col) +
-                      ": " + d.message + more);
-    }
-    auto mod = std::make_shared<Module>();
-    mod->path = key;
-    mod->name = name;
-    mod->add_script(std::move(script));
-    modules_[key] = mod;
-    return mod;
+    return parse_module(name, key, text, loc);
 }
 
 std::shared_ptr<ScriptInstance> Interpreter::import_module(const std::string& name, SourceLoc loc) {
