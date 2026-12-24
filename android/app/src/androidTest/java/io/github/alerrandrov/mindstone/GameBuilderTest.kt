@@ -121,7 +121,8 @@ class GameBuilderTest : UiTest() {
     /** The workflow plays this page in Chromium afterwards. */
     @Test
     fun buildsAWebPage() {
-        val p = project("Página & jogo", "main.ss" to "var u = import lib/util\n>`1,1,@u.n@\nstorage.Set(\"rodou\", 1)\n", "lib/util.ss" to "var n = 7\n")
+        val p = project("Pagina", "main.ss" to "var u = import lib/util\n>`1,1,@u.n@\nstorage.Set(\"rodou\", 1)\n", "lib/util.ss" to "var n = 7\n")
+        p.saveGameInfo(p.gameInfo().copy(name = "Página & jogo"))
         val r = when (val made = builder.build(p, BuildTarget.WEB)) {
             is BuildOutcome.Done -> made
             BuildOutcome.MissingKey -> throw AssertionError("no key")
