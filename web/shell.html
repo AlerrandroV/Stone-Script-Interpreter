@@ -21,6 +21,8 @@
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
   #screen { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
+  /* 16px keeps iPhones from zooming in on it. */
+  #typing { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; }
   #panel {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 14px; padding: 24px; box-sizing: border-box;
@@ -42,6 +44,7 @@
 </head>
 <body>
 <canvas id="screen" width="8" height="16" tabindex="0"></canvas>
+<input id="typing" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" tabindex="-1" aria-hidden="true">
 <div id="panel"><h1 id="heading">mindstone</h1><p id="message">carregando…</p><pre id="details"></pre><div id="actions"></div></div>
 <button id="fullscreen" class="button" title="Tela cheia" hidden>⛶</button>
 <script id="mindstone-game" type="application/octet-stream"></script>
@@ -109,14 +112,41 @@
 
   // ------------------------------------------------------------ screen
   let image = null;
+  // With config.fit the grid follows the window: a font pixel is a whole
+  // number of screen pixels, times config.zoom.
+  let viewKey = "";
+  function fitScale(zoom) {
+    return Math.max(1, Math.round(window.devicePixelRatio || 1)) * zoom;
+  }
+  function updateView() {
+    const zoom = M._ms_fit();
+    if (!zoom) return;
+    const dpr = window.devicePixelRatio || 1, scale = fitScale(zoom);
+    const columns = Math.floor((window.innerWidth * dpr) / (8 * scale));
+    const rows = Math.floor((window.innerHeight * dpr) / (16 * scale));
+    const key = columns + "x" + rows;
+    if (key === viewKey) return;
+    viewKey = key;
+    fullscreenButton.hidden = true;  // the script has its own layout
+    M._ms_set_view(columns, rows);
+  }
   function layout() {
     const vw = window.innerWidth, vh = window.innerHeight, dpr = window.devicePixelRatio || 1;
     const w = canvas.width, h = canvas.height;
+    const zoom = M._ms_fit();
+    if (zoom && w * fitScale(zoom) <= vw * dpr + 1 && h * fitScale(zoom) <= vh * dpr + 1) {
+      place(fitScale(zoom) / dpr);
+      return;
+    }
     const fit = Math.min((vw * dpr) / w, (vh * dpr) / h);
     // Whole multiples keep every font pixel the same size, unless that
     // leaves a big empty frame (same rule as the window runtime).
     const whole = Math.floor(fit);
-    const scale = (whole >= 1 && whole >= fit * 0.85 ? whole : fit) / dpr;
+    place((whole >= 1 && whole >= fit * 0.85 ? whole : fit) / dpr);
+  }
+  function place(scale) {
+    const vw = window.innerWidth, vh = window.innerHeight, dpr = window.devicePixelRatio || 1;
+    const w = canvas.width, h = canvas.height;
     canvas.style.width = w * scale + "px";
     canvas.style.height = h * scale + "px";
     canvas.style.left = Math.floor((vw - w * scale) / 2) + "px";
@@ -126,7 +156,9 @@
   window.addEventListener("resize", layout);
 
   function draw() {
-    const resized = M._ms_render();
+    const drawn = M._ms_render();  // 0: same as before, 1: new image, 2: new size
+    if (!drawn && image) return;
+    const resized = drawn === 2;
     const w = M._ms_image_width(), h = M._ms_image_height();
     if (resized || !image) {
       canvas.width = w;
@@ -137,9 +169,46 @@
     const at = M._ms_pixels();
     image.data.set(M.HEAPU8.subarray(at, at + w * h * 4));
     ctx.putImageData(image, 0, 0);
+  }
+
+  // ------------------------------------------------------------ page
+  // What scripts do through the web namespace: links, clipboard and the
+  // address after '#'.
+  let fieldOpen = false;
+  const pathOf = () => {
+    try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return location.hash.slice(1); }
+  };
+  function readPath() {
+    withStrings([pathOf()], (p) => M._ms_set_path(p));
+  }
+  function requests() {
+    // A script gave a text field the keyboard (or took it) after a tap.
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      const field = M._ms_field() > 0;
+      if (field !== fieldOpen) {
+        if (field) typing.focus({ preventScroll: true });
+        else typing.blur();
+        fieldOpen = field;
+      }
+    }
+    const parts = str(M._ms_requests()).split("\x01");
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const [kind, text] = [parts[i], parts[i + 1]];
+      if (kind === "open") {
+        const tab = window.open(text, "_blank");
+        if (tab) tab.opener = null;
+        else location.href = text;  // the browser blocked the new tab
+      } else if (kind === "copy") {
+        if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+      } else if (kind === "path" && text !== pathOf()) {
+        history.pushState(null, "", "#" + encodeURI(text));
+      }
+    }
     const title = str(M._ms_title());
     if (title && title !== document.title) document.title = title;
   }
+  window.addEventListener("popstate", readPath);
+  window.addEventListener("hashchange", readPath);
 
   // Image pixels under a pointer.
   function point(e) {
@@ -163,7 +232,26 @@
     return [...e.key].length === 1 ? e.key.toLowerCase() : "";
   }
   const keysDown = new Map();  // code -> name given at keydown, so keyup matches it
+  // On phones, a tap on a text field of the ui opens the keyboard through this
+  // hidden input. Keyboards that name no keys send only its input events.
+  const typing = $("typing");
+  typing.addEventListener("beforeinput", (e) => {
+    e.preventDefault();
+    if (e.data) withStrings([e.data], (t) => M._ms_text(t));
+    else if (e.inputType.startsWith("delete")) tapKey("Backspace");
+    else if (e.inputType === "insertLineBreak") tapKey("Enter");
+  });
+  function tapKey(code) {
+    withStrings([code.toLowerCase(), code], (n, c) => M._ms_key(n, c, 1, 0, now()));
+    setTimeout(() => withStrings([code.toLowerCase(), code], (n, c) => M._ms_key(n, c, 0, 0, now())), 60);
+  }
+  window.addEventListener("paste", (e) => {
+    const text = e.clipboardData && e.clipboardData.getData("text");
+    if (text) withStrings([text.replace(/\s+/g, " ")], (t) => M._ms_text(t));
+    e.preventDefault();
+  });
   function onKey(e, down) {
+    if (e.isComposing || e.key === "Unidentified" || e.key === "Process" || e.keyCode === 229) return;
     if (e.ctrlKey || e.metaKey || /^F(5|11|12)$/.test(e.key)) return;  // browser shortcuts
     e.preventDefault();
     let name = keysDown.get(e.code);
@@ -190,8 +278,14 @@
   function onPointer(e, kind) {
     e.preventDefault();
     const [x, y] = point(e);
+    if (kind === "up" && e.pointerType !== "mouse") {
+      // Must happen inside the event for iPhones to open the keyboard.
+      if (M._ms_target(x, y) === 2) typing.focus({ preventScroll: true });
+      else if (document.activeElement === typing) typing.blur();
+    }
     if (e.pointerType === "mouse") {
       M._ms_mouse_move(x, y);
+      canvas.style.cursor = ["", "pointer", "text"][M._ms_target(x, y)];
       const name = mouseButtons[e.button];
       if (kind === "down" && name) {
         canvas.setPointerCapture(e.pointerId);
@@ -270,6 +364,7 @@
     }
   }
 
+  let wheel = 0;  // trackpads send many small steps: add them up
   function listenInput() {
     window.addEventListener("keydown", (e) => onKey(e, true));
     window.addEventListener("keyup", (e) => onKey(e, false));
@@ -281,8 +376,12 @@
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       if (!e.deltaY) return;
-      const steps = Math.max(1, Math.round(Math.abs(e.deltaY) / (e.deltaMode === 0 ? 100 : 1)));
-      M._ms_mouse_wheel(e.deltaY < 0 ? steps : -steps);
+      const delta = e.deltaMode === 0 ? e.deltaY / 100 : e.deltaY;
+      if (wheel * delta < 0) wheel = 0;
+      wheel += Math.abs(delta) >= 0.5 && Math.abs(delta) < 1 ? Math.sign(delta) : delta;
+      const steps = Math.trunc(wheel);
+      wheel -= steps;
+      if (steps) M._ms_mouse_wheel(-steps);
     }, { passive: false });
     document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
     window.addEventListener("blur", releaseAll);
@@ -299,6 +398,7 @@
     const step = 1000 / M._ms_fps();
     if (!next) next = t;
     let steps = 0;
+    updateView();
     while (t >= next && steps < 4) {
       M._ms_step(t / 1000);
       next += step;
@@ -307,6 +407,7 @@
     if (t - next > 250) next = t;  // after a pause, no burst of frames to catch up
     if (steps) {
       draw();
+      requests();
       save(false);
     }
     if (M._ms_quit()) {
@@ -339,7 +440,8 @@
   function setupFullscreen() {
     const el = document.documentElement;
     if (!el.requestFullscreen) return;
-    fullscreenButton.hidden = false;
+    const update = () => { fullscreenButton.hidden = !!document.fullscreenElement || M._ms_fit() > 0; };
+    update();
     fullscreenButton.onclick = async () => {
       try {
         await el.requestFullscreen();
@@ -347,7 +449,7 @@
       } catch (e) { /* not every browser locks the orientation */ }
       canvas.focus();
     };
-    document.addEventListener("fullscreenchange", () => { fullscreenButton.hidden = !!document.fullscreenElement; });
+    document.addEventListener("fullscreenchange", update);
   }
 
   async function start(main, name) {
@@ -355,6 +457,7 @@
     await mountStorage();
     const id = name.replace(/[^A-Za-z0-9._-]/g, "_") || "jogo";
     const mobile = window.matchMedia("(pointer: coarse)").matches ? 1 : 0;
+    readPath();
     const ok = withStrings([main, name, "/storage/" + id], (a, b, c) => M._ms_start(a, b, c, mobile));
     if (!ok) {
       show(name, "O jogo tem erros:", str(M._ms_errors()));

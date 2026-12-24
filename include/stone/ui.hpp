@@ -35,6 +35,7 @@ public:
     bool input_at(int x, int y) const;      // a tap here needs the keyboard
     // A text field or a stage has the keyboard.
     bool typing() const;
+    bool field_focused() const;  // a text field: phones show their keyboard
 
     // Every name of the API ("ui.AddText", "text.align"...), for the test
     // that keeps the manual complete.

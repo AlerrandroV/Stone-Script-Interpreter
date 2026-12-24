@@ -159,11 +159,8 @@ void register_math(Interpreter& in) {
 // ---------------------------------------------------------------- string
 
 std::string sub_glyphs(const std::string& s, std::size_t start, std::size_t count) {
-    auto off = utf8_offsets(s);
-    std::size_t n = off.size() - 1;
-    if (start > n) start = n;
-    std::size_t end = count > n - start ? n : start + count;
-    return s.substr(off[start], off[end] - off[start]);
+    const std::size_t from = utf8_offset(s, start);
+    return s.substr(from, count == std::string::npos ? count : utf8_offset(s, count, from) - from);
 }
 
 std::vector<std::string> split_by(const std::string& s, const std::vector<std::string>& seps, bool drop_empty) {

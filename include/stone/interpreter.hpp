@@ -160,12 +160,15 @@ private:
     std::unordered_map<std::string, std::function<Value()>> dynamic_globals_;
     std::unordered_map<std::string, std::shared_ptr<Module>> modules_;            // by path
     std::unordered_map<std::string, std::shared_ptr<ScriptInstance>> singletons_;  // import
+    std::vector<std::weak_ptr<ScriptInstance>> instances_;  // all of them, to free cycles
     std::unordered_set<std::string> running_imports_;
     std::string main_dir_;
     int call_depth_ = 0;
     std::map<std::string, std::shared_ptr<void>> attachments_;
 
     struct FrameGuard;
+
+    std::shared_ptr<ScriptInstance> make_instance(const std::shared_ptr<Module>& mod);
 
     Flow exec_block(const Block& block);
     Flow exec(const Stmt& stmt);
@@ -177,6 +180,7 @@ private:
     std::string render(const Template& t);
 
     Value eval(const Expr& e);
+    Value eval_stored(const Expr& e);  // for a variable, an argument or an array
     Value eval_binary(const Binary& e);
     Value eval_call(const Call& e);
     Value lookup(const Ident& e);

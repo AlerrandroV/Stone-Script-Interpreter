@@ -1288,7 +1288,13 @@ std::vector<std::string> Ui::api_names() {
     for (const Maker& m : kMakers) out.push_back(std::string("ui.") + m.name);
     for (const auto& m : UiApi::component()) out.push_back(std::string("component.") + m.name);
     for (const auto& c : UiApi::classes()) {
-        for (const auto& m : c.members) out.push_back(to_lower_ascii(c.label) + "." + m.name);
+        for (const auto& m : c.members) {
+            // A Scroll is a Panel: only what it adds counts as its own.
+            const auto& panel = UiApi::classes()[kPanel].members;
+            const bool inherited = c.label == std::string("Scroll") &&
+                                   std::any_of(panel.begin(), panel.end(), [&](const M& p) { return p.name == std::string(m.name); });
+            if (!inherited) out.push_back(to_lower_ascii(c.label) + "." + m.name);
+        }
     }
     return out;
 }
@@ -1312,6 +1318,11 @@ void Ui::set_focus(const std::shared_ptr<UiNode>& node) { focus_ = node; }
 bool Ui::typing() const {
     auto n = focus_.lock();
     return n && hit_of(n.get()) != nullptr;
+}
+
+bool Ui::field_focused() const {
+    auto n = focus_.lock();
+    return n && n->kind == kInput && hit_of(n.get()) != nullptr;
 }
 
 const Ui::Hit* Ui::hit_of(const UiNode* node) const {
@@ -1747,7 +1758,7 @@ void Ui::draw_node(const std::shared_ptr<UiNode>& node, Screen& out, int px, int
                 const int cursor = std::clamp(n.cursor, 0, static_cast<int>(t.size()));
                 const int from = std::max(0, cursor - room);
                 const int ty = y + half(h - 1);
-                if (t.empty() && !focused) inside.text(x + inset, ty, utf8_decode(n.placeholder), n.bcolor.spec);
+                if (t.empty()) inside.text(x + inset, ty, utf8_decode(n.placeholder), n.bcolor.spec);
                 else inside.text(x + inset, ty, t.substr(static_cast<std::size_t>(from), static_cast<std::size_t>(room) + 1), n.color.spec);
                 if (focused && rt_.frame() / std::max(1, rt_.config().fps / 2) % 2 == 0) {
                     const int at = x + inset + cursor - from;
