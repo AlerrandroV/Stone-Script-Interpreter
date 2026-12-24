@@ -71,7 +71,7 @@ class Project(val dir: File, val saves: File) {
     fun tree(): List<Node> = nodes(dir, "")
 
     private fun nodes(folder: File, prefix: String): List<Node> =
-        folder.listFiles().orEmpty().filter { !it.name.startsWith(".") }
+        folder.listFiles().orEmpty().filter { !it.name.startsWith(".") && !it.isLink() }
             .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }, { it.name }))
             .map { f ->
                 val rel = prefix + f.name
@@ -138,7 +138,7 @@ class Project(val dir: File, val saves: File) {
         if (rel.isEmpty()) throw ProjectException("A pasta do projeto não pode ser apagada aqui")
         val f = file(rel)
         val scripts = filesUnder(rel)
-        if (!f.deleteRecursively()) throw ProjectException("Não foi possível apagar \"$rel\"")
+        if (!deleteTree(f)) throw ProjectException("Não foi possível apagar \"$rel\"")
         scripts.forEach { saveOf(it).delete() }
     }
 
@@ -160,7 +160,7 @@ class Project(val dir: File, val saves: File) {
     private fun newPlace(rel: String, replacing: String? = null): File {
         val name = rel.substringAfterLast('/')
         val parent = parentOf(rel)
-        checkName(name)
+        if (replacing == null || replacing.substringAfterLast('/') != name) checkName(name)
         if (rel.split('/').any { it == ".." }) throw ProjectException("O caminho sai da pasta do projeto")
         checkWritable(rel)
         if (!file(parent).isDirectory) throw ProjectException("A pasta \"$parent\" não existe")
@@ -174,7 +174,8 @@ class Project(val dir: File, val saves: File) {
         file(parent).list().orEmpty().find { it.equals(name, ignoreCase = true) }
 
     private fun filesUnder(rel: String): List<String> =
-        file(rel).walkTopDown().filter { it.isFile }.map { it.toRelativeString(dir) }.toList()
+        file(rel).let { f -> if (f.isDirectory && !f.isLink()) contentsOf(f) else sequenceOf(f) }
+            .filter { it.isFile }.map { it.toRelativeString(dir) }.toList()
 
     /** Where the engine keeps what a script stores: Storage::file_for, in C++. */
     private fun saveOf(rel: String): File {
@@ -226,8 +227,7 @@ class Project(val dir: File, val saves: File) {
 
     /** The project's files, without installed packages and hidden files. */
     private fun ownFiles(): Sequence<File> =
-        dir.walkTopDown()
-            .onEnter { it == dir || !(it.name.startsWith(".") || (it.parentFile == dir && it.name == PACKAGES)) }
+        contentsOf(dir) { !it.name.startsWith(".") && it != File(dir, PACKAGES) }
             .filter { it.isFile && !it.name.startsWith(".") }
 
     companion object {

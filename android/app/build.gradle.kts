@@ -93,6 +93,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // File names are UTF-8 on Android; make them so on the computer too.
+    testOptions {
+        unitTests.all { it.environment("LC_ALL", "C.UTF-8") }
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")

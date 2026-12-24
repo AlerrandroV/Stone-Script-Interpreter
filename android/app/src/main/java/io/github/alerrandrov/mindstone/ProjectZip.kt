@@ -1,0 +1,100 @@
+package io.github.alerrandrov.mindstone
+
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/** Projects as .zip files: one folder with the project's name, and everything in it. */
+object ProjectZip {
+    const val MAX_FILES = 5_000
+    const val MAX_BYTES = 200L * 1024 * 1024
+
+    fun export(project: Project, out: OutputStream) {
+        ZipOutputStream(out.buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry("${project.name}/"))
+            zip.closeEntry()
+            for (f in contentsOf(project.dir)) {
+                val path = project.name + "/" + f.toRelativeString(project.dir)
+                zip.putNextEntry(ZipEntry(if (f.isDirectory) "$path/" else path).apply { time = f.lastModified() })
+                if (f.isFile) f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    /**
+     * Makes a new project from a zip, which may come from anywhere: paths
+     * that leave the folder and huge contents are refused. The project shows
+     * up only when complete.
+     */
+    fun import(store: ProjectStore, input: InputStream, fileName: String): Project {
+        val tmp = File(store.files, TMP)
+        deleteTree(tmp)
+        try {
+            val content = File(tmp, "content").apply { mkdirs() }
+            val archive = File(tmp, "archive.zip")
+            archive.outputStream().use { copyLimited(input, it, MAX_BYTES) }
+            extract(archive, content)
+            val top = content.listFiles().orEmpty()
+            if (top.isEmpty()) throw ProjectException("O zip está vazio")
+            // One folder at the top is the project; loose files are, too.
+            val only = top.singleOrNull()?.takeIf { it.isDirectory }
+            val name = only?.name ?: fileName.removeSuffix(".zip").removeSuffix(".ZIP")
+            return store.adopt(only ?: content, Names.sanitizeProject(name))
+        } catch (e: IOException) {
+            throw ProjectException("Não foi possível ler o zip: ${e.message}")
+        } catch (e: IllegalArgumentException) {
+            throw ProjectException("Não foi possível ler o zip: ${e.message}")
+        } finally {
+            deleteTree(tmp)
+        }
+    }
+
+    private fun extract(archive: File, content: File) = ZipFile(archive).use { zip ->
+        var files = 0
+        var bytes = 0L
+        for (entry in zip.entries()) {
+            if (++files > MAX_FILES) throw ProjectException("O zip tem mais de $MAX_FILES arquivos")
+            val path = safePath(entry.name) ?: continue
+            val target = File(content, path)
+            if (entry.isDirectory) {
+                if (!target.isDirectory && !target.mkdirs()) throw IOException("caminho repetido: $path")
+                continue
+            }
+            val parent = target.parentFile!!
+            if (target.exists() || !(parent.isDirectory || parent.mkdirs())) throw IOException("caminho repetido: $path")
+            target.outputStream().use { out ->
+                bytes += copyLimited(zip.getInputStream(entry), out, MAX_BYTES - bytes)
+            }
+        }
+    }
+
+    /** The entry's path, or null for what a Mac adds to its zips. */
+    private fun safePath(name: String): String? {
+        val parts = name.trimEnd('/').split('/')
+        if (name.startsWith("/") || '\\' in name || ':' in name || parts.any { it == ".." || it.isEmpty() }) {
+            throw ProjectException("O zip tem um caminho que não é permitido: $name")
+        }
+        if (parts.first() == "__MACOSX" || parts.last() == ".DS_Store") return null
+        return parts.filter { it != "." }.joinToString("/")
+    }
+
+    /** Counts what really comes out: the sizes written in a zip may lie. */
+    private fun copyLimited(input: InputStream, out: OutputStream, limit: Long): Long {
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return total
+            total += n
+            if (total > limit) throw ProjectException("O zip passa de ${MAX_BYTES / 1024 / 1024} MB")
+            out.write(buffer, 0, n)
+        }
+    }
+
+    internal const val TMP = "tmp-import"
+}

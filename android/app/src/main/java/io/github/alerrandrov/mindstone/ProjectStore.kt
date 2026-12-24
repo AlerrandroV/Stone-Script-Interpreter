@@ -1,5 +1,7 @@
 package io.github.alerrandrov.mindstone
 
+import android.content.Context
+import android.util.Log
 import java.io.File
 
 /** The projects of the app, in files/projects; [files] is the app's private folder. */
@@ -47,7 +49,7 @@ class ProjectStore(val files: File) {
         val to = at(newName)
         moveFolder(project.dir, to.dir)
         if (project.saves.exists()) {
-            to.saves.takeIf { !newName.equals(project.name, ignoreCase = true) }?.deleteRecursively()
+            if (!newName.equals(project.name, ignoreCase = true)) deleteTree(to.saves)
             moveFolder(project.saves, to.saves)
         }
         return to
@@ -57,7 +59,7 @@ class ProjectStore(val files: File) {
     fun duplicate(project: Project): Project {
         val copy = reserve(uniqueName(project.name))
         try {
-            project.dir.copyRecursively(copy.dir, overwrite = true)
+            copyContents(project.dir, copy.dir)
         } catch (e: Exception) {
             delete(copy)
             throw ProjectException("Não foi possível duplicar: ${e.message}")
@@ -66,8 +68,15 @@ class ProjectStore(val files: File) {
     }
 
     fun delete(project: Project) {
-        project.dir.deleteRecursively()
-        project.saves.deleteRecursively()
+        deleteTree(project.dir)
+        deleteTree(project.saves)
+    }
+
+    /** Makes a project of a folder that is elsewhere in the app, moving it; numbers the name if taken. */
+    internal fun adopt(folder: File, name: String): Project {
+        val p = at(uniqueName(name))
+        moveFolder(folder, p.dir)
+        return p
     }
 
     /** An empty project folder, with no leftover saves of an older one. */
@@ -76,7 +85,7 @@ class ProjectStore(val files: File) {
         if (isTaken(name)) throw taken(name)
         val p = at(name)
         if (!p.dir.mkdirs()) throw ProjectException("Não foi possível criar a pasta do projeto")
-        p.saves.deleteRecursively()
+        deleteTree(p.saves)
         return p
     }
 
@@ -98,16 +107,46 @@ class ProjectStore(val files: File) {
         to.parentFile!!.mkdirs()
         moveFile(from, to)
     }
-}
 
-/** Renames a file or folder, also when only the case of the name changes. The caller checks that [to] is free. */
-internal fun moveFile(from: File, to: File) {
-    val caseOnly = from.parentFile == to.parentFile && from.name.equals(to.name, ignoreCase = true)
-    val ok = if (caseOnly) {
-        val step = File(from.parentFile, ".mover-${from.name}")
-        from.renameTo(step) && (step.renameTo(to) || !step.renameTo(from))
-    } else {
-        from.renameTo(to)
+    companion object {
+        private const val EXAMPLES_FLAG = "examples_installed_v1"
+        private var ready = false
+
+        /**
+         * The app's projects. The first call brings what older versions left
+         * (see [LegacyMigration]) or, in a new installation, the examples.
+         */
+        @Synchronized
+        fun open(context: Context): ProjectStore {
+            val app = context.applicationContext
+            val store = ProjectStore(app.filesDir)
+            if (ready) return store
+            val prefs = app.getSharedPreferences("mindstone", Context.MODE_PRIVATE)
+            val isNew = !prefs.getBoolean(EXAMPLES_FLAG, false) && !File(app.filesDir, "scripts").exists()
+            deleteTree(File(app.filesDir, ProjectZip.TMP))
+            try {
+                LegacyMigration.run(app.filesDir, app.packageName)
+                if (isNew) installExamples(app, store)
+                prefs.edit().putBoolean(EXAMPLES_FLAG, true).apply()
+                ready = true
+            } catch (e: Exception) {
+                Log.e("mindstone", "could not prepare the projects; will try again", e)
+            }
+            return store
+        }
+
+        private fun installExamples(context: Context, store: ProjectStore) {
+            for (asset in context.assets.list("examples").orEmpty()) {
+                val name = asset.substringBeforeLast('.').replaceFirstChar { it.uppercase() }
+                if (store.isTaken(name)) continue
+                store.create(name, context.assets.open("examples/$asset").use { it.readBytes().decodeToString() })
+            }
+        }
+
+        /** Makes [open] look again at what is on disk, as in a new process. */
+        @Synchronized
+        internal fun reset() {
+            ready = false
+        }
     }
-    if (!ok || !to.exists()) throw ProjectException("Não foi possível mudar \"${from.name}\" para \"${to.name}\"")
 }
