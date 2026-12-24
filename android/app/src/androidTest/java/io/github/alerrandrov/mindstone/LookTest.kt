@@ -36,8 +36,11 @@ class LookTest : UiTest() {
     /** What is wrong with the visible buttons that show no text. */
     private fun badButtons(screen: String): List<String> {
         val min = 48 * context.resources.displayMetrics.density - 1
+        val lists = device.findObjects(By.pkg(pkg).scrollable(true)).map { it.visibleBounds }
+        // A row that a list shows only the edge of: its text is further down.
+        fun cut(o: UiObject2) = o.visibleBounds.let { b -> b.height() < min && lists.any { b.bottom == it.bottom || b.top == it.top } }
         return device.findObjects(By.pkg(pkg).clickable(true))
-            .filter { it.className != EditText::class.java.name && !hasText(it) }
+            .filter { it.className != EditText::class.java.name && !hasText(it) && !cut(it) }
             .mapNotNull { o ->
                 val size = o.visibleBounds
                 when {

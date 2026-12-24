@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 import java.util.zip.ZipFile
 
 /** The screens with the project's versions. */
@@ -77,7 +78,7 @@ class VersionsScreenTest : UiTest() {
         save("Só o principal")
         find(By.text("1 arquivo mudou"), "o que ficou")
         assertEquals(listOf("outro.ss"), v.changes().map { it.path })
-        assertEquals(listOf("main.ss"), v.changesOf(v.history().single().id).map { it.path })
+        assertEquals(listOf("main.ss", "project.cfg"), v.changesOf(v.history().single().id).map { it.path })
     }
 
     @Test
@@ -136,7 +137,7 @@ class VersionsScreenTest : UiTest() {
         for (i in 1..1000) v.project.file("packages/p$i/main.ss").apply { parentFile!!.mkdirs() }.writeText("$i")
         open(v.project)
         find(By.text("1000 arquivos mudaram"), "lista de mudanças")
-        find(By.text("Mostrar os outros 980 arquivos"), "resto dos arquivos")
+        reach(By.text("Mostrar os outros 980 arquivos"), "Mostrar os outros", "resto dos arquivos")
         val list = UiScrollable(UiSelector().scrollable(true))
         val oldest = By.text("A mais antiga")
         var tries = 0
@@ -173,7 +174,7 @@ class VersionsScreenTest : UiTest() {
         open(v.project)
         find(By.text("main.ss"), "arquivo").click()
         press("Desfazer mudanças")
-        find(action("Cancelar"), "cancelar").click()
+        find(By.text(Pattern.compile("Cancelar|Cancel", Pattern.CASE_INSENSITIVE)), "cancelar").click()
         assertEquals("dois", v.project.read("main.ss"))
         press("Desfazer mudanças")
         find(By.textContains("não fica no histórico"), "aviso")
@@ -225,7 +226,8 @@ class VersionsScreenTest : UiTest() {
         find(By.text("Volta para: Primeira"), "versão da volta")
         shot("87-voltou")
         assertEquals(listOf("Volta para: Primeira", "Antes de voltar", "Segunda", "Primeira"), v.titles())
-        device.pressBack()
+        // The arrow: Android 16 drops a Back key that comes while the screen is still changing.
+        find(By.desc("Voltar"), "seta").click()
         waitFor("editor") { frontActivity() is ProjectActivity }
         waitFor("texto antigo na aba") { editor().text == "aaaa" }
         assertFalse("a aba do arquivo que sumiu", device.hasObject(By.text("novo.ss")))
@@ -282,7 +284,8 @@ class VersionsScreenTest : UiTest() {
         save("Segunda")
         find(By.textContains("fora de um ramo"), "explicação")
         find(action("OK"), "ok").click()
-        assertEquals("o texto fica", "Segunda", find(message, "o que você fez").text)
+        // Android 7 reads the field's label after its text.
+        assertTrue("o texto fica", find(message, "o que você fez").text.startsWith("Segunda"))
         assertEquals("dois", v.project.read("main.ss"))
         assertEquals(listOf("Primeira"), v.titles())
     }

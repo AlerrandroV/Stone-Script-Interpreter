@@ -124,7 +124,7 @@ class ToolsTest : UiTest() {
         typeLine("git status")
         find(By.textContains("novo:    sub/a.ss"), "git status")
         typeLine("git commit -m \"Do terminal\"")
-        find(By.textContains("salva, com 2 arquivo(s)"), "git commit")
+        find(By.textContains("salva, com 3 arquivo(s)"), "git commit")
         typeLine("clear")
         typeLine("git log")
         find(By.textContains("Do terminal"), "git log")

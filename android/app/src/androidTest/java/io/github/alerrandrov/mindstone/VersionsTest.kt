@@ -57,6 +57,7 @@ class VersionsTest : UiTest() {
         v.project.write("main.ss", "dois")
         GitEngine.create(v.project.file(v.project.createFolder("sub")).path)
         v.project.createFile("sub/a.ss", "fica")
+        GitEngine.commit(v.project.file("sub").path, listOf("a.ss"), "De outro", "Ana", "ana@example.com")
         v.goBack(v.history().last())
         assertEquals("um", v.project.read("main.ss"))
         assertEquals("fica", v.project.read("sub/a.ss"))
