@@ -1,0 +1,2 @@
+func Texto()
+  return "global"

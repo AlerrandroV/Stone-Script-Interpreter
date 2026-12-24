@@ -60,6 +60,7 @@ std::string describe_executable(const std::string& bytes);
 // (import/new, searched like the runtime does), then writes the game.
 struct BuildOptions {
     std::string script;                     // main .ss file
+    std::string root;                       // the project's folder, above the script's; default: the script's folder
     std::string output;                     // default: the script's name next to it
     std::string name;                       // default: the script's file name without extension
     std::string runtime;                    // default: this mindstone
@@ -73,6 +74,25 @@ struct BuildOptions {
     long version_code = -1;                 // default: the runtime's
     std::string version_name;               // default: the runtime's
 };
-int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err);
+
+// What is wrong in a script. A warning does not stop the build.
+struct BuildProblem {
+    std::string file;  // relative to the project's folder
+    int line = 0;      // 0 if not known
+    int col = 0;
+    std::string message;
+    bool warning = false;
+};
+
+// The same that is written to `out` and `err`, for a program to use.
+struct BuildResult {
+    std::string output;
+    std::string package;       // Android only, like the versions
+    std::string version_name;
+    long version_code = 0;
+    std::vector<BuildProblem> problems;
+};
+int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err,
+               BuildResult* result = nullptr);
 
 } // namespace stone

@@ -233,6 +233,11 @@ std::vector<std::string> Interpreter::search_dirs() const {
         dirs.push_back(main_dir_);
         dirs.push_back(main_dir_ + "Stonescript/");
         dirs.push_back(main_dir_ + "packages/");
+        // The project's folder, when the main script is in a folder of it.
+        if (main_dir_ != kBundlePrefix) {
+            dirs.push_back(kBundlePrefix);
+            dirs.push_back(std::string(kBundlePrefix) + "packages/");
+        }
         return dirs;
     }
     if (const Module* cur = current_module(); cur && !cur->path.empty() && cur->path[0] != '<') {
@@ -800,14 +805,7 @@ std::vector<std::string> import_candidates(const std::string& name) {
 }
 
 std::shared_ptr<Module> Interpreter::load_bundle_module(const std::string& name, SourceLoc loc) {
-    // The same search order as on disk: the importing script's folder, the
-    // main script's folder and its Stonescript subfolder.
-    std::vector<std::string> dirs;
-    if (const Module* cur = current_module(); cur && is_bundle_path(cur->path)) dirs.push_back(bundle_dir(cur->path));
-    dirs.push_back(main_dir_);
-    dirs.push_back(main_dir_ + "Stonescript/");
-    dirs.push_back(main_dir_ + "packages/");
-
+    const std::vector<std::string> dirs = search_dirs();
     std::string key;
     const std::string* text = nullptr;
     for (const auto& dir : dirs) {

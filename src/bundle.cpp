@@ -6,11 +6,13 @@
 #include <cctype>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <set>
+#include <map>
+#include <sstream>
 
 #include "stone/apk.hpp"
 #include "stone/crypto.hpp"
@@ -59,11 +61,16 @@ bool read_all(const std::string& path, std::string& out) {
     return true;
 }
 
+struct ScriptImport {
+    std::string name;
+    int line;
+};
+
 // Every `import X` and `new X` path in a script (they are always literal).
-std::vector<std::string> script_imports(const std::string& text) {
+std::vector<ScriptImport> script_imports(const std::string& text) {
     Diagnostics diags("");
     SourceFile src = split_lines(text, diags);
-    std::vector<std::string> found;
+    std::vector<ScriptImport> found;
     for (const auto& line : src.lines) {
         if (is_raw_statement(line.text)) continue;
         auto toks = lex_line(line.text);
@@ -77,7 +84,7 @@ std::vector<std::string> script_imports(const std::string& text) {
                 path += "/" + toks[j + 2].text;
                 j += 2;
             }
-            found.push_back(path);
+            found.push_back({path, line.line()});
         }
     }
     return found;
@@ -205,7 +212,7 @@ bool write_file(const fs::path& path, const std::string& data, bool executable) 
 // game goes to Resources, where the runtime looks for it.
 int write_mac_app(const Bundle& bundle, const std::string& runtime, const std::string& platform,
                   const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path, std::ostream& out,
-                  std::ostream& err) {
+                  std::ostream& err, BuildResult& result) {
     fs::path app = opts.output.empty() ? main_dir / main_path.stem() : fs::path(opts.output);
     if (app.extension() != ".app") app += ".app";
     const std::string id = bundle.storage_id();
@@ -250,6 +257,7 @@ int write_mac_app(const Bundle& bundle, const std::string& runtime, const std::s
         err << "mindstone build: não foi possível escrever " << app.string() << "\n";
         return 1;
     }
+    result.output = app.string();
     out << "App \"" << bundle.name << "\" para " << platform << ": " << app.string() << "\n";
     for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
     return 0;
@@ -313,7 +321,7 @@ bool load_signing_key(const BuildOptions& opts, crypto::SigningKey& key, std::st
 
 int write_android_apk(const Bundle& bundle, const std::string& runtime, const std::string& runtime_path,
                       const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path, std::ostream& out,
-                      std::ostream& err) {
+                      std::ostream& err, BuildResult& result) {
     if (opts.app) {
         err << "mindstone build: --app é só para macOS; com um APK o resultado é um app Android\n";
         return 2;
@@ -341,9 +349,9 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     req.version_name = opts.version_name;
     std::string key_path;
     if (!load_signing_key(opts, req.key, key_path, out, err)) return 1;
-    ApkResult result;
+    ApkResult apk;
     std::string error;
-    if (!make_apk(req, result, error)) {
+    if (!make_apk(req, apk, error)) {
         err << "mindstone build: " << runtime_path << ": " << error << "\n";
         return 1;
     }
@@ -357,15 +365,19 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
         return 2;
     }
     const std::string tmp = output + ".tmp";
-    bool written = write_file(tmp, result.apk, false);
+    bool written = write_file(tmp, apk.apk, false);
     if (written) fs::rename(tmp, output, ec);
     if (!written || ec) {
         fs::remove(tmp, ec);
         err << "mindstone build: não foi possível escrever " << output << "\n";
         return 1;
     }
-    out << "App Android \"" << bundle.name << "\" (" << package << ", versão " << result.version_name << ", código "
-        << result.version_code << "): " << output << "\n";
+    result.output = output;
+    result.package = package;
+    result.version_name = apk.version_name;
+    result.version_code = apk.version_code;
+    out << "App Android \"" << bundle.name << "\" (" << package << ", versão " << apk.version_name << ", código "
+        << apk.version_code << "): " << output << "\n";
     for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
     out << "  assinado com " << key_path << "\n";
     return 0;
@@ -375,7 +387,7 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
 // mindstone-game script tag, base64, and the game's name as the title.
 int write_web_page(const Bundle& bundle, const std::string& runtime, const std::string& runtime_path,
                    const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path, std::ostream& out,
-                   std::ostream& err) {
+                   std::ostream& err, BuildResult& result) {
     if (opts.app) {
         err << "mindstone build: --app é só para macOS; com o runtime web o resultado é uma página\n";
         return 2;
@@ -418,6 +430,7 @@ int write_web_page(const Bundle& bundle, const std::string& runtime, const std::
         err << "mindstone build: não foi possível escrever " << output << "\n";
         return 1;
     }
+    result.output = output;
     out << "Página web \"" << bundle.name << "\": " << output << "\n";
     for (const auto& [file, data] : bundle.files) out << "  " << file << " (" << data.size() << " bytes)\n";
     return 0;
@@ -425,7 +438,11 @@ int write_web_page(const Bundle& bundle, const std::string& runtime, const std::
 
 } // namespace
 
-int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err) {
+int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err,
+               BuildResult* wanted) {
+    BuildResult unused;
+    BuildResult& result = wanted ? *wanted : unused;
+    result = BuildResult{};
     std::error_code ec;
     fs::path main_path = fs::absolute(opts.script, ec);
     std::string main_text;
@@ -436,15 +453,22 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
 
     Bundle bundle;
     bundle.name = opts.name.empty() ? main_path.stem().string() : opts.name;
-    bundle.main = main_path.filename().string();
     bundle.mode = opts.terminal ? "terminal" : "window";
     const fs::path main_dir = main_path.parent_path();
+    fs::path root = opts.root.empty() ? main_dir : fs::absolute(opts.root, ec).lexically_normal();
+    if (!root.has_filename()) root = root.parent_path();  // "projeto/"
+    const fs::path main_rel = main_path.lexically_normal().lexically_relative(root.lexically_normal());
+    if (main_rel.empty() || *main_rel.begin() == "..") {
+        err << "mindstone build: " << opts.script << " fica fora da pasta do projeto, " << root.string() << "\n";
+        return 1;
+    }
+    bundle.main = main_rel.generic_string();
 
     // Walk the imports from the main script, resolving each name the way the
     // runtime does: the importing script's folder, the main folder, its
-    // Stonescript subfolder, then -I folders. Inside the bundle a file keeps
-    // its path relative to the folder it was found in, so the runtime's own
-    // search finds the same file.
+    // Stonescript subfolder, the project's folder, then -I folders. Inside
+    // the bundle a file keeps its path relative to the project (or to the -I
+    // folder it was found in), so the runtime's own search finds the same file.
     struct Pending {
         fs::path disk;
         std::string rel;
@@ -455,7 +479,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         std::string origin_rel_dir;
     };
     std::vector<Pending> todo{{main_path, bundle.main, false, {}, ""}};
-    std::set<std::string> missing, missing_lua;
+    std::map<std::string, BuildProblem> missing, missing_lua;  // by name: the first place that asks for it
     bool failed = false;
     bundle.files[bundle.main] = main_text;
     auto rel_dir_of = [](const std::string& rel) {
@@ -483,6 +507,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         }
         return 0;
     };
+    const std::string main_rel_dir = rel_dir_of(bundle.main);
     while (!todo.empty()) {
         Pending cur = todo.back();
         todo.pop_back();
@@ -491,9 +516,11 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         const std::string from_rel_dir = cur.lua ? cur.origin_rel_dir : rel_dir_of(cur.rel);
         std::vector<std::pair<fs::path, std::string>> dirs = {
             {from_dir, from_rel_dir},
-            {main_dir, ""},
-            {main_dir / "Stonescript", "Stonescript"},
-            {main_dir / "packages", "packages"},
+            {main_dir, main_rel_dir},
+            {main_dir / "Stonescript", join(main_rel_dir, "Stonescript")},
+            {main_dir / "packages", join(main_rel_dir, "packages")},
+            {root, ""},
+            {root / "packages", "packages"},
         };
         for (const auto& p : opts.search_paths) dirs.emplace_back(fs::absolute(p, ec), "");
         if (!cur.lua) {
@@ -501,27 +528,49 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             parse(split_lines(text, d), d);
             if (d.has_errors()) {
                 d.print(err);
+                for (const auto& item : d.items()) {
+                    result.problems.push_back({cur.rel, item.loc.line, item.loc.col, item.message, false});
+                }
                 failed = true;
                 continue;
             }
-            for (const std::string& name : script_imports(text)) {
+            for (const auto& [name, line] : script_imports(text)) {
                 int r = add(dirs, import_candidates(name), false, {}, "");
                 if (r < 0) return 1;
-                if (r == 0) missing.insert(name);
+                if (r == 0) missing.insert({name, {cur.rel, line, 0, "não encontrei '" + name + "', que o script importa", true}});
+            }
+        }
+        if (cur.lua) {
+            std::istringstream errors(lua_syntax_errors(text));  // "line\tcolumn\tmessage"
+            bool bad = false;
+            for (std::string item; std::getline(errors, item);) {
+                const std::size_t a = item.find('\t'), b = item.find('\t', a + 1);
+                if (a == std::string::npos || b == std::string::npos) continue;
+                const int line = std::atoi(item.c_str());
+                const std::string message = item.substr(b + 1);
+                err << cur.disk.string() << ':' << line << ": error: " << message << "\n";
+                result.problems.push_back({cur.rel, line, 0, message, false});
+                bad = true;
+            }
+            if (bad) {
+                failed = true;
+                continue;
             }
         }
         for (const std::string& name : lua_imports(text, cur.lua)) {
             int r = add(dirs, lua_module_candidates(name), true, from_dir, from_rel_dir);
             if (r < 0) return 1;
-            if (r == 0) missing_lua.insert(name);
+            if (r == 0) missing_lua.insert({name, {cur.rel, 0, 0, "não encontrei o módulo Lua '" + name + "'", true}});
         }
     }
     if (failed) return 1;
-    for (const auto& name : missing) {
+    for (const auto& [name, problem] : missing) {
+        result.problems.push_back(problem);
         err << "aviso: o script importa '" << name << "', mas " << name
             << ".ss/.txt/.stone não foi encontrado; o jogo vai dar erro se chegar nessa linha\n";
     }
-    for (const auto& name : missing_lua) {
+    for (const auto& [name, problem] : missing_lua) {
+        result.problems.push_back(problem);
         // Lua's own modules (string, table...) are not files.
         err << "aviso: o módulo Lua '" << name << "' não foi encontrado nas pastas do jogo; se não for um módulo "
             << "embutido do Lua, o jogo vai dar erro ao carregá-lo\n";
@@ -534,8 +583,8 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             << (runtime_path.empty() ? "(este executável)" : runtime_path) << "\n";
         return 1;
     }
-    if (looks_like_web_runtime(runtime)) return write_web_page(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err);
-    if (looks_like_apk(runtime)) return write_android_apk(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err);
+    if (looks_like_web_runtime(runtime)) return write_web_page(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err, result);
+    if (looks_like_apk(runtime)) return write_android_apk(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err, result);
     runtime = strip_bundle(runtime);
     std::string platform = describe_executable(runtime);
     if (platform.empty()) {
@@ -560,7 +609,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
 
     // A macOS game that opens a window becomes an app: Finder opens it with
     // a double click, with no terminal.
-    if (opts.app || (platform.rfind("macOS", 0) == 0 && !opts.terminal)) return write_mac_app(bundle, runtime, platform, opts, main_dir, main_path, out, err);
+    if (opts.app || (platform.rfind("macOS", 0) == 0 && !opts.terminal)) return write_mac_app(bundle, runtime, platform, opts, main_dir, main_path, out, err, result);
 
     const bool windows = platform.rfind("Windows", 0) == 0;
     std::string output = opts.output;
@@ -589,6 +638,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
                                 fs::perms::others_read | fs::perms::others_exec,
                     ec);
 
+    result.output = output;
     out << "Jogo \"" << bundle.name << "\" para " << platform << " (" << (opts.terminal ? "terminal" : "janela")
         << "): " << output << "\n";
     for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";

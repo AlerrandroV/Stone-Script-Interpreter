@@ -1,15 +1,20 @@
 // The Android side of `mindstone build`: hashing, RSA, keys and the APK.
 #include <fstream>
 #include <iterator>
+#include <sstream>
 
 #include "check.hpp"
 #include "stone/apk.hpp"
 #include "stone/bundle.hpp"
 #include "stone/crypto.hpp"
+#include "stone/interpreter.hpp"
+#include "stone/natives.hpp"
 
 using namespace stone;
 
 namespace {
+
+using stone::crypto::base64_decode;
 
 std::string hex(const std::string& bytes) {
     static const char* digits = "0123456789abcdef";
@@ -32,9 +37,115 @@ std::uint32_t le32(const std::string& s, std::size_t at) {
     return v;
 }
 
+struct Built {
+    int code = -1;
+    BuildResult result;
+    Bundle bundle;
+    std::string err;
+};
+
+// Builds a web page (any runtime carries the same bundle) and reads the game back out of it.
+Built build(const std::string& root, const std::string& script, const std::vector<std::string>& search = {}) {
+    const auto dir = make_temp_dir("mindstone-build");
+    BuildOptions o;
+    o.root = root;
+    o.script = script;
+    o.runtime = MINDSTONE_TEST_WEB_STUB;
+    o.output = (dir / "jogo.html").string();
+    o.search_paths = search;
+    Built b;
+    std::ostringstream out, err;
+    b.code = build_game(o, "", out, err, &b.result);
+    b.err = err.str();
+    if (b.code == 0) {
+        const std::string page = read(b.result.output);
+        const std::string open = "<script id=\"mindstone-game\" type=\"application/octet-stream\">";
+        const std::size_t at = page.find(open) + open.size();
+        std::string bytes, error;
+        CHECK(base64_decode(page.substr(at, page.find("</script>", at) - at), bytes));
+        CHECK(decode_bundle(bytes, b.bundle, error));
+    }
+    std::filesystem::remove_all(dir);
+    return b;
+}
+
+struct TextHost : Host {
+    std::string out;
+    void print(Interpreter&, const std::string& text, SourceLoc) override { out += text; }
+    void command(Interpreter&, const std::string&, const std::string&, SourceLoc) override {}
+};
+
+// One frame of a packed game: what it printed, or its error.
+std::string play(const Bundle& b) {
+    TextHost host;
+    Interpreter::Options opts;
+    opts.files = std::make_shared<const std::map<std::string, std::string>>(b.files);
+    Interpreter in(host, opts);
+    register_stdlib(in);
+    Diagnostics d(b.main);
+    auto inst = in.load_main(Interpreter::kBundlePrefix + b.main, b.files.at(b.main), d);
+    if (!inst) return "syntax error";
+    try {
+        in.run_frame(*inst);
+    } catch (const RuntimeError& e) {
+        return std::string("error: ") + e.what();
+    }
+    return host.out;
+}
+
+void write(const std::filesystem::path& p, const std::string& text) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+}
+
+void test_projects() {
+    const std::string base = MINDSTONE_TEST_PROJECT, project = base + "/projeto";
+    {  // the main script in a folder, a module in the project's folder and packages of both kinds
+        const Built b = build(project, project + "/jogo/main.ss", {base + "/global"});
+        CHECK_EQ(b.code, 0);
+        CHECK_EQ(b.bundle.main, std::string("jogo/main.ss"));
+        CHECK(b.bundle.files.count("util.ss") == 1);
+        CHECK(b.result.problems.empty());
+        CHECK_EQ(play(b.bundle), std::string("`0,0,42 global do projeto"));
+    }
+    {  // without the global folder the package is missing: a warning, at the line that asks for it
+        const Built b = build(project, project + "/jogo/main.ss");
+        CHECK_EQ(b.code, 0);
+        CHECK_EQ(b.result.problems.size(), std::size_t(1));
+        const BuildProblem& p = b.result.problems.at(0);
+        CHECK(p.warning);
+        CHECK_EQ(p.file, std::string("jogo/main.ss"));
+        CHECK_EQ(p.line, 2);
+        CHECK(p.message.find("caixa") != std::string::npos);
+    }
+    const auto tmp = make_temp_dir("mindstone-project");
+    {  // errors name the file and the line, in Lua too
+        write(tmp / "main.ss", "var util = import util\nvar m = lua.Import(\"mapa\")\n");
+        write(tmp / "util.ss", "var a = 1\n?a < 2 < 3\n  >oi\n");
+        write(tmp / "mapa.lua", "local M = {}\n\nretur M\n");
+        const Built b = build(tmp.string(), (tmp / "main.ss").string());
+        CHECK_EQ(b.code, 1);
+        CHECK_EQ(b.result.problems.size(), std::size_t(2));
+        bool stone = false, lua = false;
+        for (const BuildProblem& p : b.result.problems) {
+            CHECK(!p.warning && !p.message.empty());
+            stone = stone || (p.file == "util.ss" && p.line == 2);
+            lua = lua || (p.file == "mapa.lua" && p.line == 3);
+        }
+        CHECK(stone && lua);
+    }
+    {  // a script outside the project
+        write(tmp / "a/main.ss", ">oi\n");
+        std::filesystem::create_directories(tmp / "b");
+        CHECK_EQ(build((tmp / "b").string(), (tmp / "a/main.ss").string()).code, 1);
+    }
+    std::filesystem::remove_all(tmp);
+}
+
 } // namespace
 
 int main() {
+    test_projects();
     using namespace stone::crypto;
     {  // SHA-256 test vectors (FIPS 180-2)
         CHECK_EQ(hex(sha256("")), std::string("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));

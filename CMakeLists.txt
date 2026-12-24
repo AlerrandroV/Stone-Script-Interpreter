@@ -93,14 +93,20 @@ if(EMSCRIPTEN)
   return()
 endif()
 
+# `mindstone build`: the terminal tool and the Android IDE make games with it.
+add_library(stone_build STATIC
+  src/apk.cpp
+  src/bundle.cpp
+)
+target_link_libraries(stone_build PUBLIC stone_core)
+target_compile_options(stone_build PRIVATE ${MINDSTONE_WARNINGS})
+
 if(NOT MINDSTONE_BUILD_CLI)
   return()
 endif()
 
 # Terminal I/O and the interactive console.
 add_library(stone_cli STATIC
-  src/apk.cpp
-  src/bundle.cpp
   src/console.cpp
   src/fetch.cpp
   src/terminal.cpp
@@ -109,7 +115,7 @@ add_library(stone_cli STATIC
   src/terminal_runner.cpp
   src/window_runner.cpp
 )
-target_link_libraries(stone_cli PUBLIC stone_core)
+target_link_libraries(stone_cli PUBLIC stone_build stone_core)
 target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
 
 # The window runtime: SDL3, built from source and linked statically, so the
@@ -190,7 +196,10 @@ endforeach()
 add_executable(test_apk tests/test_apk.cpp)
 target_link_libraries(test_apk PRIVATE stone_cli)
 target_compile_options(test_apk PRIVATE ${MINDSTONE_WARNINGS})
-target_compile_definitions(test_apk PRIVATE MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk")
+target_compile_definitions(test_apk PRIVATE 
+  MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk"
+  MINDSTONE_TEST_WEB_STUB="${CMAKE_SOURCE_DIR}/tests/web/stub.html"
+  MINDSTONE_TEST_PROJECT="${CMAKE_SOURCE_DIR}/tests/bundle_project")
 add_test(NAME apk COMMAND test_apk)
 
 add_executable(test_lua tests/test_lua.cpp)
