@@ -22,14 +22,14 @@ object Builds {
 
     fun outcome(project: String, target: BuildTarget): BuildOutcome? = outcomes[project to target]
 
-    fun start(context: Context, project: Project, target: BuildTarget) {
+    fun start(context: Context, project: Project, target: BuildTarget, newKey: Boolean = false) {
         if (running) return
         running = true
         outcomes.remove(project.name to target)
         val app = context.applicationContext
         thread(name = "mindstone-build") {
             val outcome = try {
-                GameBuilder(app, ProjectStore.open(app)).build(project, target)
+                GameBuilder(app, ProjectStore.open(app)).build(project, target, newKey)
             } catch (e: Exception) {
                 BuildOutcome.Failed(app.getString(R.string.build_failed, e.message.orEmpty()))
             } catch (e: OutOfMemoryError) {

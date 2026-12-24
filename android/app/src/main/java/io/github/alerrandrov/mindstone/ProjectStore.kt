@@ -88,13 +88,27 @@ class ProjectStore(val files: File) {
 
     fun projectsWithPackage(name: String): List<Project> = list().filter { it.gameInfo().packageName == name }
 
-    /** The project's Android package, or a new one that no other project here has. */
-    fun packageFor(project: Project): String {
+    private val usedPackages = File(files, "keys/usados")
+
+    /** A game with this package was made here; its project may be deleted, but not the game. */
+    fun packageWasUsed(name: String) {
+        if (usedPackages.isFile && name in usedPackages.readLines()) return
+        usedPackages.parentFile!!.mkdirs()
+        usedPackages.appendText(name + "\n")
+    }
+
+    /**
+     * The project's Android package, or a new one that no other game has, or
+     * the new game would replace it: here, made before, or [installed].
+     */
+    fun packageFor(project: Project, installed: (String) -> Boolean = { false }): String {
         val info = project.gameInfo()
         info.packageName?.let { return it }
         val base = Names.defaultPackage(info.name)
-        val taken = list().mapNotNull { it.gameInfo().packageName }.toSet()
-        return generateSequence(1) { it + 1 }.map { if (it == 1) base else "${base}_$it" }.first { it !in taken }
+        val taken = list().mapNotNull { it.gameInfo().packageName }.toSet() +
+            (if (usedPackages.isFile) usedPackages.readLines() else emptyList())
+        return generateSequence(1) { it + 1 }.map { if (it == 1) base else "${base}_$it" }
+            .first { it !in taken && !installed(it) }
     }
 
     /** A project whose main script is this file, which may come from anywhere. */

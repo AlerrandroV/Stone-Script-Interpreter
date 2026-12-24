@@ -1,4 +1,8 @@
 // The Android side of `mindstone build`: hashing, RSA, keys and the APK.
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
+#include <csignal>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -268,10 +272,73 @@ void test_what_a_game_carries() {
     CHECK(!refused.made && refused.error.find("ícone") != std::string::npos);
 }
 
+// Scripts that were renamed after the game was out keep the storage they had.
+void test_renamed_scripts_keep_their_storage() {
+    Interpreter::Options opts;
+    opts.files = std::make_shared<const std::map<std::string, std::string>>(std::map<std::string, std::string>{
+        {"novo.ss", ""}, {"main.ss", ""}, {"outro.ss", ""}, {Interpreter::kSavesFile, "novo.ss\tmain.ss\n"}});
+    TextHost host;
+    Interpreter in(host, opts);
+    CHECK_EQ(in.storage_key("bundle:/novo.ss"), std::string("bundle:/main.ss"));
+    // A new script with the old name must not mix its data with the other's.
+    CHECK_EQ(in.storage_key("bundle:/main.ss"), std::string("bundle:/main.ss~"));
+    CHECK_EQ(in.storage_key("bundle:/outro.ss"), std::string("bundle:/outro.ss"));
+
+    // The build takes the names from project.cfg.
+    const auto dir = std::filesystem::temp_directory_path() / "mindstone-test-saves";
+    std::filesystem::remove_all(dir);
+    write(dir / "novo.ss", "");
+    write(dir / "project.cfg", "main = novo.ss\nsave.novo.ss = main.ss\n");
+    const Built b = build(dir.string(), (dir / "novo.ss").string(), {});
+    CHECK_EQ(b.code, 0);
+    CHECK(b.bundle.files.count(Interpreter::kSavesFile) == 1);
+    if (b.bundle.files.count(Interpreter::kSavesFile)) {
+        CHECK_EQ(b.bundle.files.at(Interpreter::kSavesFile), std::string("novo.ss\tmain.ss\n"));
+    }
+    std::filesystem::remove_all(dir);
+}
+
+#ifndef _WIN32
+// Without room on the disk nothing half written may pass for good.
+void test_full_disk() {
+    const auto dir = std::filesystem::temp_directory_path() / "mindstone-test-full";
+    std::filesystem::remove_all(dir);
+    write(dir / "main.ss", "");
+    BuildOptions o;
+    o.script = (dir / "main.ss").string();
+    o.runtime = MINDSTONE_TEST_RUNTIME_APK;
+    o.output = (dir / "jogo.apk").string();
+    o.default_key = (dir / "keys/key.pem").string();
+    struct rlimit before {};
+    getrlimit(RLIMIT_FSIZE, &before);
+    auto old = std::signal(SIGXFSZ, SIG_IGN);
+    for (rlim_t room : {0, 1000, 3000}) {  // nothing, half a key, a key but not the game
+        struct rlimit now = before;
+        now.rlim_cur = room;
+        setrlimit(RLIMIT_FSIZE, &now);
+        std::ostringstream out, err;
+        const int code = build_game(o, "", out, err);
+        setrlimit(RLIMIT_FSIZE, &before);
+        CHECK(code != 0);
+        CHECK(!std::filesystem::exists(o.output));
+        CHECK_EQ(std::filesystem::exists(o.default_key), room == 3000);
+        CHECK(!std::filesystem::exists(o.default_key + ".tmp"));
+    }
+    std::signal(SIGXFSZ, old);
+    std::ostringstream out, err;
+    CHECK_EQ(build_game(o, "", out, err), 0);  // after making room
+    std::filesystem::remove_all(dir);
+}
+#endif
+
 } // namespace
 
 int main() {
     test_projects();
+    test_renamed_scripts_keep_their_storage();
+#ifndef _WIN32
+    test_full_disk();
+#endif
     test_what_a_game_carries();
     using namespace stone::crypto;
     {  // SHA-256 test vectors (FIPS 180-2)

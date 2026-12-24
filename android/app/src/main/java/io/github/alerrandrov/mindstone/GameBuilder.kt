@@ -15,6 +15,9 @@ sealed interface BuildOutcome {
     /** [newKey]: this build made the signing key, which has no copy anywhere yet. */
     class Done(val file: File, val warnings: List<BuildProblem>, val newKey: Boolean) : BuildOutcome
     class Failed(val message: String, val problems: List<BuildProblem> = emptyList()) : BuildOutcome
+
+    /** The game was made before with a key that is not here (see [GameBuilder.build]). Nothing was done. */
+    data object MissingKey : BuildOutcome
 }
 
 /**
@@ -25,10 +28,16 @@ sealed interface BuildOutcome {
 class GameBuilder(context: Context, private val store: ProjectStore) {
     private val app = context.applicationContext
 
-    /** Slow: call it off the main thread. One build at a time, wherever they come from. */
-    fun build(project: Project, target: BuildTarget): BuildOutcome = synchronized(LOCK) {
+    /**
+     * Slow: call it off the main thread. One build at a time, wherever they
+     * come from. A project that comes from another phone needs the key of
+     * its game: with another one ([newKey]), nobody could update it.
+     */
+    fun build(project: Project, target: BuildTarget, newKey: Boolean = false): BuildOutcome = synchronized(LOCK) {
         try {
-            make(project, target)
+            val info = project.gameInfo()
+            val published = target == BuildTarget.APK && info.packageName != null && info.versionCode > 0
+            if (published && !newKey && !File(store.files, KEY).isFile) BuildOutcome.MissingKey else make(project, target)
         } catch (e: ProjectException) {
             BuildOutcome.Failed(e.message.orEmpty())
         } catch (e: IOException) {
@@ -49,7 +58,7 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
         if (target == BuildTarget.APK && code > Project.MAX_VERSION_CODE) {
             return BuildOutcome.Failed("O projeto chegou ao limite de versões do Android")
         }
-        val packageName = store.packageFor(project)
+        val packageName = store.packageFor(project) { GameInstaller.installedCode(app, it) > 0 }
         val key = File(store.files, KEY)
         val hadKey = key.isFile
         val folder = store.builds(project)
@@ -79,6 +88,7 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
             // The identity first: a game out there with a package nobody noted could not be updated.
             if (target == BuildTarget.APK) {
                 project.saveGameInfo(project.gameInfo().copy(versionCode = code, packageName = packageName))
+                store.packageWasUsed(packageName)
             }
             val final = File(folder, made.name)
             moveFile(made, final)

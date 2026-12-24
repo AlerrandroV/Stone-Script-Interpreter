@@ -394,13 +394,18 @@ object ShellSession {
             }
             main.post {
                 toolBusy = false
-                val problems = if (r is BuildOutcome.Done) r.warnings else (r as BuildOutcome.Failed).problems
+                val problems = when (r) {
+                    is BuildOutcome.Done -> r.warnings
+                    is BuildOutcome.Failed -> r.problems
+                    BuildOutcome.MissingKey -> emptyList()
+                }
                 for (p in problems) {
                     val line = "${p.file}:${p.line}:${p.col}: ${p.message}"
                     if (p.warning) transcript.append(Transcript.dim("aviso: $line") + "\n") else problem(line)
                 }
                 when (r) {
                     is BuildOutcome.Failed -> problem(r.message)
+                    BuildOutcome.MissingKey -> problem(app.getString(R.string.key_missing) + "\nEscolha em Gerar jogo, no menu do projeto.")
                     is BuildOutcome.Done -> {
                         transcript.append(Transcript.green("gerado: ~/builds/${project.name}/${r.file.name}") + "\n")
                         transcript.append(Transcript.dim("para instalar ou compartilhar, abra Gerar jogo no menu do projeto") + "\n")

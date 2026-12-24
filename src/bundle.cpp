@@ -195,6 +195,7 @@ bool write_file(const fs::path& path, const std::string& data, bool executable) 
     {
         std::ofstream o(path, std::ios::binary | std::ios::trunc);
         o << data;
+        o.close();  // a full disk may only show when the last bytes go out
         if (!o) return false;
     }
     std::error_code ec;
@@ -205,6 +206,21 @@ bool write_file(const fs::path& path, const std::string& data, bool executable) 
                                      fs::perms::others_read,
                     ec);
     return true;
+}
+
+// The "save.SCRIPT = NAME" lines the Android IDE writes in project.cfg when
+// a script is renamed, for Interpreter::kSavesFile.
+std::string renamed_saves(const fs::path& config) {
+    std::ifstream in(config, std::ios::binary);
+    std::string out;
+    for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const std::size_t equal = line.find(" = ");
+        if (line.rfind("save.", 0) == 0 && equal != std::string::npos) {
+            out += line.substr(5, equal - 5) + "\t" + line.substr(equal + 3) + "\n";
+        }
+    }
+    return out;
 }
 
 // Nome.app/Contents/{Info.plist, MacOS/<program>, Resources/game.msb}. The
@@ -302,7 +318,9 @@ bool load_signing_key(const BuildOptions& opts, crypto::SigningKey& key, std::st
     {
         std::ofstream o(tmp, std::ios::binary | std::ios::trunc);
         o << crypto::signing_key_to_pem(key);
+        o.close();  // see write_file: an empty key would stop every later build
         if (!o) {
+            fs::remove(tmp, ec);
             err << "mindstone build: não foi possível salvar a chave em " << used << "\n";
             return false;
         }
@@ -491,6 +509,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
     std::map<std::string, BuildProblem> missing, missing_lua;  // by name: the first place that asks for it
     bool failed = false;
     bundle.files[bundle.main] = main_text;
+    if (std::string saves = renamed_saves(root / "project.cfg"); !saves.empty()) bundle.files[Interpreter::kSavesFile] = saves;
     auto rel_dir_of = [](const std::string& rel) {
         return rel.find('/') == std::string::npos ? std::string() : rel.substr(0, rel.rfind('/'));
     };

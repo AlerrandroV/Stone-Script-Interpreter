@@ -9,15 +9,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 /** The key's copy on each Android, whose PKCS12 is not the JDK's, with keys made by the engine. */
 @RunWith(AndroidJUnit4::class)
 class SigningKeysDeviceTest : UiTest() {
     private val password get() = "senha-boa-1".toCharArray()
 
-    private fun build(p: Project): BuildOutcome.Done =
-        GameBuilder(context, store).build(p, BuildTarget.APK).let {
-            it as? BuildOutcome.Done ?: throw AssertionError((it as BuildOutcome.Failed).message)
+    private fun build(p: Project, newKey: Boolean = false): BuildOutcome.Done =
+        GameBuilder(context, store).build(p, BuildTarget.APK, newKey).let {
+            it as? BuildOutcome.Done ?: throw AssertionError((it as? BuildOutcome.Failed)?.message ?: "$it")
         }
 
     @Test
@@ -32,7 +33,11 @@ class SigningKeysDeviceTest : UiTest() {
 
         // Another phone, where a game was already made with another key.
         assertTrue(keys.file.delete())
-        assertTrue(build(p).newKey)
+        val before = p.gameInfo()
+        assertEquals("not without asking", BuildOutcome.MissingKey, GameBuilder(context, store).build(p, BuildTarget.APK))
+        assertFalse(keys.exists)
+        assertEquals(before, p.gameInfo())
+        assertTrue(build(p, newKey = true).newKey)
         assertNotEquals(original, keys.fingerprint())
         val other = keys.file.readText()
         assertThrows(ProjectException::class.java) { keys.read(copy.inputStream(), "senha-errada".toCharArray()) }
@@ -45,5 +50,7 @@ class SigningKeysDeviceTest : UiTest() {
         assertEquals("the engine's own file, byte by byte", pem, keys.file.readText())
         assertFalse("the engine signs with it", build(p).newKey)
         assertEquals(original, keys.fingerprint())
+        // android/tools/ci-emulator.sh opens it with openssl, and deletes it.
+        File(shots, "chave-de-teste.p12").writeBytes(copy)
     }
 }

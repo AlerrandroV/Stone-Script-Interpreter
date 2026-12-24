@@ -39,6 +39,10 @@ class SigningKeys(files: File) {
         fingerprint()?.let { mark.writeText(it) }
     }
 
+    fun forgetBackup() {
+        mark.delete()
+    }
+
     /** SHA-256 of the certificate, which is what Android compares. Null without a key. */
     fun fingerprint(): String? = if (exists) fingerprint(load().second) else null
 

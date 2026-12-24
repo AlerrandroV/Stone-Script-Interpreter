@@ -97,7 +97,10 @@ icon = icone.png
 O `package` é a identidade do jogo no Android. Ele é escolhido no primeiro app
 gerado e não muda se você renomear o projeto, para a versão nova atualizar a
 antiga sem perder os dados salvos. A cópia feita com **Duplicar** é outro jogo.
-O `version_code` cresce sozinho a cada app gerado.
+O `version_code` cresce sozinho a cada app gerado. Se você renomear um script
+pelo app, uma linha `save.NOVO = ANTIGO` guarda o nome com que ele salva, para
+quem já tem o jogo não perder o progresso ao atualizar. Renomear com `mv` no
+terminal não faz isso.
 
 ### A chave dos seus jogos
 
@@ -114,8 +117,10 @@ cópia e a senha pode fazer atualizações dos seus jogos: não compartilhe.
 Para usar a mesma chave no PC, com `mindstone build --key chave.pem`:
 
 ```sh
-openssl pkcs12 -in mindstone-chave.p12 -nodes -out chave.pem
+openssl pkcs12 -in mindstone-chave.p12 -nodes -legacy -out chave.pem
 ```
+
+O `-legacy` é para o OpenSSL 3; num mais antigo, ou no do macOS, tire-o.
 
 ## Console
 

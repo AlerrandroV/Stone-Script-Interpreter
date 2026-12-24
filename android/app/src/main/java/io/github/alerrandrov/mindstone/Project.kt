@@ -72,7 +72,7 @@ class Project(val dir: File, val saves: File) {
     }
 
     /** What makes the game the same app for Android; a copy of the project is another game. */
-    internal fun forgetIdentity() = configure("package" to null, "version_code" to null)
+    internal fun forgetIdentity() = configure("package" to null, "version_code" to null, *saveNames().keys.map { SAVE + it to null }.toTypedArray())
 
     private fun setting(key: String): String? =
         configLines().firstNotNullOfOrNull { settingLine(key).matchEntire(it)?.groupValues?.get(1) }
@@ -92,7 +92,7 @@ class Project(val dir: File, val saves: File) {
         if (lines != before) put(config, lines.joinToString("\n", postfix = "\n"))
     }
 
-    private fun settingLine(key: String) = Regex("\\s*$key\\s*=\\s*(.*?)\\s*")
+    private fun settingLine(key: String) = Regex("\\s*${Regex.escape(key)}\\s*=\\s*(.*?)\\s*")
 
     fun fileCount(): Int = ownFiles().count()
 
@@ -202,6 +202,7 @@ class Project(val dir: File, val saves: File) {
         val scripts = filesUnder(rel)
         if (!deleteTree(f)) throw ProjectException("Não foi possível apagar \"$rel\"")
         scripts.forEach { saveOf(it).delete() }
+        configure(*scripts.map { SAVE + it to null }.toTypedArray())
     }
 
     private fun relocate(from: String, to: String): String {
@@ -210,6 +211,7 @@ class Project(val dir: File, val saves: File) {
         val wasMain = main()
         val icon = gameInfo().icon
         val scripts = filesUnder(from)
+        val names = saveNames()
         moveFile(file(from), target)
         for (old in scripts) {
             val save = saveOf(old)
@@ -217,8 +219,25 @@ class Project(val dir: File, val saves: File) {
         }
         if (wasMain != null && wasMain in scripts) setMain(to + wasMain.removePrefix(from))
         if (icon != null && icon in scripts) configure("icon" to to + icon.removePrefix(from))
+        val notes = mutableListOf<Pair<String, String?>>()
+        for (old in scripts.filter { isStone(it) }) {
+            val now = to + old.removePrefix(from)
+            val name = names[old] ?: if (old in names.values) "$old~" else old
+            notes += SAVE + old to null
+            notes += SAVE + now to name.takeIf { it != now }
+        }
+        configure(*notes.toTypedArray())
         return to
     }
+
+    /**
+     * The storage names of scripts that were renamed: a game that is already
+     * on someone's phone must find its data after the update. The build
+     * takes them along (Interpreter::kSavesFile).
+     */
+    private fun saveNames(): Map<String, String> =
+        configLines().filter { it.startsWith(SAVE) && " = " in it }
+            .associate { it.removePrefix(SAVE).substringBefore(" = ") to it.substringAfter(" = ") }
 
     /** Checks that a file or folder can be made at [rel]; [replacing] is the item that is moving there. */
     private fun newPlace(rel: String, replacing: String? = null): File {
@@ -303,6 +322,7 @@ class Project(val dir: File, val saves: File) {
         const val PACKAGES = "packages"
         const val DEFAULT_MAIN = "main.ss"
         private const val MAX_TEXT = 1_048_576L
+        private const val SAVE = "save."
         const val MAX_VERSION_CODE = 2_100_000_000  // Android's limit
         private val STONE = setOf("ss", "txt", "stone")
 

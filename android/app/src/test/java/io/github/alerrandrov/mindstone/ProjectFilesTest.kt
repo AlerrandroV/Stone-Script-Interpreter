@@ -69,7 +69,7 @@ class ProjectFilesTest {
     fun renamingMainUpdatesProjectCfg() {
         assertEquals("jogo.ss", p.rename("main.ss", "jogo.ss"))
         assertEquals("jogo.ss", p.main())
-        assertEquals("main = jogo.ss\n", File(p.dir, "project.cfg").readText())
+        assertEquals("main = jogo.ss\nsave.jogo.ss = main.ss\n", File(p.dir, "project.cfg").readText())
     }
 
     @Test

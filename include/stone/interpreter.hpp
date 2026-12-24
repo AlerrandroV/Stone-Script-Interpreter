@@ -128,6 +128,9 @@ public:
     const Module* current_module() const;
     // The name of a module's storage: see Options::storage_base.
     std::string storage_key(const std::string& module_path) const;
+    // In a bundle, "script\tname" lines: scripts that were renamed after the
+    // game was out, and the name their storage keeps.
+    static constexpr char kSavesFile[] = ".saves";
     // The script instance whose code is running; null outside of a run.
     ScriptInstance* current_instance() const;
     // The main script's folder ("bundle:/..." inside a packaged game).
@@ -166,6 +169,7 @@ private:
     std::unordered_map<std::string, std::shared_ptr<ScriptInstance>> singletons_;  // import
     std::unordered_set<std::string> running_imports_;
     std::string main_dir_;
+    std::map<std::string, std::string> saves_;  // from kSavesFile
     int call_depth_ = 0;
     std::map<std::string, std::shared_ptr<void>> attachments_;
 

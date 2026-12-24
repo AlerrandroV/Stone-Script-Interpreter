@@ -50,11 +50,14 @@ class KeyCopies(private val activity: IdeActivity, private val onChange: () -> U
         MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.signing_key)
             .setMessage(if (keys.exists) R.string.key_about else R.string.key_none)
-            .setNeutralButton(R.string.action_restore) { _, _ -> pickCopy.launch(arrayOf("*/*")) }
+            .setNeutralButton(R.string.action_restore) { _, _ -> restore() }
             .setNegativeButton(android.R.string.cancel, null)
             .apply { if (keys.exists) setPositiveButton(R.string.action_save_copy) { _, _ -> save() } }
             .show()
     }
+
+    /** Straight to the file with the copy. */
+    fun restore() = pickCopy.launch(arrayOf("*/*"))
 
     fun save() = askPassword(R.string.action_save_copy, R.string.key_password_new, twice = true, { password ->
         ByteArrayOutputStream().also { keys.export(password, it) }.toByteArray()
@@ -63,19 +66,26 @@ class KeyCopies(private val activity: IdeActivity, private val onChange: () -> U
         pickPlace.launch(FILE_NAME)
     }
 
-    private fun write(copy: ByteArray?, uri: Uri) {
+    @VisibleForTesting
+    fun write(copy: ByteArray?, uri: Uri) {
         val resolver = activity.contentResolver
         activity.inBackground({
+            // The user may have chosen the file of an older copy.
+            val hadContent = runCatching { resolver.openInputStream(uri)?.use { it.read() >= 0 } }.getOrNull() ?: false
+            // Android may close the app while the file screen is open.
+            if (copy == null) {
+                if (!hadContent) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                throw ProjectException(activity.getString(R.string.key_copy_lost))
+            }
             try {
-                // Android may close the app while the file screen is open.
-                if (copy == null) throw ProjectException(activity.getString(R.string.key_copy_lost))
                 val out = resolver.openOutputStream(uri, "wt") ?: throw ProjectException(activity.getString(R.string.cannot_write))
                 out.use { it.write(copy) }
                 val saved = resolver.openInputStream(uri)?.use { it.readBytes() }
                 if (saved == null || !saved.contentEquals(copy)) throw ProjectException(activity.getString(R.string.cannot_write))
                 keys.markBackedUp()
             } catch (e: Exception) {
-                runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                // The older copy may be ruined: ask for one again.
+                if (hadContent) keys.forgetBackup() else runCatching { DocumentsContract.deleteDocument(resolver, uri) }
                 throw e
             }
         }) {

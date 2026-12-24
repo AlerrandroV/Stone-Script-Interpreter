@@ -1,5 +1,6 @@
 #include "stone/interpreter.hpp"
 
+#include <sstream>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -109,6 +110,14 @@ struct Interpreter::FrameGuard {
 Interpreter::Interpreter(Host& host, Options options)
     : host_(host), options_(std::move(options)), storage_(std::make_unique<Storage>(options_.storage_dir)) {
     rng_.seed(options_.seed ? options_.seed : std::random_device{}());
+    if (!options_.files) return;
+    if (auto saves = options_.files->find(kSavesFile); saves != options_.files->end()) {
+        std::istringstream lines(saves->second);
+        for (std::string line; std::getline(lines, line);) {
+            const std::size_t tab = line.find('\t');
+            if (tab != std::string::npos) saves_[line.substr(0, tab)] = line.substr(tab + 1);
+        }
+    }
 }
 
 Interpreter::~Interpreter() {
@@ -213,6 +222,13 @@ ScriptInstance* Interpreter::current_instance() const {
 }
 
 std::string Interpreter::storage_key(const std::string& module_path) const {
+    if (is_bundle_path(module_path) && !saves_.empty()) {
+        const std::string rel = module_path.substr(std::string(kBundlePrefix).size());
+        if (auto it = saves_.find(rel); it != saves_.end()) return kBundlePrefix + it->second;
+        for (const auto& [script, name] : saves_) {
+            if (name == rel) return module_path + "~";  // another script has this name's data
+        }
+    }
     if (options_.storage_base.empty() || module_path.empty() || is_bundle_path(module_path)) return module_path;
     // Canonical on both sides: the same folder may have two names (Android's
     // /data/data/PKG and /data/user/0/PKG).

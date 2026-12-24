@@ -25,6 +25,7 @@ class GameBuilderTest : UiTest() {
 
     private fun apk(p: Project): BuildOutcome.Done = when (val r = builder.build(p, BuildTarget.APK)) {
         is BuildOutcome.Done -> r
+        BuildOutcome.MissingKey -> throw AssertionError("no key")
         is BuildOutcome.Failed -> throw AssertionError(r.message + r.problems.joinToString { "${it.file}:${it.line} ${it.message}" })
     }
 
@@ -123,6 +124,7 @@ class GameBuilderTest : UiTest() {
         val p = project("Página & jogo", "main.ss" to "var u = import lib/util\n>`1,1,@u.n@\nstorage.Set(\"rodou\", 1)\n", "lib/util.ss" to "var n = 7\n")
         val r = when (val made = builder.build(p, BuildTarget.WEB)) {
             is BuildOutcome.Done -> made
+            BuildOutcome.MissingKey -> throw AssertionError("no key")
             is BuildOutcome.Failed -> throw AssertionError(made.message)
         }
         assertEquals("Pagina_jogo.html", r.file.name)
@@ -141,14 +143,15 @@ class GameBuilderTest : UiTest() {
     /**
      * Two versions of a game, for android/tools/test-built-game.sh to
      * install one over the other: the second, made after renaming the
-     * project, must be the same app and find what the first one stored.
+     * project and its main script, must be the same app and find what the first one stored.
      */
     @Test
     fun versionsForTheWorkflow() {
         val p = project("Jogo do celular", "main.ss" to "storage.Set(\"dado\", 41)\n")
         apk(p).file.copyTo(File(shots, "gerado-1.apk"), overwrite = true)
         val renamed = store.rename(p, "Outro nome")
-        renamed.write("main.ss", "storage.Set(\"lido\", storage.Get(\"dado\", 0) + 1)\n")
+        renamed.rename("main.ss", "aventura.ss")
+        renamed.write("aventura.ss", "storage.Set(\"lido\", storage.Get(\"dado\", 0) + 1)\n")
         apk(renamed).file.copyTo(File(shots, "gerado-2.apk"), overwrite = true)
     }
 
@@ -163,6 +166,15 @@ class GameBuilderTest : UiTest() {
             GameBuilder.webRuntime = name
         }
         assertTrue(GameBuilder.canMakePages(context))
+    }
+
+    @Test
+    fun aDeletedProjectsGameIsNotReplaced() {
+        val p = project("P", "main.ss" to main)
+        apk(p)
+        store.delete(p)
+        val again = project("P", "main.ss" to main)
+        assertEquals("io.github.mindstone.game.p_2", info(apk(again).file).packageName)
     }
 
     /** Two at the same time, as from the screen and the terminal, must not mix. */

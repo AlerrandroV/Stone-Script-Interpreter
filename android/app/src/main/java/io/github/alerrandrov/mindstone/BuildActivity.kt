@@ -51,6 +51,9 @@ class BuildActivity : IdeActivity() {
     private lateinit var results: LinearLayout
     private var target = BuildTarget.APK
     private var facts: Facts? = null
+
+    /** What the fields were filled with: only what is different was typed here. */
+    private lateinit var filled: GameInfo
     private var loading = 0
 
     private val pickIcon = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -99,9 +102,9 @@ class BuildActivity : IdeActivity() {
         setContentView(root)
         fitSystemBars(root, withIme = true)
 
-        val info = project.gameInfo()
-        name.editText!!.setText(info.name)
-        version.editText!!.setText(info.version)
+        filled = project.gameInfo()
+        name.editText!!.setText(filled.name)
+        version.editText!!.setText(filled.version)
         show()
     }
 
@@ -185,6 +188,7 @@ class BuildActivity : IdeActivity() {
         super.onResume()
         if (isFinishing) return
         if (!project.dir.isDirectory) return finish()
+        refill()
         Builds.onChange = { load() }
         show()
         load()
@@ -200,15 +204,29 @@ class BuildActivity : IdeActivity() {
 
     private fun isReady() = ::name.isInitialized && project.dir.isDirectory
 
-    /** Keeps the fields in project.cfg. */
+    private fun typed(field: TextInputLayout) = field.editText!!.text.toString().trim()
+
+    /** project.cfg may have changed in the editor or in a newer screen like this one. */
+    private fun refill() {
+        val now = project.gameInfo()
+        if (typed(name) == filled.name && now.name != filled.name) name.editText!!.setText(now.name)
+        if (typed(version) == filled.version && now.version != filled.version) version.editText!!.setText(now.version)
+        filled = now
+    }
+
+    /** Keeps in project.cfg what was typed. */
     private fun save() {
         val info = project.gameInfo()
-        val typed = info.copy(name = name.editText!!.text.toString().trim(), version = version.editText!!.text.toString().trim())
-        if (typed != info) project.saveGameInfo(typed)
+        val new = info.copy(
+            name = typed(name).takeIf { it != filled.name } ?: info.name,
+            version = typed(version).takeIf { it != filled.version } ?: info.version,
+        )
+        if (new != info) project.saveGameInfo(new)
+        filled = new
     }
 
     private fun start() {
-        val typed = version.editText!!.text.toString().trim()
+        val typed = typed(version)
         try {
             save()
         } catch (e: ProjectException) {
@@ -297,6 +315,15 @@ class BuildActivity : IdeActivity() {
                 for (p in outcome.problems) problem(p)
             }
             is BuildOutcome.Done -> for (p in outcome.warnings) problem(p)
+            BuildOutcome.MissingKey -> card(
+                getString(R.string.key_missing),
+                R.string.action_restore to { keys.restore() },
+                R.string.action_new_key to {
+                    Builds.start(this, project, target, newKey = true)
+                    show()
+                },
+                error = true,
+            )
             null -> Unit
         }
         val last = facts?.takeIf { it.target == target }?.last ?: return
@@ -346,6 +373,9 @@ class BuildActivity : IdeActivity() {
     /** Two projects with one identity would replace each other on the phone. */
     private fun separate() = reporting {
         project.forgetIdentity()
+        // It still has the other project's identity, and would replace its game.
+        lastFile(BuildTarget.APK)?.delete()
+        Builds.forget(project.name)
         load()
     }
 

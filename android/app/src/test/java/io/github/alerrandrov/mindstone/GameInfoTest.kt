@@ -92,6 +92,47 @@ class GameInfoTest {
         for ((name, part) in names) assertEquals("io.github.mindstone.game.$part", Names.defaultPackage(name))
     }
 
+    /** A game made before keeps its place on the phones that have it. */
+    @Test
+    fun aNewPackageWasNeverUsed() {
+        store.packageWasUsed("io.github.mindstone.game.cripta")
+        assertEquals("io.github.mindstone.game.cripta_2", store.packageFor(p))
+        store.delete(p)
+        val again = store.create("Cripta", "")
+        assertEquals("io.github.mindstone.game.cripta_3",
+            store.packageFor(again) { it == "io.github.mindstone.game.cripta_2" })
+    }
+
+    private fun saves() = config().lines().filter { it.startsWith("save.") }.sorted()
+
+    /** Players of a game must not lose their progress because a script was renamed. */
+    @Test
+    fun renamedScriptsKeepTheNameOfTheirSaves() {
+        p.rename("main.ss", "jogo.ss")
+        assertEquals(listOf("save.jogo.ss = main.ss"), saves())
+        p.createFile("main.ss", "")
+        p.createFolder("fases")
+        p.move("jogo.ss", "fases")
+        assertEquals(listOf("save.fases/jogo.ss = main.ss"), saves())
+        p.rename("main.ss", "outro.ss")
+        assertEquals(listOf("save.fases/jogo.ss = main.ss", "save.outro.ss = main.ss~"), saves())
+        p.rename("fases", "partes")
+        assertEquals("partes/jogo.ss", p.main())
+        assertEquals(listOf("save.outro.ss = main.ss~", "save.partes/jogo.ss = main.ss"), saves())
+        assertEquals(emptyList<String>(), store.duplicate(p).let { File(it.dir, "project.cfg").readLines().filter { l -> l.startsWith("save.") } })
+        p.delete("partes")
+        assertEquals(listOf("save.outro.ss = main.ss~"), saves())
+        p.rename("icone.png", "arte.png")
+        assertEquals(1, saves().size)
+    }
+
+    @Test
+    fun aScriptBackToItsNameNeedsNoNote() {
+        p.rename("main.ss", "jogo.ss")
+        p.rename("jogo.ss", "main.ss")
+        assertEquals(emptyList<String>(), saves())
+    }
+
     @Test
     fun aNewPackageIsNotAnotherProjects() {
         p.saveGameInfo(info)

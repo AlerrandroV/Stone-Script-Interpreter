@@ -41,6 +41,9 @@ class BuildScreenTest : UiTest() {
         instrumentation.runOnMainSync { screen.work() }
     }
 
+    /** A field with this text; before Android 8 its label comes after it, and the keyboard may suggest the same word. */
+    private fun field(text: String) = By.clazz(EditText::class.java).pkg(pkg).textStartsWith(text)
+
     /** Finds it further down too. */
     private fun reach(selector: BySelector, text: String, what: String) = run {
         if (!device.wait(Until.hasObject(selector), 3_000)) {
@@ -88,15 +91,15 @@ class BuildScreenTest : UiTest() {
         type(0, "Masmorra")
         type(1, "2.5")
         press("Página web")
-        waitFor("sem versão na página") { !device.hasObject(By.text("2.5")) }
+        waitFor("sem versão na página") { !device.hasObject(field("2.5")) }
         device.pressBack()
         waitFor("dados guardados") { p.gameInfo().version == "2.5" }
         assertEquals("Masmorra", p.gameInfo().name)
         open(p)
-        find(By.text("Masmorra"), "nome")
+        find(field("Masmorra"), "nome")
         assertFalse(device.hasObject(By.text("Escolher imagem")))
         press("App Android")
-        find(By.text("2.5"), "versão")
+        find(field("2.5"), "versão")
     }
 
     @Test
@@ -109,7 +112,7 @@ class BuildScreenTest : UiTest() {
         assertFalse(device.hasObject(action("Instalar")))
         find(By.textContains("sub/util.ss, linha 3"), "erro").click()
         waitFor("editor") { frontActivity() is ProjectActivity }
-        find(By.text("sub/util.ss").clickable(false), "aba do arquivo com erro")
+        find(By.text("util.ss"), "aba do arquivo com erro")
         waitFor("cursor na linha 3") {
             var line = 0
             instrumentation.runOnMainSync { line = (frontActivity()?.currentFocus as? CodeEditor)?.cursorLine ?: 0 }
@@ -172,7 +175,7 @@ class BuildScreenTest : UiTest() {
         copy.outputStream().use { keys.export("senha-boa-1".toCharArray(), it) }
         val original = keys.fingerprint()
         assertTrue(keys.file.delete())
-        GameBuilder(context, store).build(p, BuildTarget.APK)
+        GameBuilder(context, store).build(p, BuildTarget.APK, newKey = true)
         val other = keys.fingerprint()
 
         fun restore(password: String) {
@@ -196,6 +199,53 @@ class BuildScreenTest : UiTest() {
         copy.delete()
     }
 
+    /** The project came from another phone, and the key did not. */
+    @Test
+    fun aMissingKeyIsAskedFor() {
+        val p = project("P", "main.ss" to main)
+        p.saveGameInfo(p.gameInfo().copy(packageName = "io.github.mindstone.game.p", versionCode = 3))
+        open(p)
+        build("chave que não está neste celular")
+        shot("76-falta-a-chave")
+        assertFalse(keys.exists)
+        reach(action("Restaurar cópia"), "Restaurar", "restaurar")
+        press("Criar outra chave")
+        reach(By.textContains("✓ P-1.0.apk"), "P-1.0.apk", "gerado com outra chave")
+        assertEquals(4, p.gameInfo().versionCode)
+    }
+
+    /** Android closed the app while the user chose to write over the older copy. */
+    @Test
+    fun aLostCopyDoesNotDeleteTheOlderOne() {
+        val p = project("P", "main.ss" to main)
+        GameBuilder(context, store).build(p, BuildTarget.APK)
+        val old = p.file("copia-antiga.p12").apply { writeText("a cópia boa") }
+        open(p)
+        onScreen { keyCopies().write(null, GameInstaller.uri(context, old)) }
+        device.waitForIdle()
+        android.os.SystemClock.sleep(1_000)
+        assertEquals("a cópia boa", old.readText())
+        assertFalse(keys.backedUp)
+    }
+
+    @Test
+    fun whatChangedElsewhereIsNotUndone() {
+        val p = project("P", "main.ss" to main)
+        open(p)
+        find(field("1.0"), "versão")
+        device.pressHome()
+        waitFor("fora da tela") { frontActivity() !is BuildActivity }
+        p.saveGameInfo(p.gameInfo().copy(name = "Outro", version = "1.1"))
+        // Back to the same screen, as from the list of recent apps.
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(pkg)!!.setClass(context, BuildActivity::class.java)
+            .putExtra("project", "P").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        find(field("1.1"), "versão nova")
+        device.pressBack()
+        waitFor("saiu") { frontActivity() !is BuildActivity }
+        assertEquals("1.1", p.gameInfo().version)
+        assertEquals("Outro", p.gameInfo().name)
+    }
+
     @Test
     fun samePackageInTwoProjectsWarns() {
         val p = project("P", "main.ss" to main)
@@ -207,6 +257,7 @@ class BuildScreenTest : UiTest() {
         press("Separar")
         waitFor("sem aviso") { !device.hasObject(By.textContains("mesmo identificador")) }
         assertNull(q.gameInfo().packageName)
+        assertNull("the old one would replace P's game", GameBuilder(context, store).last(q, BuildTarget.APK))
         assertNotNull(p.gameInfo().packageName)
     }
 
