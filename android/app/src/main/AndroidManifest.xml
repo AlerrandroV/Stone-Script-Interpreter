@@ -3,6 +3,8 @@
 
     <!-- Downloads packages for `mindstone pkg` in the terminal. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installs the games made here, after Android asks. Games get neither permission: see src/apk.cpp. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -11,6 +13,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.MindStone">
+
+        <!-- Where `mindstone build` finds the icon to give to a game. -->
+        <meta-data
+            android:name="mindstone.game_icon"
+            android:resource="@mipmap/game_icon" />
 
         <activity
             android:name=".MainActivity"

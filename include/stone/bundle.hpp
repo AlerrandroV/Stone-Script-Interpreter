@@ -73,6 +73,7 @@ struct BuildOptions {
     std::string package;                    // default: io.github.mindstone.game.<name>
     long version_code = -1;                 // default: the runtime's
     std::string version_name;               // default: the runtime's
+    std::string icon;                       // a square PNG file; default: the runtime's icon
 };
 
 // What is wrong in a script. A warning does not stop the build.

@@ -347,6 +347,14 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     req.package = package;
     req.version_code = opts.version_code;
     req.version_name = opts.version_name;
+    if (!opts.icon.empty() && !read_all(opts.icon, req.icon)) {
+        err << "mindstone build: não foi possível abrir o ícone " << opts.icon << "\n";
+        return 1;
+    }
+    if (!opts.icon.empty() && req.icon.empty()) {
+        err << "mindstone build: o ícone " << opts.icon << " está vazio\n";
+        return 1;
+    }
     std::string key_path;
     if (!load_signing_key(opts, req.key, key_path, out, err)) return 1;
     ApkResult apk;
@@ -393,6 +401,7 @@ int write_web_page(const Bundle& bundle, const std::string& runtime, const std::
         return 2;
     }
     if (opts.terminal) err << "aviso: --terminal não vale para a web; o jogo abre na página\n";
+    if (!opts.icon.empty()) err << "aviso: --icon é só para Android\n";
     std::string page = runtime;
     const std::string open_tag = "<script id=\"mindstone-game\" type=\"application/octet-stream\">";
     const std::size_t start = page.find(open_tag);

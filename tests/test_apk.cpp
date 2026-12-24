@@ -9,6 +9,7 @@
 #include "stone/crypto.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/natives.hpp"
+#include "stone/zip.hpp"
 
 using namespace stone;
 
@@ -142,10 +143,135 @@ void test_projects() {
     std::filesystem::remove_all(tmp);
 }
 
+struct Attribute {
+    std::string element, name, text;
+    std::uint32_t data = 0;
+};
+
+// The attributes in a compiled manifest, in order, and its elements as attributes with no name.
+std::vector<Attribute> attributes(const std::string& xml) {
+    auto u16 = [&](std::size_t at) { return le32(xml + std::string(4, '\0'), at) & 0xffff; };
+    const std::size_t pool = 8;
+    const std::uint32_t count = le32(xml, pool + 8), start = le32(xml, pool + 20);
+    auto text = [&](std::uint32_t i) {
+        std::string out;
+        if (i >= count) return out;
+        const std::size_t at = pool + start + le32(xml, pool + 28 + 4 * i);
+        for (std::uint32_t k = 0; k < u16(at); ++k) out += static_cast<char>(u16(at + 2 + 2 * k));
+        return out;
+    };
+    std::vector<Attribute> all;
+    int depth = 0;
+    std::size_t at = pool + le32(xml, pool + 4);
+    for (; at + 8 <= xml.size(); at += le32(xml, at + 4)) {
+        if (u16(at) == 0x0103) --depth;
+        if (u16(at) != 0x0102) continue;
+        ++depth;
+        const std::size_t ext = at + 16;
+        const std::string element = text(le32(xml, ext + 4));
+        all.push_back({element, "", "", 0});
+        for (std::uint32_t i = 0; i < u16(ext + 12); ++i) {
+            const std::size_t attr = ext + 20 + 20 * i;
+            all.push_back({element, text(le32(xml, attr + 4)), text(le32(xml, attr + 8)), le32(xml, attr + 16)});
+        }
+    }
+    CHECK_EQ(at, xml.size());
+    CHECK_EQ(depth, 0);  // every element that opens also closes
+    return all;
+}
+
+struct Game {
+    bool made = false;
+    std::string error;
+    std::map<std::string, std::string> files;
+    std::vector<Attribute> manifest;
+
+    bool has(const std::string& element, const std::string& text) const {
+        for (const auto& a : manifest) {
+            if (a.element == element && a.text == text) return true;
+        }
+        return false;
+    }
+    std::uint32_t app(const std::string& name) const {
+        for (const auto& a : manifest) {
+            if (a.element == "application" && a.name == name) return a.data;
+        }
+        return 0;
+    }
+};
+
+Game make_game(const std::string& icon, const std::string& runtime = read(MINDSTONE_TEST_RUNTIME_APK)) {
+    static const stone::crypto::SigningKey key = [] {
+        stone::crypto::SigningKey k;
+        std::string error;
+        CHECK(stone::crypto::generate_signing_key("teste", 1798000000, k, error));
+        return k;
+    }();
+    ApkRequest req;
+    req.runtime = runtime;
+    req.game = "jogo";
+    req.label = "Teste";
+    req.package = "com.exemplo.teste";
+    req.key = key;
+    req.icon = icon;
+    ApkResult out;
+    Game g;
+    g.made = make_apk(req, out, g.error);
+    if (!g.made) return g;
+    std::vector<zip::ZipEntry> entries;
+    CHECK(zip::read_zip(out.apk, entries, g.error));
+    for (const auto& e : entries) {
+        std::string data = e.data;
+        if (e.method == 8) CHECK(zip::inflate(e.data, e.usize, e.crc, data));
+        g.files[e.name] = data;
+    }
+    g.manifest = attributes(g.files["AndroidManifest.xml"]);
+    return g;
+}
+
+const char kIconFile[] = "res/drawable-nodpi-v4/game_icon.webp";
+
+void test_what_a_game_carries() {
+    const std::string png = "\x89PNG\r\n\x1a\n and the picture";
+    const Game plain = make_game("");
+    CHECK(plain.made);
+    // Nothing of the IDE: what it may do, its examples and the base of web pages.
+    CHECK(!plain.has("uses-permission", "android.permission.INTERNET"));
+    CHECK(!plain.has("uses-permission", "android.permission.REQUEST_INSTALL_PACKAGES"));
+    CHECK(plain.has("uses-permission", "com.exemplo.teste.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"));
+    CHECK(plain.has("activity", "io.github.alerrandrov.mindstone.MainActivity"));
+    CHECK_EQ(plain.files.count("assets/examples/hello.ss"), std::size_t(0));
+    CHECK_EQ(plain.files.count("assets/mindstone-web.html"), std::size_t(0));
+    CHECK_EQ(plain.files.count("assets/mindstone-runtime.txt"), std::size_t(1));
+
+    // The game's own icon: the manifest points to its place and the picture is there.
+    std::uint32_t slot = 0;
+    for (std::size_t i = 0; i + 1 < plain.manifest.size(); ++i) {
+        if (plain.manifest[i].text == "mindstone.game_icon") slot = plain.manifest[i + 1].data;
+    }
+    CHECK(slot != 0);
+    CHECK(plain.app("icon") != slot);
+    CHECK(plain.files.at(kIconFile).find("mindstone-game-icon-v1") != std::string::npos);
+    const Game own = make_game(png);
+    CHECK_EQ(own.error, std::string());
+    CHECK_EQ(own.app("icon"), slot);
+    CHECK_EQ(own.app("roundIcon"), slot);
+    CHECK_EQ(own.files.at(kIconFile), png);
+
+    const Game jpeg = make_game("\xff\xd8\xff\xe0 a photo");
+    CHECK(!jpeg.made && jpeg.error.find("PNG") != std::string::npos);
+    // A runtime from before icons: fine without one, explained with one.
+    const std::string old = read(MINDSTONE_TEST_OLD_RUNTIME_APK);
+    CHECK(make_game("", old).made);
+    const Game refused = make_game(png, old);
+    CHECK(!refused.made && refused.error.find("ícone") != std::string::npos);
+}
+
 } // namespace
 
 int main() {
     test_projects();
+    test_what_a_game_carries();
     using namespace stone::crypto;
     {  // SHA-256 test vectors (FIPS 180-2)
         CHECK_EQ(hex(sha256("")), std::string("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));

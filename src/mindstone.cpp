@@ -78,6 +78,7 @@ int build_usage(std::ostream& os, int code) {
           "  --package NOME           identificador do app (padrão: io.github.mindstone.game.NOME)\n"
           "  --version-code N         número da versão; cada atualização precisa de um maior\n"
           "  --version-name TEXTO     versão mostrada ao usuário\n"
+          "  --icon ARQUIVO           ícone do app: um PNG quadrado, de 432x432 por exemplo\n"
           "\n"
           "Os mindstone de cada sistema estão nos Releases do projeto no GitHub.\n";
     return code;
@@ -147,6 +148,7 @@ int build_main(int argc, char** argv) {
         else if (a == "-I") b.search_paths.push_back(need("uma pasta"));
         else if (a == "--key") b.key = need("um arquivo");
         else if (a == "--package") b.package = need("um nome");
+        else if (a == "--icon") b.icon = need("um arquivo");
         else if (a == "--version-name") b.version_name = need("um texto");
         else if (a == "--version-code") {
             std::string v = need("um número");

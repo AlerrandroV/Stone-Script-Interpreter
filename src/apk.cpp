@@ -198,12 +198,30 @@ std::u16string utf8_to_utf16(const std::string& in) {
 }
 
 constexpr std::uint16_t kXmlType = 0x0003, kStringPoolType = 0x0001, kResourceMapType = 0x0180,
-                        kStartElementType = 0x0102;
+                        kStartElementType = 0x0102, kEndElementType = 0x0103;
 constexpr std::uint32_t kUtf8Flag = 1u << 8;
-constexpr std::uint8_t kTypeString = 0x03, kTypeIntDec = 0x10, kTypeIntHex = 0x11;
+constexpr std::uint8_t kTypeReference = 0x01, kTypeString = 0x03, kTypeIntDec = 0x10, kTypeIntHex = 0x11;
 constexpr std::uint32_t kNoString = 0xffffffffu;
+constexpr std::uint32_t kAttrIcon = 0x01010002, kAttrResource = 0x01010025, kAttrRoundIcon = 0x0101052c;
 constexpr std::uint32_t kAttrLabel = 0x01010001, kAttrName = 0x01010003, kAttrAuthorities = 0x01010018,
                         kAttrMinSdk = 0x0101020c, kAttrVersionCode = 0x0101021b, kAttrVersionName = 0x0101021c;
+
+// The app has a place for a game's icon: this meta-data points to an icon
+// resource made of a small WebP picture with the mark inside. The picture's
+// file is found by the mark because release builds shorten its name. Android
+// looks at the contents, not at the extension, so a PNG can take its place.
+constexpr char kIconSlot[] = "mindstone.game_icon";
+constexpr char kIconMark[] = "mindstone-game-icon-v1";
+constexpr char kNoIconSlot[] = "este mindstone é de antes de os jogos terem ícone próprio; use um mais novo";
+
+// What only the IDE does: a game does not download or install anything.
+bool is_ide_permission(const std::string& name) {
+    return name == "android.permission.INTERNET" || name == "android.permission.REQUEST_INSTALL_PACKAGES";
+}
+
+bool is_ide_asset(const std::string& name) {
+    return name == "assets/mindstone-web.html" || name.rfind("assets/examples/", 0) == 0;
+}
 
 struct Manifest {
     std::string bytes;
@@ -341,6 +359,9 @@ bool patch_manifest(const std::string& in, const ApkRequest& req, std::string& o
     std::string& b = m.bytes;
     std::vector<std::uint32_t> res_ids;
     bool found_package = false, found_label = false;
+    std::uint32_t icon_slot = 0;
+    std::vector<std::pair<std::size_t, std::size_t>> removed;  // where elements to leave out start and end
+    int depth = 0, removing_at = 0;                            // removing_at: the depth of the element being left out
     const std::uint32_t pkg_idx = m.intern(req.package), label_idx = m.intern(req.label);
 
     auto set_string = [&](std::size_t attr, std::uint32_t idx) {
@@ -362,9 +383,16 @@ bool patch_manifest(const std::string& in, const ApkRequest& req, std::string& o
             }
             if (type == kResourceMapType && pass == 0) {
                 for (std::size_t i = at + hs; i + 4 <= at + size; i += 4) res_ids.push_back(rd(b, i, 4));
+            } else if (type == kEndElementType && pass == 1) {
+                if (depth-- == removing_at && removing_at != 0) {
+                    removed.back().second = at + size;
+                    removing_at = 0;
+                }
             } else if (type == kStartElementType) {
                 const std::size_t ext = at + hs;
                 const std::string element = m.str(rd(b, ext + 4, 4));
+                bool is_slot = false;
+                if (pass == 1) ++depth;
                 const std::uint32_t attr_start = rd(b, ext + 8, 2), attr_size = rd(b, ext + 10, 2),
                                     attr_count = rd(b, ext + 12, 2);
                 for (std::uint32_t i = 0; i < attr_count; ++i) {
@@ -380,6 +408,8 @@ bool patch_manifest(const std::string& in, const ApkRequest& req, std::string& o
                     const std::string raw_text = raw == kNoString ? std::string() : m.str(raw);
                     if (pass == 0) {
                         if (element == "manifest" && id == 0 && m.str(name) == "package") info.package = raw_text;
+                        if (element == "meta-data" && id == kAttrName) is_slot = raw_text == kIconSlot;
+                        if (is_slot && id == kAttrResource && data_type == kTypeReference) icon_slot = data;
                         continue;
                     }
                     if (element == "manifest" && id == 0 && m.str(name) == "package") {
@@ -405,6 +435,15 @@ bool patch_manifest(const std::string& in, const ApkRequest& req, std::string& o
                         } else {
                             error = "o runtime pede uma versão de testes do Android (minSdk " + raw_text + ")";
                             return false;
+                        }
+                    } else if (element == "uses-permission" && id == kAttrName && is_ide_permission(raw_text)) {
+                        removing_at = depth;
+                        removed.emplace_back(at, at + size);
+                    } else if (element == "application" && (id == kAttrIcon || id == kAttrRoundIcon)) {
+                        if (!req.icon.empty()) {
+                            wr(b, attr + 8, kNoString, 4);
+                            b[attr + 15] = static_cast<char>(kTypeReference);
+                            wr(b, attr + 16, icon_slot, 4);
                         }
                     } else if (element == "application" && id == kAttrLabel) {
                         set_string(attr, label_idx);
@@ -435,6 +474,11 @@ bool patch_manifest(const std::string& in, const ApkRequest& req, std::string& o
         error = "AndroidManifest.xml sem android:label no <application>";
         return false;
     }
+    if (!req.icon.empty() && icon_slot == 0) {
+        error = kNoIconSlot;
+        return false;
+    }
+    for (auto it = removed.rbegin(); it != removed.rend(); ++it) b.erase(it->first, it->second - it->first);
     out = m.rebuild();
     return true;
 }
@@ -570,18 +614,31 @@ bool valid_android_package(const std::string& package) {
 }
 
 bool make_apk(const ApkRequest& req, ApkResult& out, std::string& error) {
+    if (!req.icon.empty() && req.icon.rfind("\x89PNG\r\n\x1a\n", 0) != 0) {
+        error = "o ícone precisa ser uma imagem PNG";
+        return false;
+    }
     std::vector<ZipEntry> entries;
     if (!read_zip(req.runtime, entries, error)) return false;
     std::vector<ZipEntry> kept;
     ManifestInfo info;
-    bool have_manifest = false;
+    bool have_manifest = false, have_icon = req.icon.empty();
     for (auto& e : entries) {
-        if (is_old_signature(e.name) || e.name == "assets/game.msb") continue;
+        if (is_old_signature(e.name) || e.name == "assets/game.msb" || is_ide_asset(e.name)) continue;
+        if (!have_icon && e.method == 0 && e.name.rfind("res/", 0) == 0 && e.data.find(kIconMark) != std::string::npos) {
+            kept.push_back(stored_entry(e.name, req.icon));
+            have_icon = true;
+            continue;
+        }
         if (e.name == "AndroidManifest.xml") have_manifest = true;
         kept.push_back(std::move(e));
     }
     if (!have_manifest) {
         error = "o APK não tem AndroidManifest.xml";
+        return false;
+    }
+    if (!have_icon) {
+        error = kNoIconSlot;
         return false;
     }
     for (auto& e : kept) {

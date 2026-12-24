@@ -31,6 +31,7 @@ struct ApkRequest {
     std::string package;       // applicationId of the new app
     long version_code = -1;    // -1: keep the runtime's
     std::string version_name;  // "": keep the runtime's
+    std::string icon;          // a square PNG's bytes; "": keep the runtime's icon
     crypto::SigningKey key;
 };
 
