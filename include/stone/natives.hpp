@@ -20,4 +20,11 @@ double arg_number(Interpreter& in, const Value& v, const char* name, SourceLoc l
 std::int32_t arg_int(Interpreter& in, const Value& v, const char* name, SourceLoc loc);
 std::string arg_text(Interpreter& in, const Value& v);
 
+// Keeps integers as integers when every input was an integer.
+Value number_like(double d, bool keep_int);
+bool all_int(Interpreter& in, const std::vector<Value>& args);
+
+// The functions of `math` that the game does not have (SPEC 14.2).
+void add_advanced_math(HostObject& math);
+
 } // namespace stone

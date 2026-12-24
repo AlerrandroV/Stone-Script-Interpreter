@@ -47,6 +47,7 @@ endif()
 
 # The language and the frame-based runtime: no terminal, no readline.
 add_library(stone_core STATIC
+  src/advanced_math.cpp
   src/ast_dump.cpp
   src/bundle_format.cpp
   src/color.cpp
@@ -216,6 +217,11 @@ target_compile_definitions(test_apk PRIVATE
   MINDSTONE_TEST_WEB_STUB="${CMAKE_SOURCE_DIR}/tests/web/stub.html"
   MINDSTONE_TEST_PROJECT="${CMAKE_SOURCE_DIR}/tests/bundle_project")
 add_test(NAME apk COMMAND test_apk)
+
+add_executable(test_math tests/test_math.cpp)
+target_link_libraries(test_math PRIVATE stone_core)
+target_compile_options(test_math PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME math COMMAND test_math)
 
 add_executable(test_lua tests/test_lua.cpp)
 target_link_libraries(test_lua PRIVATE stone_core)
