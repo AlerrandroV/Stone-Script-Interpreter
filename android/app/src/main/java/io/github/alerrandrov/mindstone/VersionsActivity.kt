@@ -160,7 +160,7 @@ class VersionsActivity : IdeActivity() {
     /** Here, or while this screen was not in front. */
     private fun workEnded() {
         val outcome = VersionWork.takeOutcome(versions.project)
-        if (outcome?.problem != null) toast(outcome.problem)
+        if (outcome?.problem != null) explain(outcome.problem)
         else if (outcome?.saved == true) {
             message.editText!!.setText("")
             unchecked.clear()
@@ -337,7 +337,9 @@ class VersionsActivity : IdeActivity() {
             minimumWidth = dp(48)
             minimumHeight = dp(48)
         }
-        private val text = ChangeView(context)
+        private val text = ChangeView(context).apply {
+            setBackgroundResource(context.themeResource(android.R.attr.selectableItemBackground))
+        }
 
         init {
             gravity = Gravity.CENTER_VERTICAL
@@ -351,6 +353,11 @@ class VersionsActivity : IdeActivity() {
             check.contentDescription = getString(R.string.include_file, row.change.path)
             check.setOnCheckedChangeListener { _, yes -> check(listOf(row.change.path), yes) }
             text.show(row.change)
+            text.setOnClickListener {
+                // Its lines are in its own history.
+                if (row.change.path.endsWith("/")) explain(getString(R.string.nested_repository, row.change.path))
+                else ChangeActivity.open(this@VersionsActivity, versions.project.name, null, row.change)
+            }
         }
     }
 
@@ -365,6 +372,7 @@ class VersionsActivity : IdeActivity() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(56)
             setPadding(0, dp(8), 0, dp(8))
+            setBackgroundResource(context.themeResource(android.R.attr.selectableItemBackground))
             addView(title)
             addView(info)
         }
@@ -373,6 +381,7 @@ class VersionsActivity : IdeActivity() {
             title.text = version.title
             val day = DateUtils.getRelativeTimeSpanString(version.time * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
             info.text = getString(R.string.version_by, version.author, day)
+            setOnClickListener { ChangeActivity.open(this@VersionsActivity, versions.project.name, version, null) }
         }
     }
 

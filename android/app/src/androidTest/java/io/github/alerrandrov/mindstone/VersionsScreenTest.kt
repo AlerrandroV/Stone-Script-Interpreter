@@ -148,6 +148,107 @@ class VersionsScreenTest : UiTest() {
     }
 
     @Test
+    fun showsWhatChanged() {
+        val v = started("main.ss" to "um\ndois\ntrês\n", "imagem.bin" to "a\u0000b")
+        v.saveAll("Primeira")
+        v.project.write("main.ss", "um\nduas\ntrês\n")
+        v.project.file("imagem.bin").writeText("a\u0000c")
+        open(v.project)
+        find(By.text("main.ss"), "arquivo").click()
+        find(By.text("− dois"), "linha que saiu")
+        find(By.text("+ duas"), "linha que entrou")
+        find(By.text("  um"), "linha igual")
+        shot("85-mudanca")
+        device.pressBack()
+        find(By.text("imagem.bin"), "arquivo que não é texto").click()
+        find(By.textStartsWith("Não é texto"), "explicação")
+    }
+
+    @Test
+    fun discardAsksFirst() {
+        val v = started("main.ss" to "um")
+        v.saveAll("Primeira")
+        v.project.write("main.ss", "dois")
+        v.project.createFile("novo.ss", "novo")
+        open(v.project)
+        find(By.text("main.ss"), "arquivo").click()
+        press("Desfazer mudanças")
+        find(action("Cancelar"), "cancelar").click()
+        assertEquals("dois", v.project.read("main.ss"))
+        press("Desfazer mudanças")
+        find(By.textContains("não fica no histórico"), "aviso")
+        find(action("Desfazer"), "confirmação").click()
+        find(By.text("1 arquivo mudou"), "lista de novo")
+        assertEquals("um", v.project.read("main.ss"))
+        find(By.text("novo.ss"), "arquivo novo").click()
+        press("Apagar arquivo")
+        find(action("Apagar"), "confirmação").click()
+        find(By.textStartsWith("Nenhuma mudança"), "nada mudou")
+        assertFalse(v.project.file("novo.ss").exists())
+    }
+
+    @Test
+    fun oldVersionShowsItsFiles() {
+        val v = started("main.ss" to "um", "outro.ss" to "x")
+        v.saveAll("Primeira")
+        v.project.write("main.ss", "dois")
+        v.saveAll("Segunda\n\nCom mais detalhes")
+        v.project.write("main.ss", "três")
+        open(v.project)
+        find(By.text("Segunda"), "versão").click()
+        find(By.textContains("Com mais detalhes"), "texto inteiro")
+        find(By.textContains("Ana"), "autor")
+        assertFalse(device.hasObject(By.text("outro.ss")))
+        shot("86-versao")
+        find(By.text("main.ss"), "arquivo da versão").click()
+        find(By.text("− um"), "linha que saiu")
+        find(By.text("+ dois"), "linha que entrou")
+        assertFalse(device.hasObject(action("Desfazer mudanças")))
+    }
+
+    @Test
+    fun goBackUpdatesTheEditor() {
+        val v = started("main.ss" to "aaaa")
+        v.saveAll("Primeira")
+        v.project.write("main.ss", "bbbb")
+        v.project.createFile("novo.ss", "novo")
+        v.saveAll("Segunda")
+        launch(ProjectActivity::class.java, "project" to "P", "file" to "novo.ss")
+        find(By.text("novo.ss"), "aba do arquivo novo")
+        find(By.text("main.ss"), "aba do principal").click()
+        editor().text = "cccc"
+        menu("Versões")
+        find(By.text("Primeira"), "versão antiga").click()
+        press("Voltar para esta versão")
+        find(By.textContains("Antes de voltar"), "aviso")
+        find(action("Voltar"), "confirmação").click()
+        find(By.text("Volta para: Primeira"), "versão da volta")
+        shot("87-voltou")
+        assertEquals(listOf("Volta para: Primeira", "Antes de voltar", "Segunda", "Primeira"), v.titles())
+        device.pressBack()
+        waitFor("editor") { frontActivity() is ProjectActivity }
+        waitFor("texto antigo na aba") { editor().text == "aaaa" }
+        assertFalse("a aba do arquivo que sumiu", device.hasObject(By.text("novo.ss")))
+        assertEquals("cccc", GitEngine.diff(v.project.dir.path, v.history()[1].id, "main.ss").lines.single { it.kind == '+' }.text)
+    }
+
+    @Test
+    fun aForeignRepositoryIsReadOnly() {
+        val v = started("main.ss" to "um")
+        val id = v.saveAll("Primeira")
+        v.project.file(".git/HEAD").writeText("$id\n")  // as "git checkout ID" on a PC
+        v.project.write("main.ss", "dois")
+        open(v.project)
+        find(By.text("Primeira"), "histórico")
+        save("Segunda")
+        find(By.textContains("fora de um ramo"), "explicação")
+        find(action("OK"), "ok").click()
+        assertEquals("o texto fica", "Segunda", find(message, "o que você fez").text)
+        assertEquals("dois", v.project.read("main.ss"))
+        assertEquals(listOf("Primeira"), v.titles())
+    }
+
+    @Test
     fun exportAsksAboutTheHistory() {
         val v = started("main.ss" to "a")
         v.saveAll("Primeira")

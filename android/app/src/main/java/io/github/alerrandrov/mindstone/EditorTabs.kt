@@ -23,6 +23,9 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
         var dirty = false
         var diagnostics: List<Diagnostic> = emptyList()
         var stamp = 0L to 0L
+
+        /** The file's text when it was last read or written. */
+        var onDisk = ""
         var kind = Project.Kind.TEXT
         val readOnly get() = project.isReadOnly(rel)
     }
@@ -116,7 +119,8 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
         tab.stamp = file.lastModified() to file.length()
         tab.editor.language = tab.kind
         tab.editor.readOnly = tab.readOnly
-        tab.editor.load(project.read(tab.rel))
+        tab.onDisk = project.read(tab.rel)
+        tab.editor.load(tab.onDisk)
         tab.dirty = false
     }
 
@@ -173,14 +177,16 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
 
     private fun save(tab: Tab): Boolean {
         if (!tab.dirty) return true
+        val text = tab.editor.text.toString()
         try {
-            project.write(tab.rel, tab.editor.text.toString())
+            project.write(tab.rel, text)
         } catch (e: ProjectException) {
             activity.toast(e.message.orEmpty())
             return false
         }
         val file = project.file(tab.rel)
         tab.stamp = file.lastModified() to file.length()
+        tab.onDisk = text
         tab.dirty = false
         retitle()
         return true
@@ -233,7 +239,8 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
                     remove(tab)
                     activity.toast(activity.getString(R.string.file_was_deleted, tab.rel))
                 }
-                tab.stamp != file.lastModified() to file.length() -> {
+                // Android 7 tells the time in seconds: going back to another version may keep both time and size.
+                tab.stamp != file.lastModified() to file.length() || tab.onDisk != project.read(tab.rel) -> {
                     val cursor = tab.editor.selectionStart
                     load(tab)
                     tab.editor.setSelection(cursor.coerceIn(0, tab.editor.text.length))

@@ -42,6 +42,7 @@ object VersionWork {
         }
     }
 
-    /** How the last work ended, told once. */
-    fun takeOutcome(project: Project): Outcome? = outcome?.takeIf { it.project == project.name }?.also { outcome = null }
+    /** How the last work ended, told once. Without [saves], the end of a save is left for the screen that asked for it. */
+    fun takeOutcome(project: Project, saves: Boolean = true): Outcome? =
+        outcome?.takeIf { it.project == project.name && (saves || !it.saved) }?.also { outcome = null }
 }

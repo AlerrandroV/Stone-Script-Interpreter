@@ -69,6 +69,23 @@ class LookTest : UiTest() {
         launch(BuildActivity::class.java, "project" to "Visual")
         find(By.text("Escolher imagem"), "tela de gerar")
         look("gerar")
+        launch(VersionsActivity::class.java, "project" to "Visual")
+        find(By.text("Primeira versão"), "histórico")
+        look("versoes")
+        find(By.text("mapa.lua"), "arquivo que mudou").click()
+        find(By.text("+ -- fim"), "linha nova")
+        look("mudanca")
+        device.setOrientationLeft()
+        waitFor("tela deitada") { device.displayWidth > device.displayHeight }
+        look("mudanca-deitado")
+        device.pressBack()
+        find(By.text("mapa.lua"), "versões deitada")
+        look("versoes-deitado")
+        device.setOrientationNatural()
+        waitFor("tela em pé") { device.displayWidth < device.displayHeight }
+        find(By.text("Primeira versão"), "histórico de novo").click()
+        find(action("Voltar para esta versão"), "versão")
+        look("versao")
         launch(ToolsActivity::class.java, "project" to "Visual")
         find(By.textContains("console StoneScript"), "console")
         for (line in listOf("1 + 2", "NaoExiste()")) {
@@ -88,7 +105,14 @@ class LookTest : UiTest() {
 
     private fun prepare() {
         project("Visual", "main.ss" to context.assets.open("examples/cripta.ss").use { it.readBytes().decodeToString() },
-            "mapa.lua" to Templates.lua("mapa.lua"), "sons/Passos.ss" to "", "packages/caixa/main.ss" to "")
+            "mapa.lua" to Templates.lua("mapa.lua"), "sons/Passos.ss" to "", "packages/caixa/main.ss" to "").let { p ->
+            GitAuthor("Ana", "ana@example.com").save(context.filesDir)
+            Versions(store, p).run {
+                start()
+                save(changes().map { it.path }, "Primeira versão")
+            }
+            p.file("mapa.lua").writeText(p.read("mapa.lua").lines().drop(1).joinToString("\n") + "\n-- fim\n")
+        }
     }
 
     @Test

@@ -77,6 +77,11 @@ fun Activity.confirm(message: String, action: String, onYes: () -> Unit) {
         .show()
 }
 
+/** For a text too long for a [toast], which Android cuts after two lines. */
+fun Activity.explain(message: String) {
+    MaterialAlertDialogBuilder(this).setMessage(message).setPositiveButton(android.R.string.ok, null).show()
+}
+
 /** Shows why something could not be done, instead of closing the app. */
 fun Activity.reporting(work: () -> Unit) {
     try {

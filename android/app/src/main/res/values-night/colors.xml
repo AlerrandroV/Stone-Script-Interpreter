@@ -69,4 +69,10 @@
     <color name="term_bright_cyan">#B5ECFF</color>
     <color name="term_bright_white">#FFFFFF</color>
     <color name="term_dim">#9E9EAE</color>
+
+    <!-- Lines that came in and went out of a file; see ContrastTest. -->
+    <color name="diff_added">#B7F0BF</color>
+    <color name="diff_added_background">#12381B</color>
+    <color name="diff_removed">#FFC9C7</color>
+    <color name="diff_removed_background">#4A1216</color>
 </resources>

@@ -11,7 +11,7 @@ import kotlin.math.pow
 /** The fixed text colors must stay readable whatever surface the wallpaper gives (WCAG: 4.5 to 1). */
 class ContrastTest {
     private fun colors(folder: String): Map<String, Int> =
-        Regex("<color name=\"((?:syn|term)_\\w+|ok)\">#([0-9A-Fa-f]{6})</color>")
+        Regex("<color name=\"((?:syn|term|diff)_\\w+|ok)\">#([0-9A-Fa-f]{6})</color>")
             .findAll(File("src/main/res/$folder/colors.xml").readText())
             .associate { it.groupValues[1] to it.groupValues[2].toInt(16) }
 
@@ -34,8 +34,20 @@ class ContrastTest {
         val dark = colors("values-night")
         assertEquals("both themes need the same colors", light.keys, dark.keys)
         assertEquals("16 ANSI colors and the dim one", 17, light.keys.count { it.startsWith("term_") })
-        val poor = light.filter { contrast(it.value, 0xECECEC) < 4.5 }.keys.map { "light $it" } +
-            dark.filter { contrast(it.value, 0x242424) < 4.5 }.keys.map { "dark $it" }
+        val poor = light.filter { !it.key.startsWith("diff_") && contrast(it.value, 0xECECEC) < 4.5 }.keys.map { "light $it" } +
+            dark.filter { !it.key.startsWith("diff_") && contrast(it.value, 0x242424) < 4.5 }.keys.map { "dark $it" }
         assertTrue("hard to read: $poor", poor.isEmpty())
+    }
+
+    /** Lines that came in and went out, on their own backgrounds. */
+    @Test
+    fun changedLinesAreReadable() {
+        for (folder in listOf("values", "values-night")) {
+            val c = colors(folder)
+            for (kind in listOf("added", "removed")) {
+                val contrast = contrast(c.getValue("diff_$kind"), c.getValue("diff_${kind}_background"))
+                assertTrue("$folder $kind: $contrast", contrast >= 4.5)
+            }
+        }
     }
 }

@@ -75,4 +75,10 @@
     <color name="game_error">#FF6B6B</color>
 
     <color name="ic_launcher_background">#1E1E2E</color>
+
+    <!-- Lines that came in and went out of a file; see ContrastTest. -->
+    <color name="diff_added">#14521C</color>
+    <color name="diff_added_background">#D7F5DC</color>
+    <color name="diff_removed">#7A1018</color>
+    <color name="diff_removed_background">#FFDAD9</color>
 </resources>

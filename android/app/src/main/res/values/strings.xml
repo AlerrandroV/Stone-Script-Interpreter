@@ -164,4 +164,19 @@
     <string name="action_export_now">Exportar</string>
     <string name="include_history">Incluir o histórico</string>
     <string name="include_history_note">Leva junto as versões antigas, com o nome e o e-mail de quem as fez.</string>
+    <string name="nested_repository">%1$s tem um histórico próprio, com git. Para guardar uma versão, desmarque essa pasta ou apague a pasta .git dentro dela.</string>
+    <string name="version">Versão</string>
+    <string name="version_details">%1$s &lt;%2$s&gt;\n%3$s</string>
+    <string name="version_without_files">Esta versão não mudou nenhum arquivo.</string>
+    <string name="action_go_back">Voltar para esta versão</string>
+    <string name="action_go_back_yes">Voltar</string>
+    <string name="confirm_go_back">Deixar os arquivos do projeto como eram em “%1$s”? O que ainda não foi salvo vira antes uma versão chamada “Antes de voltar”. Nada sai do histórico.</string>
+    <string name="action_discard">Desfazer mudanças</string>
+    <string name="action_discard_yes">Desfazer</string>
+    <string name="confirm_discard">Deixar %1$s como na última versão? O que mudou nele se perde: não fica no histórico.</string>
+    <string name="action_delete_file">Apagar arquivo</string>
+    <string name="confirm_delete_new">Apagar %1$s? Ele é novo e não fica no histórico.</string>
+    <string name="diff_binary">Não é texto, ou é grande demais para mostrar as linhas.</string>
+    <string name="diff_cut">São muitas linhas: só as primeiras aparecem aqui.</string>
+    <string name="diff_empty">Nenhuma linha diferente.</string>
 </resources>
