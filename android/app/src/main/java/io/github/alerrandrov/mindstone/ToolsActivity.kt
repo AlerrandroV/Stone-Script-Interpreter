@@ -1,0 +1,122 @@
+package io.github.alerrandrov.mindstone
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * The console (StoneScript, line by line) and the terminal (the Android
+ * shell plus `mindstone`), in two tabs. Both sessions live as long as the
+ * app, so leaving this screen keeps them.
+ */
+class ToolsActivity : Activity() {
+    private lateinit var console: TermPanel
+    private lateinit var terminal: TermPanel
+    private lateinit var tabs: List<TextView>
+    private var current = TAB_CONSOLE
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.background))
+        }
+        val toolbar = makeToolbar(getString(R.string.tools_title))
+        toolbar.setNavigationIcon(android.R.drawable.ic_menu_revert)
+        toolbar.setNavigationContentDescription(R.string.back)
+        toolbar.setNavigationOnClickListener { finish() }
+        root.addView(toolbar)
+
+        val tabBar = LinearLayout(this).apply { setBackgroundColor(color(R.color.bar)) }
+        tabs = listOf(R.string.tab_console, R.string.tab_terminal).mapIndexed { i, label ->
+            barButton(getString(label)) { show(i) }.also {
+                tabBar.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+        }
+        root.addView(tabBar)
+
+        console = TermPanel(this).apply {
+            onSubmit = { line ->
+                ConsoleSession.submit(this@ToolsActivity, line)
+                setPrompt(ConsoleSession.prompt)
+            }
+            onCtrlKey = { code -> if (code == KeyEvent.KEYCODE_L) { ConsoleSession.transcript.clear(); true } else false }
+            addKey(getString(R.string.key_clear)) { ConsoleSession.transcript.clear() }
+            addKey(".help") { ConsoleSession.submit(this@ToolsActivity, ".help") }
+            addKey(".vars") { ConsoleSession.submit(this@ToolsActivity, ".vars") }
+            for (s in listOf("(", ")", "[", "]", "\"", "=", "?", ":", "@", ">")) addKey(s) { insert(s) }
+        }
+        terminal = TermPanel(this).apply {
+            onSubmit = { line -> ShellSession.submit(this@ToolsActivity, line) }
+            onCtrlKey = { code ->
+                when (code) {
+                    KeyEvent.KEYCODE_C -> { ShellSession.interrupt(this@ToolsActivity); true }
+                    KeyEvent.KEYCODE_L -> { ShellSession.transcript.clear(); true }
+                    else -> false
+                }
+            }
+            addKey("^C") { ShellSession.interrupt(this@ToolsActivity) }
+            addKey(getString(R.string.key_clear)) { ShellSession.transcript.clear() }
+            for (s in listOf("ls", "cd ..", "mindstone ", "/", "-", "|", ">", "~", "*")) addKey(s.trim()) { insert(s) }
+        }
+        val content = FrameLayout(this)
+        content.addView(console)
+        content.addView(terminal)
+        root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+        fitSystemBars(root, withIme = true)
+
+        ConsoleSession.ensure(this)
+        ShellSession.ensure(this)
+        console.bind(ConsoleSession.transcript, ConsoleSession.history)
+        terminal.bind(ShellSession.transcript, ShellSession.history)
+        console.setPrompt(ConsoleSession.prompt)
+        terminal.setPrompt(ShellSession.prompt())
+        ShellSession.onPromptChanged = { terminal.setPrompt(ShellSession.prompt()) }
+        ShellSession.onSwitchToConsole = { show(TAB_CONSOLE) }
+
+        show(savedInstanceState?.getInt(STATE_TAB) ?: intent.getIntExtra(EXTRA_TAB, TAB_CONSOLE))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, current)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        console.unbind()
+        terminal.unbind()
+        ShellSession.onPromptChanged = null
+        ShellSession.onSwitchToConsole = null
+    }
+
+    private fun show(tab: Int) {
+        current = tab
+        console.visibility = if (tab == TAB_CONSOLE) android.view.View.VISIBLE else android.view.View.GONE
+        terminal.visibility = if (tab == TAB_TERMINAL) android.view.View.VISIBLE else android.view.View.GONE
+        tabs.forEachIndexed { i, t -> t.setTextColor(color(if (i == tab) R.color.accent else R.color.text_dim)) }
+        val panel = if (tab == TAB_CONSOLE) console else terminal
+        panel.input.requestFocus()
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .showSoftInput(panel.input, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    companion object {
+        const val TAB_CONSOLE = 0
+        const val TAB_TERMINAL = 1
+        private const val EXTRA_TAB = "tab"
+        private const val STATE_TAB = "tab"
+
+        fun open(context: Context, tab: Int) {
+            context.startActivity(Intent(context, ToolsActivity::class.java).putExtra(EXTRA_TAB, tab))
+        }
+    }
+}

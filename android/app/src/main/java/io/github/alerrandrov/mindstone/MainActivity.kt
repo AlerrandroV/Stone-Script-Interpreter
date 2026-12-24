@@ -44,7 +44,9 @@ class MainActivity : Activity() {
         val toolbar = makeToolbar(getString(R.string.app_name))
         toolbar.menu.add(0, MENU_NEW, 0, R.string.action_new).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         toolbar.menu.add(0, MENU_IMPORT, 1, R.string.action_import).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-        toolbar.menu.add(0, MENU_ABOUT, 2, R.string.action_about)
+        toolbar.menu.add(0, MENU_CONSOLE, 2, R.string.action_console)
+        toolbar.menu.add(0, MENU_TERMINAL, 3, R.string.action_terminal)
+        toolbar.menu.add(0, MENU_ABOUT, 4, R.string.action_about)
         toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
         root.addView(toolbar)
 
@@ -93,6 +95,8 @@ class MainActivity : Activity() {
                 REQUEST_IMPORT,
             )
             MENU_ABOUT -> showAbout()
+            MENU_CONSOLE -> ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE)
+            MENU_TERMINAL -> ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL)
             else -> return false
         }
         return true
@@ -263,6 +267,8 @@ class MainActivity : Activity() {
         private const val MENU_NEW = 1
         private const val MENU_IMPORT = 2
         private const val MENU_ABOUT = 3
+        private const val MENU_CONSOLE = 4
+        private const val MENU_TERMINAL = 5
         private const val REQUEST_IMPORT = 10
         private const val REQUEST_EXPORT = 11
     }

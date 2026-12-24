@@ -46,6 +46,10 @@ class AppTest {
     @Before
     fun resetAppData() {
         File(context.filesDir, "scripts").deleteRecursively()
+        instrumentation.runOnMainSync {
+            ConsoleSession.reset()
+            ShellSession.reset()
+        }
         context.getSharedPreferences("mindstone", Context.MODE_PRIVATE).edit().clear().commit()
         device.setOrientationNatural()
         // Android shows "Viewing full screen" the first time an app hides
@@ -432,6 +436,65 @@ class AppTest {
         launch(GameActivity::class.java, "sair.ss")
         device.pressEnter()
         assertTrue("loc.Leave() did not close the game", device.wait(Until.gone(By.pkg(pkg)), TIMEOUT))
+    }
+    /** Types a line in the visible console or terminal and sends it. */
+    private fun typeLine(line: String) {
+        val input = find(By.clazz(EditText::class.java), "linha de comando")
+        input.text = line
+        device.pressEnter()
+    }
+
+    private fun tab(label: String) = find(action(label), "aba $label").click()
+
+    @Test
+    fun consoleEvaluatesStoneScript() {
+        launch(ToolsActivity::class.java)
+        find(By.textContains("console StoneScript"), "boas-vindas do console")
+        typeLine("var resposta = 6 * 7")
+        typeLine("resposta + 1000")
+        find(By.textContains("1042"), "valor da expressão")
+        typeLine("?resposta > 40")
+        typeLine("  >grande_demais")
+        typeLine("")
+        find(By.textContains("grande_demais"), "print dentro do bloco")
+        typeLine("NaoExiste()")
+        find(By.textContains("unknown function"), "erro no console")
+        shot("16-console")
+    }
+
+    @Test
+    fun terminalRunsShellAndMindstoneCommands() {
+        writeScript("ola", ">`1,1,#ffff00,ola\n")
+        writeScript("quebrado", "?a < b < c\n  x()\n")
+        launch(ToolsActivity::class.java)
+        tab("Terminal")
+        find(By.textContains("pasta dos scripts"), "boas-vindas do terminal")
+        typeLine("echo soma_\$((20 + 22))")
+        find(By.textContains("soma_42"), "saída do shell")
+        typeLine("ls")
+        find(By.textContains("quebrado.ss"), "ls na pasta dos scripts")
+        typeLine("mindstone check ola.ss")
+        find(By.textContains("ola.ss: sem erros"), "mindstone check sem erros")
+        typeLine("mindstone check quebrado.ss")
+        find(By.textContains("quebrado.ss:1:"), "mindstone check com erro")
+        typeLine("mkdir -p sub && cd sub")
+        find(By.textContains("/sub $"), "cd muda o prompt")
+        shot("17-terminal")
+    }
+
+    @Test
+    fun gameRunFromTheTerminalReportsToTheConsole() {
+        writeScript("falha", ">`1,1,#ffff00,vai falhar\nBoom()\n")
+        launch(ToolsActivity::class.java)
+        tab("Terminal")
+        typeLine("mindstone run falha.ss")
+        SystemClock.sleep(1500)
+        assertTrue("the game did not open", appIsRunning())
+        device.pressBack()
+        tab("Console")
+        find(By.textContains("falha.ss terminou com"), "relatório do jogo no console")
+        find(By.textContains("Boom"), "erro do jogo no console")
+        shot("18-console-relatorio")
     }
 
     companion object {

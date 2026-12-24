@@ -39,6 +39,7 @@ add_library(stone_core STATIC
   src/lexer.cpp
   src/natives.cpp
   src/parser.cpp
+  src/repl.cpp
   src/runtime.cpp
   src/screen.cpp
   src/source.cpp

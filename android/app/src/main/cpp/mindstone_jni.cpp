@@ -12,6 +12,7 @@
 #include "stone/color.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/parser.hpp"
+#include "stone/repl.hpp"
 #include "stone/runtime.hpp"
 #include "stone/source.hpp"
 
@@ -319,6 +320,57 @@ JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_titl
     Engine* e = engine(handle);
     std::lock_guard<std::mutex> lock(e->mutex);
     return to_jstring(env, e->rt->config().title);
+}
+
+// Every runtime error of the run, one per line, for the IDE's console.
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_errors(JNIEnv* env, jclass, jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    std::string out;
+    if (e->rt) {
+        for (const auto& err : e->rt->errors()) out += err + "\n";
+    }
+    return to_jstring(env, out);
+}
+
+// The StoneScript console (stone::Repl) for the IDE.
+JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_replCreate(JNIEnv* env, jclass,
+                                                                                     jstring scripts_dir,
+                                                                                     jstring storage_dir) {
+    stone::Runtime::Options o;
+    o.search_paths.push_back(to_utf8(env, scripts_dir));
+    o.storage_dir = to_utf8(env, storage_dir);
+    o.os = "Android";
+    o.mobile = true;
+    try {
+        return reinterpret_cast<jlong>(new stone::Repl(o));
+    } catch (const std::exception&) {
+        return 0;
+    }
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_replDestroy(JNIEnv*, jclass, jlong handle) {
+    delete reinterpret_cast<stone::Repl*>(handle);
+}
+
+// {output, command, argument, next prompt}
+JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_replFeed(JNIEnv* env, jclass,
+                                                                                          jlong handle, jstring line) {
+    auto* repl = reinterpret_cast<stone::Repl*>(handle);
+    stone::Repl::Result r;
+    try {
+        r = repl->feed(to_utf8(env, line));
+    } catch (const std::exception& ex) {
+        r.output = std::string("\x1b[31merro: ") + ex.what() + "\x1b[0m\n";
+    }
+    jobjectArray out = env->NewObjectArray(4, env->FindClass("java/lang/String"), nullptr);
+    const std::string parts[4] = {r.output, r.command, r.arg, repl->prompt()};
+    for (int i = 0; i < 4; ++i) env->SetObjectArrayElement(out, i, to_jstring(env, parts[i]));
+    return out;
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_replHelp(JNIEnv* env, jclass) {
+    return to_jstring(env, stone::Repl::help());
 }
 
 // Syntax check for the editor: one "line\tcol\tmessage" per error.

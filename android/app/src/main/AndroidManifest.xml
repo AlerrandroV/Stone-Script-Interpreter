@@ -23,6 +23,13 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Console and terminal; the sessions outlive the screen. -->
+        <activity
+            android:name=".ToolsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+
         <!-- Handles rotation itself so the running game keeps its state. -->
         <activity
             android:name=".GameActivity"

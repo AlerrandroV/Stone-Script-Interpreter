@@ -3,6 +3,7 @@ package io.github.alerrandrov.mindstone
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.hardware.input.InputManager
 import android.os.Build
@@ -35,18 +36,26 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
     private var loop: Thread? = null
     @Volatile private var running = false
     private var vertical: Boolean? = null
+    private var runName: String? = null  // reported to the console when the game ends
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = ScriptStore(this)
+        val path = intent.getStringExtra(EXTRA_PATH)
         if (intent.getBooleanExtra(EXTRA_BUNDLED, false)) {
             val game = assets.open(BUNDLED_GAME).use { it.readBytes() }
             handle = NativeEngine.createBundle(game, store.storageDir.path)
+        } else if (path != null) {
+            // From the terminal or the console: any file, imports from its folder.
+            val file = java.io.File(path)
+            runName = file.name
+            handle = NativeEngine.create(file.path, file.parent ?: store.dir.path, store.storageDir.path)
         } else {
             val name = intent.getStringExtra(EXTRA_NAME) ?: run {
                 finish()
                 return
             }
+            runName = name
             handle = NativeEngine.create(store.file(name).path, store.dir.path, store.storageDir.path)
         }
         val loadErrors = parseDiagnostics(NativeEngine.loadErrors(handle))
@@ -117,7 +126,13 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
         super.onDestroy()
         // A script stuck in an endless loop never returns from step(); freeing
         // the engine under it would crash, so it is left to the process then.
-        if (stopLoop() && handle != 0L) NativeEngine.destroy(handle)
+        if (stopLoop() && handle != 0L) {
+            runName?.let { name ->
+                val load = parseDiagnostics(NativeEngine.loadErrors(handle)).joinToString("\n") { "linha ${it.line}: ${it.message}" }
+                ConsoleSession.gameEnded(name, load, NativeEngine.errors(handle))
+            }
+            NativeEngine.destroy(handle)
+        }
         handle = 0L
     }
 
@@ -246,6 +261,12 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
     companion object {
         const val EXTRA_NAME = "name"
         const val EXTRA_BUNDLED = "bundled"
+        const val EXTRA_PATH = "path"
+
+        /** Runs any script file (from the terminal or the console). */
+        fun runFile(context: Context, file: java.io.File) {
+            context.startActivity(Intent(context, GameActivity::class.java).putExtra(EXTRA_PATH, file.absolutePath))
+        }
         private const val BUNDLED_GAME = "game.msb"
 
         /** True in an app made with `mindstone build`, which carries its game in the assets. */

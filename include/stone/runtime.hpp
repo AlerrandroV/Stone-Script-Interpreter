@@ -120,7 +120,8 @@ public:
         std::vector<std::string> search_paths;
         std::string storage_dir;
         std::uint32_t seed = 0;
-        bool console = false;  // prints go to stdout instead of the screen
+        bool console = false;  // prints go to console_out instead of the screen
+        std::ostream* console_out = nullptr;  // nullptr: stdout
         std::string os;        // sys.os; empty means the build platform
         bool mobile = false;   // sys.isMobile (and not sys.isPC)
         // Scripts of a game executable; see Interpreter::Options::files.

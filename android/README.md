@@ -12,6 +12,40 @@ dois.
   ao erro).
 - **Jogo**: tela cheia, com teclado físico e controle (sem botões na tela).
   A orientação segue `config.orientation`.
+- **Console e terminal** (menu ⋮ da lista ou do editor), em duas abas. As
+  duas sessões continuam abertas quando você sai da tela.
+
+## Console
+
+É o mesmo console do `mindstone` sem arquivo: digite StoneScript linha por
+linha. Uma expressão sozinha mostra o valor (`1 + 2`, `math.Sqrt(9)`), e blocos
+(`?`, `func`, `for`) terminam com uma linha vazia. Comandos: `.help`, `.vars`,
+`.config`, `.load ARQUIVO`, `.run ARQUIVO`, `.reset`, `.clear` e `.quit`.
+
+Quando um jogo rodado pelo app termina, o console mostra um resumo com os erros
+de execução que aconteceram (cada mensagem uma vez).
+
+## Terminal
+
+É o shell do próprio Android (`/system/bin/sh`), aberto na pasta dos scripts
+(`~/scripts`, também em `$MINDSTONE_SCRIPTS`). Comandos como `ls`, `cat`, `cp`,
+`mv`, `mkdir` e `grep` funcionam. Além deles:
+
+| Comando | O que faz |
+|---|---|
+| `mindstone run ARQUIVO` | roda o script como jogo |
+| `mindstone check ARQUIVO` | procura erros de sintaxe |
+| `mindstone edit ARQUIVO` | abre no editor (scripts de `~/scripts`) |
+| `mindstone console` | vai para a aba do console |
+| `mindstone version` | mostra a versão |
+| `clear` / `exit` | limpa a tela / reinicia o shell |
+
+O terminal não é um terminal de verdade (o Android não dá um pseudo-terminal
+ao app): os programas veem a saída como arquivo, então não há cores nem
+programas de tela cheia, como `vi` ou `top`. Enquanto um comando roda, o que
+você digita vai para a entrada dele. O botão `^C` (ou Ctrl+C num teclado
+físico) interrompe o comando reiniciando o shell, na mesma pasta. ↑ e ↓ andam
+pelo histórico.
 
 Exemplos que vêm no app: `hello.ss`, `snake.ss` (cobrinha) e `cripta.ss`, um
 tiro em primeira pessoa com corredores, três fases e monstros, feito todo em

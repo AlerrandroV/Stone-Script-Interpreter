@@ -50,6 +50,8 @@ class EditorActivity : Activity() {
         toolbar.menu.add(0, MENU_SAVE, 3, R.string.action_save)
         toolbar.menu.add(0, MENU_ERRORS, 4, R.string.action_errors)
         toolbar.menu.add(0, MENU_SHARE, 5, R.string.action_share)
+        toolbar.menu.add(0, MENU_CONSOLE, 6, R.string.action_console)
+        toolbar.menu.add(0, MENU_TERMINAL, 7, R.string.action_terminal)
         toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
         toolbar.setNavigationIcon(android.R.drawable.ic_menu_revert)
         toolbar.setNavigationContentDescription(R.string.back)
@@ -129,6 +131,8 @@ class EditorActivity : Activity() {
             }
             MENU_RUN -> run()
             MENU_ERRORS -> showErrors()
+            MENU_CONSOLE -> { save(); ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE) }
+            MENU_TERMINAL -> { save(); ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL) }
             MENU_SHARE -> {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_SUBJECT, name)
@@ -218,5 +222,7 @@ class EditorActivity : Activity() {
         private const val MENU_SAVE = 4
         private const val MENU_ERRORS = 5
         private const val MENU_SHARE = 6
+        private const val MENU_CONSOLE = 7
+        private const val MENU_TERMINAL = 8
     }
 }

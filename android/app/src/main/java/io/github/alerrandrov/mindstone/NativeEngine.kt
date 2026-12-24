@@ -63,6 +63,15 @@ object NativeEngine {
     @JvmStatic external fun configInt(handle: Long, key: Int): Int
     @JvmStatic external fun title(handle: Long): String
     @JvmStatic external fun check(source: String): String
+    /** Runtime errors of the run so far, one per line. */
+    @JvmStatic external fun errors(handle: Long): String
+
+    // The StoneScript console (stone::Repl).
+    @JvmStatic external fun replCreate(scriptsDir: String, storageDir: String): Long
+    @JvmStatic external fun replDestroy(handle: Long)
+    /** Returns {output, command (".run", ".clear", ".quit" or ""), argument, next prompt}. */
+    @JvmStatic external fun replFeed(handle: Long, line: String): Array<String>
+    @JvmStatic external fun replHelp(): String
 }
 
 /** [col] counts UTF-8 bytes from 1, like the terminal tool's messages. */

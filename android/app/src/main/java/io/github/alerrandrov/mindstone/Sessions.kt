@@ -1,0 +1,329 @@
+package io.github.alerrandrov.mindstone
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import java.io.File
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import kotlin.concurrent.thread
+
+/**
+ * The StoneScript console: a [stone::Repl] kept for the life of the app, so
+ * variables and history survive leaving the screen. Games run from the IDE
+ * report here when they end, with their runtime errors.
+ */
+object ConsoleSession {
+    val transcript = Transcript()
+    val history = mutableListOf<String>()
+    var prompt = "» "
+        private set
+    private var handle = 0L
+
+    fun ensure(context: Context) {
+        if (handle != 0L) return
+        val store = ScriptStore(context)
+        handle = NativeEngine.replCreate(store.dir.path, store.storageDir.path)
+        transcript.append(Transcript.dim("mindstone — console StoneScript. Digite .help para ajuda.\n"))
+    }
+
+    fun submit(activity: Activity, line: String) {
+        ensure(activity)
+        transcript.append(Transcript.dim(prompt) + line + "\n")
+        val r = NativeEngine.replFeed(handle, line)
+        transcript.append(r[0])
+        prompt = r[3]
+        when (r[1]) {
+            ".clear" -> transcript.clear()
+            ".quit" -> {
+                NativeEngine.replDestroy(handle)
+                handle = 0L
+                prompt = "» "
+                transcript.append(Transcript.dim("console reiniciado\n"))
+                ensure(activity)
+            }
+            ".run" -> {
+                val store = ScriptStore(activity)
+                val file = if (r[2].isEmpty()) null else File(r[2]).let { if (it.isAbsolute) it else File(store.dir, r[2]) }
+                if (file == null || !file.isFile) {
+                    transcript.append(Transcript.red("arquivo não encontrado: ${r[2]}") + "\n")
+                } else {
+                    GameActivity.runFile(activity, file)
+                }
+            }
+        }
+    }
+
+    /** Forgets everything: variables, history and text. */
+    fun reset() {
+        if (handle != 0L) NativeEngine.replDestroy(handle)
+        handle = 0L
+        prompt = "» "
+        history.clear()
+        transcript.clear()
+    }
+
+    /** A game started from the IDE ended. */
+    fun gameEnded(name: String, loadErrors: String, errors: String) {
+        val text = StringBuilder(Transcript.dim("── $name terminou"))
+        when {
+            loadErrors.isNotBlank() -> text.append(Transcript.dim(":") + "\n" + Transcript.red(loadErrors.trimEnd()) + "\n")
+            errors.isNotBlank() -> {
+                val lines = errors.trimEnd().lines()
+                text.append(Transcript.dim(" com ${lines.size} erro(s):") + "\n")
+                lines.forEach { text.append(Transcript.red("  $it") + "\n") }
+            }
+            else -> text.append(Transcript.dim(" sem erros") + "\n")
+        }
+        transcript.append(text)
+    }
+}
+
+/**
+ * The terminal: Android's own shell (/system/bin/sh) in the scripts folder,
+ * plus the `mindstone` command. There is no pseudo-terminal, so programs see
+ * pipes: line by line, without colors or full-screen programs. While a
+ * command runs, typed lines go to its input. After each command the shell
+ * prints a marker with the exit status and the folder, which updates the
+ * prompt.
+ */
+object ShellSession {
+    val transcript = Transcript()
+    val history = mutableListOf<String>()
+    var busy = false
+        private set
+    var cwd: File? = null
+        private set
+    var onPromptChanged: (() -> Unit)? = null
+    var onSwitchToConsole: (() -> Unit)? = null
+
+    private var process: Process? = null
+    private var writer: OutputStreamWriter? = null
+    private var home: File? = null
+    private val main = Handler(Looper.getMainLooper())
+    private const val MARK = '\u001e'
+    // The separator goes in literally, so no printf escape handling is needed.
+    private const val MARKER_CMD = "printf '$MARK%s$MARK%s$MARK' \"\$?\" \"\$PWD\"\n"
+
+    fun ensure(context: Context) {
+        if (process != null) return
+        val app = context.applicationContext
+        home = app.filesDir
+        if (transcript.text.isEmpty()) {
+            transcript.append(Transcript.dim("Terminal do Android na pasta dos scripts. Digite help para os comandos do mindstone.\n"))
+        }
+        start(app, cwd ?: ScriptStore(app).dir)
+    }
+
+    private fun start(context: Context, dir: File) {
+        val pb = ProcessBuilder("/system/bin/sh").directory(if (dir.isDirectory) dir else context.filesDir)
+            .redirectErrorStream(true)
+        pb.environment().apply {
+            put("HOME", context.filesDir.path)
+            put("TMPDIR", context.cacheDir.path)
+            put("TERM", "dumb")
+            put("MINDSTONE_SCRIPTS", ScriptStore(context).dir.path)
+        }
+        val p = try {
+            pb.start()
+        } catch (e: Exception) {
+            transcript.append(Transcript.red("não foi possível abrir o shell: ${e.message}") + "\n")
+            return
+        }
+        process = p
+        writer = OutputStreamWriter(p.outputStream, Charsets.UTF_8)
+        busy = true
+        thread(name = "mindstone-shell", isDaemon = true) { read(p) }
+        send(MARKER_CMD)
+    }
+
+    // Splits the output into text and markers (\036status\036pwd\036).
+    private fun read(p: Process) {
+        val reader = InputStreamReader(p.inputStream, Charsets.UTF_8)
+        val buf = CharArray(4096)
+        val pending = StringBuilder()
+        while (true) {
+            val n = try { reader.read(buf) } catch (e: Exception) { -1 }
+            if (n < 0) break
+            pending.append(buf, 0, n)
+            while (true) {
+                val a = pending.indexOf(MARK.toString())
+                if (a < 0) {
+                    emit(p, pending.toString())
+                    pending.setLength(0)
+                    break
+                }
+                if (a > 0) emit(p, pending.substring(0, a))
+                val b = pending.indexOf(MARK.toString(), a + 1)
+                val c = if (b < 0) -1 else pending.indexOf(MARK.toString(), b + 1)
+                if (c < 0) {
+                    pending.delete(0, a)  // wait for the rest of the marker
+                    break
+                }
+                val status = pending.substring(a + 1, b).toIntOrNull() ?: 0
+                val dir = pending.substring(b + 1, c)
+                pending.delete(0, c + 1)
+                main.post { if (process === p) finished(status, dir) }
+            }
+        }
+        main.post {
+            if (process === p) {
+                process = null
+                writer = null
+                busy = false
+                transcript.append(Transcript.dim("\n[o shell terminou; o próximo comando abre outro]\n"))
+                onPromptChanged?.invoke()
+            }
+        }
+    }
+
+    // Output of a shell that was replaced is dropped.
+    private fun emit(p: Process, text: String) {
+        if (text.isNotEmpty()) main.post { if (process === p) transcript.append(text) }
+    }
+
+    private var lineOpen = false
+
+    private fun finished(status: Int, dir: String) {
+        val tail = transcript.text
+        if (tail.isNotEmpty() && tail[tail.length - 1] != '\n') transcript.append("\n")
+        if (status != 0 && lineOpen) transcript.append(Transcript.dim("[saiu com $status]") + "\n")
+        lineOpen = false
+        cwd = File(dir)
+        busy = false
+        onPromptChanged?.invoke()
+    }
+
+    fun prompt(): String {
+        val dir = cwd?.path ?: "?"
+        val h = home?.path
+        val shown = if (h != null && dir.startsWith(h)) "~" + dir.removePrefix(h) else dir
+        return if (busy) "> " else "$shown $ "
+    }
+
+    private fun send(text: String) {
+        try {
+            writer?.apply {
+                write(text)
+                flush()
+            }
+        } catch (e: Exception) {
+            transcript.append(Transcript.red("o shell não aceitou a entrada: ${e.message}") + "\n")
+        }
+    }
+
+    fun submit(activity: Activity, line: String) {
+        ensure(activity)
+        if (busy) {
+            // A command is running: the line is its input.
+            transcript.append(line + "\n")
+            send(line + "\n")
+            return
+        }
+        transcript.append(Transcript.dim(prompt()) + line + "\n")
+        val words = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        when (words.firstOrNull()) {
+            null -> return
+            "clear" -> { transcript.clear(); return }
+            "exit" -> { restart(activity, "shell reiniciado"); return }
+            "help" -> { transcript.append(HELP); return }
+            "mindstone" -> { mindstone(activity, words.drop(1)); return }
+        }
+        lineOpen = true
+        busy = true
+        onPromptChanged?.invoke()
+        send(line + "\n" + MARKER_CMD)
+    }
+
+    /** Closes the shell and forgets its folder, history and text. */
+    fun reset() {
+        val p = process
+        process = null
+        writer = null
+        busy = false
+        lineOpen = false
+        cwd = null
+        p?.destroy()
+        history.clear()
+        transcript.clear()
+    }
+
+    /** Stops what is running. Without a terminal there is no Ctrl+C to send, so the shell starts over. */
+    fun interrupt(activity: Activity) {
+        if (!busy) return
+        transcript.append("^C\n")
+        restart(activity, "comando interrompido; o shell recomeçou em ${prompt().removeSuffix(" $ ")}")
+    }
+
+    private fun restart(activity: Activity, message: String) {
+        val p = process
+        process = null
+        writer = null
+        busy = false
+        p?.destroy()
+        transcript.append(Transcript.dim(message) + "\n")
+        ensure(activity)
+    }
+
+    private fun resolve(path: String): File {
+        val f = File(path)
+        return if (f.isAbsolute) f else File(cwd ?: File("."), path)
+    }
+
+    private fun mindstone(activity: Activity, args: List<String>) {
+        val store = ScriptStore(activity)
+        fun out(s: String) = transcript.append(s + "\n")
+        fun needFile(): File? {
+            val path = args.getOrNull(1)
+            if (path == null) {
+                out(Transcript.red("uso: mindstone ${args[0]} ARQUIVO"))
+                return null
+            }
+            val f = resolve(path)
+            if (!f.isFile) {
+                out(Transcript.red("arquivo não encontrado: $path"))
+                return null
+            }
+            return f
+        }
+        when (args.firstOrNull()) {
+            null, "help", "--help", "-h" -> transcript.append(HELP)
+            "version", "--version" -> {
+                val v = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
+                out("mindstone $v (Android)")
+            }
+            "run" -> needFile()?.let { GameActivity.runFile(activity, it) }
+            "check" -> needFile()?.let { f ->
+                val diags = parseDiagnostics(NativeEngine.check(f.readText()))
+                if (diags.isEmpty()) out(Transcript.green("${f.name}: sem erros"))
+                diags.forEach { out(Transcript.red("${f.name}:${it.line}:${it.col}: ${it.message}")) }
+            }
+            "edit" -> needFile()?.let { f ->
+                if (f.parentFile?.canonicalPath == store.dir.canonicalPath) {
+                    activity.startActivity(Intent(activity, EditorActivity::class.java).putExtra(EditorActivity.EXTRA_NAME, f.name))
+                } else {
+                    out(Transcript.red("o editor abre só scripts da pasta ~/scripts; copie com: cp ${args[1]} ~/scripts/"))
+                }
+            }
+            "console" -> onSwitchToConsole?.invoke()
+            else -> out(Transcript.red("comando desconhecido: mindstone ${args[0]} (veja mindstone help)"))
+        }
+    }
+
+    private val HELP = """
+        |Comandos do mindstone:
+        |  mindstone run ARQUIVO     roda o script como jogo
+        |  mindstone check ARQUIVO   procura erros de sintaxe
+        |  mindstone edit ARQUIVO    abre no editor (scripts da pasta ~/scripts)
+        |  mindstone console         vai para o console StoneScript
+        |  mindstone version         mostra a versão
+        |Do terminal:
+        |  clear      limpa a tela
+        |  exit       reinicia o shell
+        |  ^C         interrompe o comando (reinicia o shell)
+        |Os outros comandos vão para o shell do Android (ls, cat, cp, mv, mkdir, grep…).
+        |A pasta ~/scripts é a dos scripts do app; ${'$'}MINDSTONE_SCRIPTS aponta para ela.
+        |""".trimMargin()
+}

@@ -369,7 +369,7 @@ bool parse_int(const std::string& s, std::size_t& i, int& out) {
 
 void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
     if (options_.console) {
-        std::cout << text << std::endl;
+        (options_.console_out ? *options_.console_out : std::cout) << text << std::endl;
         return;
     }
     // SPEC 9.3: positional forms are ">mX,Y,[#color,]text".
@@ -415,7 +415,7 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
 
 void Runtime::command(Interpreter&, const std::string& name, const std::string& args, SourceLoc) {
     // Equipment, abilities and sound only exist inside the game.
-    if (options_.console) std::cout << "\x1b[2m<" << name << (args.empty() ? "" : " " + args) << ">\x1b[0m" << std::endl;
+    if (options_.console) (options_.console_out ? *options_.console_out : std::cout) << "\x1b[2m<" << name << (args.empty() ? "" : " " + args) << ">\x1b[0m" << std::endl;
 }
 
 // -------------------------------------------------------------- globals
