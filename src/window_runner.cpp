@@ -312,8 +312,7 @@ void Window::fit_grid() {
     }
 }
 
-// Scales the grid to the window: whole multiples when the window is big
-// enough, so every font pixel stays the same size, and centered.
+// Scales the grid to the window, centered.
 void Window::layout() {
     if (!target_ && renderer_) {
         target_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, grid_w_ * kCellW,
@@ -324,8 +323,11 @@ void Window::layout() {
     SDL_GetCurrentRenderOutputSize(renderer_, &out_w, &out_h);
     const float ww = static_cast<float>(out_w), wh = static_cast<float>(out_h);
     const float gw = static_cast<float>(grid_w_ * kCellW), gh = static_cast<float>(grid_h_ * kCellH);
-    float scale = std::min(ww / gw, wh / gh);
-    if (scale >= 1.0f) scale = std::floor(scale);
+    const float fit = std::min(ww / gw, wh / gh);
+    // Whole multiples keep every font pixel the same size, but not at the
+    // cost of a big empty frame: below 85% of the space, use all of it.
+    const float whole = std::floor(fit);
+    const float scale = whole >= 1.0f && whole >= fit * 0.85f ? whole : fit;
     if (target_) SDL_SetTextureScaleMode(target_, scale >= 1.0f ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
     dest_.w = gw * scale;
     dest_.h = gh * scale;
