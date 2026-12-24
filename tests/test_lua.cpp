@@ -75,6 +75,9 @@ int main() {
         CHECK_EQ(out(">@lua.Eval(\"2^10\")@"), std::string("1024"));
         CHECK_EQ(out(">@lua.Eval(\"math.maxinteger\") > 0@"), std::string("true"));  // too big for int: a number
         CHECK_EQ(out(">@lua.version@"), std::string("Lua 5.4.7"));
+        CHECK_EQ(out(">@lua.Eval(\"stone.math.Dot({1, 2}, {3, 4})\")@"), std::string("11"));
+        CHECK_EQ(out(">@lua.Eval(\"stone.math.Normalize({3, 4})[1]\")@"), std::string("0.6"));
+        CHECK_EQ(out(">@lua.Eval(\"#stone.math.Normalize({3, 4})\")@"), std::string("2"));
     }
     {  // values to Lua, globals, calls
         CHECK_EQ(out("lua.Set(\"t\", [10, [20, 30], \"x\", true])\n>@lua.Eval(\"#t .. t[2][2] .. t[3] .. tostring(t[4])\")@"),

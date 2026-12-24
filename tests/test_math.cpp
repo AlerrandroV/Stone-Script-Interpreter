@@ -119,7 +119,7 @@ void vectors_refuse_what_makes_no_sense() {
     CHECK(refuses("math.Add([null], [1])", "null"));
     CHECK(refuses("math.Rotate([1, 2, 3], 1)", "2"));
     CHECK(refuses("math.Distance(1, 1, 4)", "argument"));
-    CHECK_EQ(run("var a = [1]\na.Add(a)\n>@math.Length(a)@").rfind("ERROR: ", 0), 0u);  // an array in itself
+    CHECK(refuses("math.Length([[1]])", "array"));
 }
 
 void arguments_stay_the_same() {

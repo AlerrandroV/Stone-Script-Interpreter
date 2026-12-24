@@ -671,7 +671,7 @@ Implementada conforme o manual, com estas decisões:
 
 | Namespace | Funções | Decisões |
 |---|---|---|
-| `math` | `Abs`, `Acos`, `Asin`, `Atan`, `Atan2`, `Ceil`, `CeilToInt`, `Clamp`, `Cos`, `e`, `Exp`, `Floor`, `FloorToInt`, `Lerp`, `Log`, `Max`, `Min`, `pi`, `Pow`, `Round`, `RoundToInt`, `Sign`, `Sin`, `Sqrt`, `Tan`, `ToDeg`, `ToRad` | `Abs`, `Clamp`, `Max`, `Min` e `Sign` devolvem inteiro quando todos os argumentos são inteiros. `Round` arredonda meio para o par mais próximo (`2.5` → `2`), como o motor do jogo. [D] |
+| `math` | `Abs`, `Acos`, `Asin`, `Atan`, `Atan2`, `Ceil`, `CeilToInt`, `Clamp`, `Cos`, `e`, `Exp`, `Floor`, `FloorToInt`, `Lerp`, `Log`, `Max`, `Min`, `pi`, `Pow`, `Round`, `RoundToInt`, `Sign`, `Sin`, `Sqrt`, `Tan`, `ToDeg`, `ToRad` | `Abs`, `Clamp`, `Max`, `Min` e `Sign` devolvem inteiro quando todos os argumentos são inteiros. `Round` arredonda meio para o par mais próximo (`2.5` → `2`), como o motor do jogo. As funções que o jogo não tem estão na seção 14.2. [D] |
 | `string` | `Break`, `Capitalize`, `Equals`, `Format`, `IndexOf`, `Join`, `Size`, `Split`, `Sub`, `ToLower`, `ToUpper` | Posições e tamanhos contam glifos (code points UTF-8), não bytes. [M] `Format` aceita `{0}`, `{1}`…; especificadores como `{0:N2}` são ignorados. `ToLower`/`ToUpper`/`Capitalize` só mudam letras ASCII. [D] |
 | `int` | `Parse` | Erro se o texto não for um inteiro de 32 bits. [M] |
 | `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
@@ -733,6 +733,65 @@ e da página web.
   `debug`) estão disponíveis.
 - `mindstone build` inclui no jogo os módulos de `lua.Import("…")` e de
   `require("…")` escritos com o nome entre aspas.
+
+### 14.2 Matemática avançada (`math`) [D]
+
+Extensão do mindstone: estas funções **não existem no Stone Story**. Um vetor
+é um array de números e uma matriz é um array de linhas. As funções devolvem
+arrays novos e nunca mudam os que receberam.
+
+| Uso | Valor |
+|---|---|
+| `math.Sinh(x)`, `Cosh`, `Tanh`, `Asinh`, `Acosh`, `Atanh` | funções hiperbólicas |
+| `math.Hypot(x, y)` | tamanho do vetor `(x, y)`: `math.Hypot(3, 4)` é `5` |
+| `math.Mod(a, b)` | resto com o sinal de `b`, igual a `a % b`: `math.Mod(-1, 10)` é `9` |
+| `math.Fract(x)` | o que passa do inteiro de baixo: `math.Fract(-0.25)` é `0.75` |
+| `math.InverseLerp(a, b, v)` | onde `v` está entre `a` e `b`: 0 em `a`, 1 em `b`. Com `a = b`, é 0 |
+| `math.Remap(v, a, b, c, d)` | leva `v` da faixa `a`–`b` para a faixa `c`–`d` |
+| `math.MoveTowards(atual, alvo, passo)` | anda até `passo` em direção ao alvo, sem passar dele |
+| `math.DeltaAngle(a, b)` | o caminho mais curto do ângulo `a` ao `b`, em radianos |
+| `math.LerpAngle(a, b, t)` | como `Lerp`, pelo caminho mais curto |
+| `math.Gcd(a, b)`, `math.Lcm(a, b)` | MDC e MMC, sempre positivos |
+| `math.IsPrime(n)` | `true` se `n` é primo |
+| `math.Add(a, b)`, `math.Sub(a, b)`, `math.Scale(v, k)` | soma, subtração e multiplicação por um número |
+| `math.Dot(a, b)` | produto escalar |
+| `math.Cross(a, b)` | produto vetorial: um número em 2D, um vetor em 3D |
+| `math.Length(v)`, `math.Normalize(v)` | tamanho, e o vetor com tamanho 1. O vetor zero continua zero |
+| `math.Distance(a, b)`, `math.Distance(x1, y1, x2, y2)` | distância entre dois pontos. A segunda forma não cria arrays |
+| `math.Angle(a, b)` | ângulo entre dois vetores, de 0 a π. Com o vetor zero, é 0 |
+| `math.Rotate(v, ang)` | gira um vetor 2D. Na tela, onde `y` cresce para baixo, gira no sentido do relógio |
+| `math.Identity(n)` | matriz identidade, de 1 a 256 |
+| `math.Transpose(m)`, `math.Det(m)` | transposta e determinante |
+| `math.MatMul(a, b)` | produto de matrizes. Se `b` é um vetor, o resultado também é |
+| `math.Inverse(m)` | matriz inversa, ou `null` se não existe |
+| `math.Noise(x[, y[, z]])` | ruído suave entre -1 e 1, que é 0 nas coordenadas inteiras |
+| `math.Fractal(x, y, oitavas)` | soma de 1 a 16 ruídos cada vez mais finos, entre -1 e 1: terrenos e nuvens |
+| `math.Ease(nome, t)` | curva de animação, com `t` limitado a 0–1 |
+| `math.SmoothStep(a, b, x)` | sobe de 0 a 1 entre `a` e `b`, suave nas pontas |
+| `math.Bezier(pontos, t)` | curva que sai do primeiro ponto e chega ao último, puxada pelos do meio |
+| `math.Spline(pontos, t)` | curva que passa por todos os pontos |
+| `math.Sum(lista)` | soma; de uma lista vazia, 0 |
+| `math.Mean`, `math.Median`, `math.Variance`, `math.StdDev` | média, mediana, variância e desvio padrão da população inteira |
+| `math.Min(lista)`, `math.Max(lista)` | menor e maior número da lista |
+
+- **Inteiros:** `Mod`, `Add`, `Sub`, `Scale`, `Dot`, `Cross`, `Transpose`,
+  `MatMul`, `Det`, `Sum`, `Gcd`, `Lcm`, `Min` e `Max` devolvem inteiros quando
+  só recebem inteiros. O que não cabe em 32 bits vira número com vírgula.
+- **Ruído:** as mesmas coordenadas dão o mesmo valor em todos os sistemas, então
+  um mapa feito num celular é igual no PC. Multiplique as coordenadas por um
+  número pequeno (`math.Noise(x * 0.1, y * 0.1)`). Para outro mapa, some um
+  número a elas ou use o `z`.
+- **Curvas de `Ease`:** `linear`, e `in`, `out` ou `inOut` seguido de `Quad`,
+  `Cubic`, `Sine`, `Expo`, `Back`, `Elastic` ou `Bounce`, como `"outBounce"`.
+  Maiúsculas não importam. `Back` e `Elastic` passam um pouco de 0 ou de 1 no
+  caminho.
+- **Pontos** de `Bezier` e `Spline` são números ou vetores do mesmo tamanho.
+- **Erros** de execução: texto ou `null` numa lista, tamanhos que não combinam,
+  lista vazia, divisão por zero e curva desconhecida.
+- **Em Lua:** `stone.math.Dot({1, 2}, {3, 4})`.
+
+O exemplo `examples/ilha.ss` faz um mapa sem fim com `Fractal` e um título
+animado com `Ease`.
 
 ---
 
@@ -1131,6 +1190,7 @@ por `file://`).
 | Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows, Android com APK assinado, web) |
 | Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
 | Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
+| Matemática avançada (seção 14.2) | Implementado (terminal, janela, Android e web) |
 | Lua embutido (seção 14.1) | Implementado (terminal, janela, Android e web) |
 | Pacotes (seção 15.12) | Implementado (`mindstone pkg` no PC e no terminal do app Android) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
