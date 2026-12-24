@@ -345,12 +345,188 @@ void add_matrices(HostObject& m) {
     });
 }
 
+// ----------------------------------------------------------------- noise
+
+std::uint32_t mix(std::uint32_t x, std::uint32_t y, std::uint32_t z) {
+    std::uint32_t h = (x * 0x8da6b343u) ^ (y * 0xd8163841u) ^ (z * 0xcb1ab31fu);
+    h = (h ^ (h >> 16)) * 0x7feb352du;
+    h = (h ^ (h >> 15)) * 0x846ca68bu;
+    return h ^ (h >> 16);
+}
+
+// The slope at a corner of the grid, times the way from there.
+double slope(std::uint32_t h, const double* d, std::size_t dims) {
+    if (dims == 1) return (h / 2147483647.5 - 1) * 2 * d[0];
+    if (dims == 2) {  // 8 directions; sqrt(2) makes the result reach 1
+        constexpr double k = 1.41421356237309504880;
+        const double x = h & 1 ? d[0] : -d[0], y = h & 2 ? d[1] : -d[1];
+        return h & 4 ? x + y : k * (h & 1 ? y : x);
+    }
+    const double a = h % 3 == 0 ? d[1] : d[0], b = h % 3 == 2 ? d[1] : d[2];  // the 12 edges of a cube
+    return (h & 0x100 ? a : -a) + (h & 0x200 ? b : -b);
+}
+
+// Gradient noise in 1 to 3 dimensions: 0 on whole coordinates, from -1 to 1,
+// and the same on every system.
+double noise(const double* at, std::size_t dims) {
+    std::uint32_t cell[3] = {0, 0, 0};
+    double part[3], fade[3];
+    for (std::size_t i = 0; i < dims; ++i) {
+        if (!std::isfinite(at[i])) return 0;
+        const double v = std::fmod(at[i], 2147483648.0), whole = std::floor(v);
+        cell[i] = static_cast<std::uint32_t>(static_cast<std::int64_t>(whole));
+        const double t = part[i] = v - whole;
+        fade[i] = t * t * t * (t * (t * 6 - 15) + 10);
+    }
+    double sum = 0;
+    for (unsigned corner = 0; corner < (1u << dims); ++corner) {
+        std::uint32_t c[3] = {cell[0], cell[1], cell[2]};
+        double d[3], weight = 1;
+        for (std::size_t i = 0; i < dims; ++i) {
+            const bool far = corner >> i & 1;
+            c[i] += far;
+            d[i] = part[i] - far;
+            weight *= far ? fade[i] : 1 - fade[i];
+        }
+        sum += weight * slope(mix(c[0], c[1], c[2]), d, dims);
+    }
+    return std::min(std::max(sum, -1.0), 1.0);
+}
+
+void add_noise(HostObject& m) {
+    m.method("Noise", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 1, 3, "math.Noise", loc);
+        double at[3];
+        for (std::size_t i = 0; i < a.size(); ++i) at[i] = arg_number(in, a[i], "math.Noise", loc);
+        return Value::number(noise(at, a.size()));
+    });
+    m.method("Fractal", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 3, 3, "math.Fractal", loc);
+        double at[2] = {arg_number(in, a[0], "math.Fractal", loc), arg_number(in, a[1], "math.Fractal", loc)};
+        const std::int32_t octaves = arg_int(in, a[2], "math.Fractal", loc);
+        if (octaves < 1 || octaves > 16) in.fail(loc, "math.Fractal expects 1 to 16 octaves");
+        double sum = 0, all = 0, size = 1;
+        for (std::int32_t i = 0; i < octaves; ++i) {
+            sum += noise(at, 2) * size;
+            all += size;
+            size /= 2;
+            at[0] *= 2;
+            at[1] *= 2;
+        }
+        return Value::number(sum / all);
+    });
+}
+
+// ---------------------------------------------------------------- curves
+
+double clamp01(double t) { return t > 0 ? std::min(t, 1.0) : 0; }
+
+double in_quad(double t) { return t * t; }
+double in_cubic(double t) { return t * t * t; }
+double in_sine(double t) { return 1 - std::cos(t * kPi / 2); }
+double in_expo(double t) { return std::pow(2, 10 * (t - 1)); }
+double in_back(double t) { return t * t * (2.70158 * t - 1.70158); }
+double in_elastic(double t) { return -std::pow(2, 10 * (t - 1)) * std::sin((9.25 - 10 * t) * 2 * kPi / 3); }
+double in_bounce(double t) {
+    t = 1 - t;
+    double height = 0;  // of each bounce, after the first fall
+    if (t >= 2.5 / 2.75) t -= 2.625 / 2.75, height = 0.984375;
+    else if (t >= 2 / 2.75) t -= 2.25 / 2.75, height = 0.9375;
+    else if (t >= 1 / 2.75) t -= 1.5 / 2.75, height = 0.75;
+    return 1 - (7.5625 * t * t + height);
+}
+
+using Curve = double (*)(double);
+
+Curve find_curve(const std::string& name) {
+    static const std::pair<const char*, Curve> curves[] = {{"quad", in_quad},       {"cubic", in_cubic}, {"sine", in_sine},
+                                                           {"expo", in_expo},       {"back", in_back},   {"elastic", in_elastic},
+                                                           {"bounce", in_bounce}};
+    for (const auto& c : curves) {
+        if (name == c.first) return c.second;
+    }
+    return nullptr;
+}
+
+double ease(Interpreter& in, const std::string& name, double t, SourceLoc loc) {
+    const std::string low = to_lower_ascii(name);
+    const bool linear = low == "linear", both = low.rfind("inout", 0) == 0, out = low.rfind("out", 0) == 0;
+    const bool starts = both || out || low.rfind("in", 0) == 0;
+    const Curve f = !linear && starts ? find_curve(low.substr(both ? 5 : out ? 3 : 2)) : nullptr;
+    if (!linear && !f) in.fail(loc, "math.Ease does not know the curve '" + name + "'");
+    t = clamp01(t);
+    if (linear || t == 0 || t == 1) return t;
+    if (both) return t < 0.5 ? f(2 * t) / 2 : 1 - f(2 - 2 * t) / 2;
+    return out ? 1 - f(1 - t) : f(t);
+}
+
+// The points of a curve: numbers, or vectors of the same size.
+struct Points {
+    std::vector<std::vector<double>> v;
+    bool plain = true;  // numbers
+
+    Value value(const std::vector<double>& p) const { return plain ? Value::number(p[0]) : to_array(p, false); }
+};
+
+Points points(Interpreter& in, const Value& value, const std::string& name, SourceLoc loc) {
+    const ArrayObject& array = arg_array(in, value, name, loc);
+    if (array.items.empty()) in.fail(loc, name + ": the array is empty");
+    Points out;
+    out.plain = in.primitive_of(array.items[0]).is_number();
+    for (const Value& item : array.items) {
+        if (in.primitive_of(item).is_number() != out.plain) in.fail(loc, name + " expects all numbers or all arrays");
+        out.v.push_back(out.plain ? std::vector<double>{arg_number(in, item, name.c_str(), loc)} : numbers(in, item, name, loc).v);
+        if (out.v.back().size() != out.v[0].size()) in.fail(loc, name + " expects points of the same size");
+    }
+    return out;
+}
+
+void add_curves(HostObject& m) {
+    m.method("Ease", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 2, 2, "math.Ease", loc);
+        return Value::number(ease(in, arg_text(in, a[0]), arg_number(in, a[1], "math.Ease", loc), loc));
+    });
+    add<3>(m, "SmoothStep", [](const double* v) {
+        const double t = v[0] == v[1] ? (v[2] >= v[0] ? 1 : 0) : clamp01(inverse_lerp(v[0], v[1], v[2]));
+        return t * t * (3 - 2 * t);
+    });
+    m.method("Bezier", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 2, 2, "math.Bezier", loc);
+        Points p = points(in, a[0], "math.Bezier", loc);
+        const double t = clamp01(arg_number(in, a[1], "math.Bezier", loc));
+        for (std::size_t n = p.v.size() - 1; n > 0; --n) {
+            for (std::size_t i = 0; i < n; ++i) {
+                for (std::size_t k = 0; k < p.v[i].size(); ++k) p.v[i][k] += (p.v[i + 1][k] - p.v[i][k]) * t;
+            }
+        }
+        return p.value(p.v[0]);
+    });
+    m.method("Spline", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 2, 2, "math.Spline", loc);
+        const Points p = points(in, a[0], "math.Spline", loc);
+        const std::size_t last = p.v.size() - 1;
+        const double at = clamp01(arg_number(in, a[1], "math.Spline", loc)) * static_cast<double>(last);
+        const std::size_t i = static_cast<std::size_t>(at);
+        if (i == last) return p.value(p.v[last]);
+        const double t = at - static_cast<double>(i);
+        const auto &p0 = p.v[i == 0 ? 0 : i - 1], &p1 = p.v[i], &p2 = p.v[i + 1], &p3 = p.v[std::min(i + 2, last)];
+        std::vector<double> out(p1.size());
+        for (std::size_t k = 0; k < out.size(); ++k) {
+            out[k] = p1[k] + t / 2 * (p2[k] - p0[k] + t * (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k] +
+                                                          t * (3 * (p1[k] - p2[k]) + p3[k] - p0[k])));
+        }
+        return p.value(out);
+    });
+}
+
 } // namespace
 
 void add_advanced_math(HostObject& math) {
     add_numbers(math);
     add_vectors(math);
     add_matrices(math);
+    add_noise(math);
+    add_curves(math);
 }
 
 } // namespace stone

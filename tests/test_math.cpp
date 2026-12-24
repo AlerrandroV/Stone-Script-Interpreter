@@ -158,6 +158,67 @@ void matrices() {
     CHECK(refuses("math.Identity(257)", "1 to 256"));
 }
 
+void noise() {
+    CHECK_EQ(show("math.Noise(3)"), "0");
+    CHECK_EQ(show("math.Noise(3, -2)"), "0");
+    CHECK_EQ(show("math.Noise(3, -2, 5)"), "0");
+    for (const std::string call : {"math.Noise(x)", "math.Noise(x, y)", "math.Noise(x, y, 0.4)", "math.Fractal(x, y, 5)"}) {
+        const std::string loop = "var lo = 9.0\nvar hi = -9.0\nvar same = true\nvar x = 0\nvar y = 0\nvar n = 0\nfor i = 0..270\n  for j = 0..36\n"
+                                 "    x = i * 0.37 - 50\n    y = j * 2.71 - 50\n    n = " + call + "\n"
+                                 "    lo = math.Min(lo, n)\n    hi = math.Max(hi, n)\n    ?n ! " + call + "\n      same = false\n";
+        CHECK_EQ(run(loop + ">@lo >= -1 & lo < -0.3 & hi <= 1 & hi > 0.3 & same@"), "true");
+    }
+    // A map made on one system is the same on all of them.
+    CHECK(near(num("math.Noise(0.3)"), -0.58943323839709749));
+    CHECK(near(num("math.Noise(12.7, -3.2)"), 0.47533465499775585));
+    CHECK(near(num("math.Noise(-1.4, 2.6, 0.9)"), 0.081532556938444967));
+    CHECK(std::fabs(num("math.Noise(-0.001, 0.5) - math.Noise(0.001, 0.5)")) < 0.01);  // no jump at zero
+    CHECK_EQ(show("math.Noise(math.Pow(10, 30))"), "0");
+    CHECK_EQ(show("math.Noise(math.Sqrt(-1), 0.5)"), "0");
+    CHECK(refuses("math.Noise()", "argument"));
+    CHECK(refuses("math.Noise(1, 2, 3, 4)", "argument"));
+    CHECK(refuses("math.Fractal(1, 1, 0)", "1 to 16"));
+    CHECK(refuses("math.Fractal(1, 1, 17)", "1 to 16"));
+}
+
+void curves() {
+    CHECK_EQ(show("math.Ease(\"linear\", 0.3)"), "0.3");
+    CHECK_EQ(show("math.Ease(\"inQuad\", 0.5)"), "0.25");
+    CHECK_EQ(show("math.Ease(\"outQuad\", 0.5)"), "0.75");
+    CHECK_EQ(show("math.Ease(\"inOutCubic\", 0.25)"), "0.0625");
+    CHECK(near(num("math.Ease(\"inSine\", 0.5)"), 0.2928932188134524));
+    CHECK_EQ(show("math.Ease(\"outExpo\", 0.5)"), "0.96875");
+    CHECK(near(num("math.Ease(\"inBack\", 0.5)"), -0.0876975));
+    CHECK(near(num("math.Ease(\"outElastic\", 0.1)"), 1.25));
+    CHECK_EQ(show("math.Ease(\"OUTBOUNCE\", 0.5)"), "0.765625");
+    std::vector<std::string> names{"linear"};
+    for (const std::string family : {"Quad", "Cubic", "Sine", "Expo", "Back", "Elastic", "Bounce"}) {
+        for (const std::string kind : {"in", "out", "inOut"}) names.push_back(kind + family);
+    }
+    for (const std::string& name : names) {
+        const std::string call = "math.Ease(\"" + name + "\", ";
+        CHECK_EQ(show("[" + call + "-1), " + call + "0), " + call + "1), " + call + "2)]"), "[0, 0, 1, 1]");
+    }
+    CHECK(refuses("math.Ease(\"pulo\", 0)", "pulo"));
+    CHECK(refuses("math.Ease(\"in\", 0)", "in"));
+
+    CHECK_EQ(show("math.SmoothStep(0, 10, 5)"), "0.5");
+    CHECK_EQ(show("math.SmoothStep(0, 10, 20)"), "1");
+    CHECK_EQ(show("math.SmoothStep(3, 3, 5)"), "1");
+    CHECK_EQ(show("math.SmoothStep(3, 3, 1)"), "0");
+    CHECK_EQ(show("math.Bezier([0, 10], 0.5)"), "5");
+    CHECK_EQ(show("math.Bezier([[0, 0], [10, 20], [20, 0]], 0.5)"), "[10, 10]");
+    CHECK_EQ(show("math.Bezier([7], 0.5)"), "7");
+    CHECK_EQ(show("math.Spline([0, 5, 3], 0.5)"), "5");
+    CHECK_EQ(show("math.Spline([0, 10, 20, 30], 0.5)"), "15");
+    CHECK_EQ(show("math.Spline([[0, 0], [4, 2]], 1)"), "[4, 2]");
+    CHECK_EQ(show("math.Spline([0, 5, 3], 9)"), "3");
+    CHECK_EQ(show("math.Spline([7], 0.5)"), "7");
+    CHECK(refuses("math.Bezier([], 0)", "empty"));
+    CHECK(refuses("math.Spline([1, [2, 3]], 0)", "all numbers or all arrays"));
+    CHECK(refuses("math.Spline([[1], [2, 3]], 0)", "same size"));
+}
+
 } // namespace
 
 int main() {
@@ -167,5 +228,7 @@ int main() {
     vectors_refuse_what_makes_no_sense();
     arguments_stay_the_same();
     matrices();
+    noise();
+    curves();
     return finish("math");
 }
