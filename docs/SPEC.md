@@ -677,6 +677,62 @@ Implementada conforme o manual, com estas decisões:
 | `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
 | `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo. [M] Só guarda números, texto, booleanos e `null`. [D] |
 | global | `Type` | Ver seção 5. |
+| `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
+
+### 14.1 Lua (`lua`) [D]
+
+Extensão do mindstone, não existe no jogo. O interpretador Lua 5.4.7
+(licença MIT, em `third_party/lua`) vem dentro do `mindstone`, do app Android
+e da página web.
+
+- **Um estado Lua por jogo**, criado no primeiro uso. Ele dura enquanto o
+  jogo roda: variáveis globais do Lua passam de um frame para o outro.
+- **Do StoneScript para o Lua:**
+  - `lua.Run(código)` roda um trecho e devolve o primeiro valor do `return`
+    (ou `null`).
+  - `lua.Eval(expressão)` devolve o valor da expressão.
+  - `lua.Import(nome)` carrega um módulo com o `require` do Lua e devolve o
+    que ele retorna. `nome` aceita `a.b` ou `a/b`.
+  - `lua.Call(nome, args…)` chama uma função global (ou `tabela.função`).
+  - `lua.Get(nome)` e `lua.Set(nome, valor)` leem e mudam globais do Lua.
+  - `lua.Console(código)` é como `Eval` se o código for uma expressão, e como
+    `Run` se não for. É o que o `.lua` do console usa.
+  - `lua.version` é `"Lua 5.4.7"`.
+- **Módulos:** `require` procura, nas mesmas pastas do `import` (seção 10),
+  `nome.lua`, `nome/init.lua` e `nome/main.lua`. Assim um pacote Lua
+  instalado com `mindstone pkg` fica em `packages/nome/init.lua`. Dentro de um
+  pacote, os outros arquivos dele são `require("nome.arquivo")`. Depois das
+  pastas do mindstone, valem as do `package.path` do Lua.
+- **Valores, do Lua para o StoneScript:** `nil` vira `null`; booleanos, textos
+  e números passam iguais (inteiros fora de 32 bits viram número com
+  vírgula). Uma tabela que é só uma lista `1..n`, sem metatabela, vira um
+  **array** (cópia). As outras tabelas viram um objeto que continua sendo a
+  tabela: `t.campo` lê, `t.campo = x` muda e `t.F(a)` chama. Se `F` vem da
+  metatabela (um método de classe), a tabela vai como primeiro argumento,
+  como `t:F(a)` no Lua. Funções viram valores chamáveis: `f(1)`.
+- **Valores, do StoneScript para o Lua:** `null` vira `nil`; arrays viram
+  tabelas novas (o primeiro item é `t[1]`); tabelas e funções Lua voltam a
+  ser elas mesmas; os outros objetos (scripts, `math`, `storage`…) viram um
+  `userdata` com os mesmos membros: `obj.x`, `obj.F(1)` ou `obj:F(1)`.
+- **Do Lua para o StoneScript**, pelo global `stone`, que representa o script
+  que chamou o Lua:
+  - `stone.x` lê a variável `x` do script (ou um global, como `stone.math`),
+    e `stone.x = 1` muda ou cria a variável.
+  - `stone.F(1)` chama a função `F` do script.
+  - `stone.print(…)` e o `print` do Lua desenham como `>` (no console,
+    escrevem a linha).
+  - `stone.eval(expressão)` e `stone.run(código)` rodam StoneScript no
+    script que chamou.
+- **Erros:** um erro no Lua vira um erro de execução na linha do StoneScript
+  que chamou, com o prefixo `lua:`. Um erro do StoneScript dentro de uma
+  chamada vinda do Lua vira um erro do Lua, que pode ser pego com `pcall`.
+- **Limites:** cada chamada do StoneScript para o Lua pode durar até 5
+  segundos; depois disso vira erro (evita que um laço infinito trave o jogo).
+  `os.exit` não existe, para não fechar o jogo. As outras bibliotecas padrão
+  do Lua (`io`, `os`, `string`, `table`, `math`, `utf8`, `coroutine`,
+  `debug`) estão disponíveis.
+- `mindstone build` inclui no jogo os módulos de `lua.Import("…")` e de
+  `require("…")` escritos com o nome entre aspas.
 
 ---
 
@@ -1075,6 +1131,7 @@ por `file://`).
 | Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows, Android com APK assinado, web) |
 | Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
 | Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
+| Lua embutido (seção 14.1) | Implementado (terminal, janela, Android e web) |
 | Pacotes (seção 15.12) | Implementado (`mindstone pkg` no PC e no terminal do app Android) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 

@@ -160,6 +160,31 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 ./build/mindstone --frames 40 --press 10:down examples/snake.ss
 ```
 
+## Lua
+
+O `mindstone` traz o Lua 5.4 embutido, no PC, no app Android e na página web.
+Um script StoneScript pode usar código Lua, e o Lua pode ler e mudar o script:
+
+```
+var pontos = 0
+var util = lua.Import("util")               // util.lua, na pasta do jogo
+lua.Run("stone.pontos = stone.pontos + 1")  // a cada frame, como o resto do script
+>`0,0,soma @util.soma(2, 3)@ pontos @pontos@ recorde @util.recorde()@
+```
+
+```lua
+-- util.lua
+local M = {}
+function M.soma(a, b) return a + b end
+function M.recorde() return stone.storage.Get("recorde", 0) end
+return M
+```
+
+Listas do Lua viram arrays e vice-versa; as outras tabelas viram objetos.
+No console, `.lua CÓDIGO` roda uma linha de Lua. Pacotes Lua também se
+instalam com `mindstone pkg` (por exemplo `mindstone pkg install json`). Os
+detalhes estão na seção 14.1 de [`docs/SPEC.md`](docs/SPEC.md).
+
 ## Pacotes
 
 `mindstone pkg` instala bibliotecas de StoneScript, como o `pip` ou o
@@ -171,6 +196,7 @@ conferido pelo SHA-256.
 mindstone pkg search            # lista os pacotes
 mindstone pkg info caixa        # versões, dependências e arquivos
 mindstone pkg install caixa     # instala caixa e o que ele usa (texto)
+mindstone pkg install json      # um pacote em Lua: lua.Import("json")
 mindstone pkg list              # o que está instalado
 mindstone pkg update            # atualiza tudo
 mindstone pkg remove caixa

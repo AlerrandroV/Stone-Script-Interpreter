@@ -15,3 +15,9 @@ license = MIT
 author = mindstone
 depends = texto
 file = main.ss caixa/1.0.0/main.ss 9f07344a866622fa67ef6cea74da66c3b85a16e6b13fc03303bfd0d53abb6009
+
+[json 1.0.0]
+description = Lua: converte valores em texto JSON e de volta (lua.Import("json"))
+license = MIT
+author = mindstone
+file = init.lua json/1.0.0/init.lua 6b873aa9dc21f1c154884ab116a77cbe4f5f0ae054bb090c65ad38e683f834a4

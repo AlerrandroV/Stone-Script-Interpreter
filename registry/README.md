@@ -9,6 +9,9 @@ uma versão (`nome/versão/`).
 1. Escreva o pacote: um `main.ss` (o que `import nome` carrega) e, se
    quiser, outros arquivos, que o script carrega com `import nome/arquivo`.
    Dentro do pacote, `import outro` acha os pacotes de que ele depende.
+   Um pacote em Lua tem um `init.lua` no lugar do `main.ss` e é carregado
+   com `lua.Import("nome")`; os outros arquivos dele são
+   `require("nome.arquivo")`.
 2. Abra um pull request que:
    - cria a pasta `registry/nome/1.0.0/` com os arquivos;
    - acrescenta ao `index.txt` uma seção como esta:

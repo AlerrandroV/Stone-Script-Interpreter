@@ -16,6 +16,9 @@
     <string name="action_save">Salvar</string>
     <string name="action_errors">Erros</string>
     <string name="action_console">Console</string>
+    <string name="action_new_lua">Novo módulo Lua</string>
+    <string name="dialog_new_lua_title">Novo módulo Lua</string>
+    <string name="lua_not_runnable">Um módulo Lua não roda sozinho: use-o num script com lua.Import(\"%1$s\")</string>
     <string name="action_terminal">Terminal</string>
     <string name="tools_title">Ferramentas</string>
     <string name="tab_console">Console</string>

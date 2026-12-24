@@ -9,7 +9,12 @@ import android.text.style.ForegroundColorSpan
  * (`>`) and commands take raw text with `@expr@` interpolations, `ascii`
  * blocks are raw until `asciiend`, and comments may span lines.
  */
-class SyntaxHighlighter(private val palette: Palette) {
+/** Colors the text of an editor; one per language. */
+interface Highlighter {
+    fun apply(text: Editable)
+}
+
+class SyntaxHighlighter(private val palette: Palette) : Highlighter {
     data class Palette(
         val keyword: Int,
         val command: Int,
@@ -26,7 +31,7 @@ class SyntaxHighlighter(private val palette: Palette) {
     /** Marker type so only our own spans are removed on each pass. */
     private class Span(color: Int) : ForegroundColorSpan(color)
 
-    fun apply(text: Editable) {
+    override fun apply(text: Editable) {
         for (span in text.getSpans(0, text.length, Span::class.java)) text.removeSpan(span)
         val s = text.toString()
         var inBlockComment = false

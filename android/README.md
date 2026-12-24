@@ -22,6 +22,10 @@ linha. Uma expressão sozinha mostra o valor (`1 + 2`, `math.Sqrt(9)`), e blocos
 (`?`, `func`, `for`) terminam com uma linha vazia. Comandos: `.help`, `.vars`,
 `.config`, `.load ARQUIVO`, `.run ARQUIVO`, `.reset`, `.clear` e `.quit`.
 
+`.lua CÓDIGO` roda uma linha de Lua, por exemplo `.lua 2^10` ou
+`.lua stone.vidas = 5`, que muda a variável `vidas` do console. Os scripts
+usam Lua com `lua.Run`, `lua.Eval` e `lua.Import` (veja o README principal).
+
 Quando um jogo rodado pelo app termina, o console mostra um resumo com os erros
 de execução que aconteceram (cada mensagem uma vez).
 

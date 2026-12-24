@@ -29,6 +29,22 @@ if(EMSCRIPTEN)
   set(MINDSTONE_BUILD_CLI OFF)
 endif()
 
+# Lua 5.4 (third_party/lua), compiled as C++: Lua errors become C++
+# exceptions instead of longjmp, so they unwind the interpreter's code safely.
+file(GLOB LUA_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lua/src/*.c)
+set_source_files_properties(${LUA_SOURCES} PROPERTIES LANGUAGE CXX)
+add_library(stone_lua STATIC ${LUA_SOURCES})
+target_include_directories(stone_lua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lua/src)
+set_target_properties(stone_lua PROPERTIES POSITION_INDEPENDENT_CODE ON LINKER_LANGUAGE CXX)
+if(UNIX)
+  target_compile_definitions(stone_lua PRIVATE LUA_USE_POSIX)  # mkstemp instead of tmpnam
+endif()
+if(MSVC)
+  target_compile_options(stone_lua PRIVATE /TP /wd4244 /wd4267 /wd4996)
+else()
+  target_compile_options(stone_lua PRIVATE -x c++ -w)
+endif()
+
 # The language and the frame-based runtime: no terminal, no readline.
 add_library(stone_core STATIC
   src/ast_dump.cpp
@@ -38,6 +54,7 @@ add_library(stone_core STATIC
   src/diagnostic.cpp
   src/interpreter.cpp
   src/lexer.cpp
+  src/lua_bridge.cpp
   src/natives.cpp
   src/packages.cpp
   src/parser.cpp
@@ -50,6 +67,7 @@ add_library(stone_core STATIC
   src/zip.cpp
 )
 target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(stone_core PRIVATE stone_lua)
 target_compile_options(stone_core PRIVATE ${MINDSTONE_WARNINGS})
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
@@ -175,6 +193,11 @@ target_compile_options(test_apk PRIVATE ${MINDSTONE_WARNINGS})
 target_compile_definitions(test_apk PRIVATE MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk")
 add_test(NAME apk COMMAND test_apk)
 
+add_executable(test_lua tests/test_lua.cpp)
+target_link_libraries(test_lua PRIVATE stone_core)
+target_compile_options(test_lua PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME lua COMMAND test_lua)
+
 add_executable(test_packages tests/test_packages.cpp)
 target_link_libraries(test_packages PRIVATE stone_core)
 target_compile_options(test_packages PRIVATE ${MINDSTONE_WARNINGS})
@@ -203,10 +226,10 @@ endforeach()
 add_test(NAME bundle_build
          COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste" --terminal
                  -o ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX})
-set_tests_properties(bundle_build PROPERTIES FIXTURES_SETUP bundle PASS_REGULAR_EXPRESSION "lib/Ajudante.ss")
+set_tests_properties(bundle_build PROPERTIES FIXTURES_SETUP bundle PASS_REGULAR_EXPRESSION "lib/Ajudante.ss.*calc.lua|calc.lua.*lib/Ajudante.ss")
 add_test(NAME bundle_run COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} --no-storage --frames 3)
 set_tests_properties(bundle_run PROPERTIES FIXTURES_REQUIRED bundle WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-                     PASS_REGULAR_EXPRESSION "ok 42 ajudante 3")
+                     PASS_REGULAR_EXPRESSION "ok 42 ajudante 3 lua 5")
 add_test(NAME bundle_rejects_script_args COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} outro.ss)
 set_tests_properties(bundle_rejects_script_args PROPERTIES FIXTURES_REQUIRED bundle WILL_FAIL TRUE)
 
@@ -218,7 +241,7 @@ if(NOT WIN32)
                    -o ${CMAKE_BINARY_DIR}/bundle_app.app)
   set_tests_properties(bundle_app_build PROPERTIES FIXTURES_SETUP bundle_app PASS_REGULAR_EXPRESSION "App \"Teste App\"")
   add_test(NAME bundle_app_run COMMAND ${CMAKE_BINARY_DIR}/bundle_app.app/Contents/MacOS/bundle_app --no-storage --frames 3)
-  set_tests_properties(bundle_app_run PROPERTIES FIXTURES_REQUIRED bundle_app PASS_REGULAR_EXPRESSION "ok 42 ajudante 3")
+  set_tests_properties(bundle_app_run PROPERTIES FIXTURES_REQUIRED bundle_app PASS_REGULAR_EXPRESSION "ok 42 ajudante 3 lua 5")
 endif()
 
 # An Android game from the stand-in runtime APK (tests/android). The default

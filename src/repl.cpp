@@ -93,6 +93,7 @@ const char* Repl::help() {
            "  .config         mostra a configuração atual (config.width, config.fps...)\n"
            "  .load ARQUIVO   executa um arquivo uma vez no console\n"
            "  .run ARQUIVO    roda um arquivo como jogo, com a configuração atual\n"
+           "  .lua CÓDIGO     roda uma linha de Lua (stone.x lê as variáveis do console)\n"
            "  .reset          apaga variáveis e funções do console\n"
            "  .clear          limpa a tela\n"
            "  .quit           sai\n";
@@ -189,6 +190,26 @@ bool Repl::dot_command(const std::string& cmd, Result& r) {
     } else if (name == ".reset") {
         reset();
         out_ << "console reiniciado (a configuração foi mantida)\n";
+    } else if (name == ".lua") {
+        if (arg.empty()) {
+            out_ << "uso: .lua CÓDIGO   (por exemplo: .lua 2^10  ou  .lua for i=1,3 do print(i) end)\n";
+            return true;
+        }
+        // Runs inside the console's script, so stone.x sees its variables.
+        auto& vars = rt_->main().vars;
+        vars["__lua_console"] = Value::string(arg);
+        Interpreter& in = rt_->interpreter();
+        Diagnostics d("<console>");
+        ExprPtr expr = parse_expression("lua.Console(__lua_console)", d);
+        try {
+            Value v = in.eval_in(rt_->main(), *expr);
+            if (!v.is_null()) out_ << repr(in, v) << "\n";
+        } catch (const RuntimeError& e) {
+            out_ << "\x1b[31merro: " << e.what() << "\x1b[0m\n";
+        }
+        vars.erase("__lua_console");
+        keep_.push_back(std::move(expr));
+        rt_->next_frame();
     } else if (name == ".clear" || name == ".run") {
         r.command = name;
         r.arg = arg;

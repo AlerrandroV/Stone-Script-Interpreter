@@ -12,6 +12,7 @@
 #include "stone/bundle.hpp"
 #include "stone/color.hpp"
 #include "stone/interpreter.hpp"
+#include "stone/lua_bridge.hpp"
 #include "stone/parser.hpp"
 #include "stone/packages.hpp"
 #include "stone/repl.hpp"
@@ -444,6 +445,12 @@ JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine
     const std::string parts[3] = {std::to_string(code), out.str(), err.str()};
     for (int i = 0; i < 3; ++i) env->SetObjectArrayElement(result, i, to_jstring(env, parts[i]));
     return result;
+}
+
+// Syntax check of a Lua module for the editor, in the same format as check().
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_checkLua(JNIEnv* env, jclass,
+                                                                                     jstring source) {
+    return to_jstring(env, stone::lua_syntax_errors(to_utf8(env, source)));
 }
 
 // Syntax check for the editor: one "line\tcol\tmessage" per error.

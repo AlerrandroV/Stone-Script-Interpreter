@@ -44,6 +44,7 @@ class MainActivity : Activity() {
         val toolbar = makeToolbar(getString(R.string.app_name))
         toolbar.menu.add(0, MENU_NEW, 0, R.string.action_new).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         toolbar.menu.add(0, MENU_IMPORT, 1, R.string.action_import).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        toolbar.menu.add(0, MENU_NEW_LUA, 2, R.string.action_new_lua)
         toolbar.menu.add(0, MENU_CONSOLE, 2, R.string.action_console)
         toolbar.menu.add(0, MENU_TERMINAL, 3, R.string.action_terminal)
         toolbar.menu.add(0, MENU_ABOUT, 4, R.string.action_about)
@@ -90,6 +91,10 @@ class MainActivity : Activity() {
                 store.create(base, ScriptStore.TEMPLATE)
                 openEditor("$base.ss")
             }
+            MENU_NEW_LUA -> askName(getString(R.string.dialog_new_lua_title), store.uniqueBase("modulo")) { base ->
+                store.create(base, ScriptStore.luaTemplate(base), "lua")
+                openEditor("$base.lua")
+            }
             MENU_IMPORT -> startActivityForResult(
                 Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
                 REQUEST_IMPORT,
@@ -119,7 +124,11 @@ class MainActivity : Activity() {
             .setTitle(name)
             .setItems(labels) { _, which ->
                 when (which) {
-                    0 -> startActivity(Intent(this, GameActivity::class.java).putExtra(GameActivity.EXTRA_NAME, name))
+                    0 -> if (ScriptStore.isLua(name)) {
+                        Toast.makeText(this, getString(R.string.lua_not_runnable, ScriptStore.baseName(name)), Toast.LENGTH_LONG).show()
+                    } else {
+                        startActivity(Intent(this, GameActivity::class.java).putExtra(GameActivity.EXTRA_NAME, name))
+                    }
                     1 -> askName(getString(R.string.dialog_rename_title), ScriptStore.baseName(name)) { base ->
                         store.rename(name, base)
                         adapter.refresh()
@@ -175,7 +184,7 @@ class MainActivity : Activity() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val base = input.text.toString().trim().removeSuffix(".ss")
+                val base = input.text.toString().trim().removeSuffix(".ss").removeSuffix(".lua")
                 when {
                     !ScriptStore.isValidBase(base) -> input.error = getString(R.string.name_invalid)
                     base != initial && store.exists(base) -> input.error = getString(R.string.name_taken)
@@ -223,9 +232,10 @@ class MainActivity : Activity() {
         }
         val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return
         val base = store.uniqueBase(ScriptStore.sanitize(displayName))
-        store.create(base, text)
+        val extension = if (ScriptStore.isLua(displayName)) "lua" else "ss"
+        store.create(base, text, extension)
         adapter.refresh()
-        openEditor("$base.ss")
+        openEditor("$base.$extension")
     }
 
     private inner class ScriptAdapter : BaseAdapter() {
@@ -269,6 +279,7 @@ class MainActivity : Activity() {
         private const val MENU_ABOUT = 3
         private const val MENU_CONSOLE = 4
         private const val MENU_TERMINAL = 5
+        private const val MENU_NEW_LUA = 6
         private const val REQUEST_IMPORT = 10
         private const val REQUEST_EXPORT = 11
     }

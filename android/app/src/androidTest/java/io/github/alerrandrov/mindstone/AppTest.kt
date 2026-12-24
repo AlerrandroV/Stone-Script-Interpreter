@@ -460,6 +460,8 @@ class AppTest {
         find(By.textContains("grande_demais"), "print dentro do bloco")
         typeLine("NaoExiste()")
         find(By.textContains("unknown function"), "erro no console")
+        typeLine(".lua string.rep('ab', 3) .. stone.resposta")
+        find(By.textContains("ababab42"), "Lua no console")
         shot("16-console")
     }
 

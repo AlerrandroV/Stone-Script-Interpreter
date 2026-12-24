@@ -63,6 +63,8 @@ object NativeEngine {
     @JvmStatic external fun configInt(handle: Long, key: Int): Int
     @JvmStatic external fun title(handle: Long): String
     @JvmStatic external fun check(source: String): String
+    /** The same for a Lua module (the column is always 0). */
+    @JvmStatic external fun checkLua(source: String): String
     /** Runtime errors of the run so far, one per line. */
     @JvmStatic external fun errors(handle: Long): String
 

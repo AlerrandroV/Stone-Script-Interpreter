@@ -123,6 +123,20 @@ public:
     const Options& options() const { return options_; }
     // The module whose code is running (for storage isolation and errors).
     const Module* current_module() const;
+    // The script instance whose code is running; null outside of a run.
+    ScriptInstance* current_instance() const;
+    // The main script's folder ("bundle:/..." inside a packaged game).
+    const std::string& main_dir() const { return main_dir_; }
+    // The folders searched by import and new for the running script, in order.
+    std::vector<std::string> search_dirs() const;
+
+    // Extensions that live as long as the interpreter (the Lua state). They
+    // are destroyed first, while every script value still exists.
+    void attach(const std::string& key, std::shared_ptr<void> ext) { attachments_[key] = std::move(ext); }
+    std::shared_ptr<void> attachment(const std::string& key) const {
+        auto it = attachments_.find(key);
+        return it == attachments_.end() ? nullptr : it->second;
+    }
 
     Value call_function(ScriptInstance& instance, const FuncDecl& decl, std::vector<Value>& args, SourceLoc loc);
 
@@ -148,6 +162,7 @@ private:
     std::unordered_set<std::string> running_imports_;
     std::string main_dir_;
     int call_depth_ = 0;
+    std::map<std::string, std::shared_ptr<void>> attachments_;
 
     struct FrameGuard;
 

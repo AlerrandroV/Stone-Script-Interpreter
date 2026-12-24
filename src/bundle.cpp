@@ -1,5 +1,6 @@
 #include "stone/bundle.hpp"
 #include "stone/interpreter.hpp"
+#include "stone/lua_bridge.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -447,58 +448,83 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
     struct Pending {
         fs::path disk;
         std::string rel;
+        bool lua = false;
+        // For Lua files: the StoneScript file whose lua.Import led here.
+        // The runtime searches from the running script's folder.
+        fs::path origin_dir;
+        std::string origin_rel_dir;
     };
-    std::vector<Pending> todo{{main_path, bundle.main}};
-    std::set<std::string> missing;
+    std::vector<Pending> todo{{main_path, bundle.main, false, {}, ""}};
+    std::set<std::string> missing, missing_lua;
     bool failed = false;
     bundle.files[bundle.main] = main_text;
+    auto rel_dir_of = [](const std::string& rel) {
+        return rel.find('/') == std::string::npos ? std::string() : rel.substr(0, rel.rfind('/'));
+    };
+    // Adds the first file found for `name`; false if there is none.
+    auto add = [&](const std::vector<std::pair<fs::path, std::string>>& dirs, const std::vector<std::string>& files,
+                   bool lua, const fs::path& origin_dir, const std::string& origin_rel_dir) -> int {
+        for (const auto& [dir, rel_dir] : dirs) {
+            for (const std::string& file : files) {
+                fs::path cand = dir / file;
+                if (!fs::is_regular_file(cand, ec)) continue;
+                std::string rel = join(rel_dir, file);
+                if (!bundle.files.count(rel)) {
+                    std::string data;
+                    if (!read_all(cand.string(), data)) {
+                        err << "mindstone build: não foi possível ler " << cand.string() << "\n";
+                        return -1;
+                    }
+                    bundle.files[rel] = std::move(data);
+                    todo.push_back({cand, rel, lua, origin_dir, origin_rel_dir});
+                }
+                return 1;
+            }
+        }
+        return 0;
+    };
     while (!todo.empty()) {
         Pending cur = todo.back();
         todo.pop_back();
-        const std::string& text = bundle.files[cur.rel];
-        Diagnostics d(cur.disk.string());
-        parse(split_lines(text, d), d);
-        if (d.has_errors()) {
-            d.print(err);
-            failed = true;
-            continue;
-        }
-        std::string cur_rel_dir = cur.rel.find('/') == std::string::npos ? "" : cur.rel.substr(0, cur.rel.rfind('/'));
+        const std::string text = bundle.files[cur.rel];
+        const fs::path from_dir = cur.lua ? cur.origin_dir : cur.disk.parent_path();
+        const std::string from_rel_dir = cur.lua ? cur.origin_rel_dir : rel_dir_of(cur.rel);
         std::vector<std::pair<fs::path, std::string>> dirs = {
-            {cur.disk.parent_path(), cur_rel_dir},
+            {from_dir, from_rel_dir},
             {main_dir, ""},
             {main_dir / "Stonescript", "Stonescript"},
             {main_dir / "packages", "packages"},
         };
         for (const auto& p : opts.search_paths) dirs.emplace_back(fs::absolute(p, ec), "");
-        for (const std::string& name : script_imports(text)) {
-            bool found = false;
-            for (const auto& [dir, rel_dir] : dirs) {
-                for (const std::string& file : import_candidates(name)) {
-                    fs::path cand = dir / file;
-                    if (!fs::is_regular_file(cand, ec)) continue;
-                    std::string rel = join(rel_dir, file);
-                    found = true;
-                    if (!bundle.files.count(rel)) {
-                        std::string data;
-                        if (!read_all(cand.string(), data)) {
-                            err << "mindstone build: não foi possível ler " << cand.string() << "\n";
-                            return 1;
-                        }
-                        bundle.files[rel] = std::move(data);
-                        todo.push_back({cand, rel});
-                    }
-                    break;
-                }
-                if (found) break;
+        if (!cur.lua) {
+            Diagnostics d(cur.disk.string());
+            parse(split_lines(text, d), d);
+            if (d.has_errors()) {
+                d.print(err);
+                failed = true;
+                continue;
             }
-            if (!found) missing.insert(name);
+            for (const std::string& name : script_imports(text)) {
+                int r = add(dirs, import_candidates(name), false, {}, "");
+                if (r < 0) return 1;
+                if (r == 0) missing.insert(name);
+            }
+        }
+        for (const std::string& name : lua_imports(text, cur.lua)) {
+            int r = add(dirs, lua_module_candidates(name), true, from_dir, from_rel_dir);
+            if (r < 0) return 1;
+            if (r == 0) missing_lua.insert(name);
         }
     }
     if (failed) return 1;
     for (const auto& name : missing) {
         err << "aviso: o script importa '" << name << "', mas " << name
             << ".ss/.txt/.stone não foi encontrado; o jogo vai dar erro se chegar nessa linha\n";
+    }
+    for (const auto& name : missing_lua) {
+        // Lua's own modules (string, table...) are not files.
+        err << "aviso: o módulo Lua '" << name << "' não foi encontrado nas pastas do jogo; se não for um módulo "
+            << "embutido do Lua, o jogo vai dar erro ao carregá-lo\n";
     }
 
     std::string runtime_path = opts.runtime.empty() ? self_executable_path(argv0) : opts.runtime;

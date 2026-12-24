@@ -30,7 +30,7 @@ class CodeEditor(context: Context) : EditText(context) {
     var onContentChanged: (() -> Unit)? = null
     var onCursorMoved: ((line: Int, col: Int) -> Unit)? = null
 
-    private val highlighter = SyntaxHighlighter(
+    private val palette =
         SyntaxHighlighter.Palette(
             keyword = context.color(R.color.syn_keyword),
             command = context.color(R.color.syn_command),
@@ -43,7 +43,14 @@ class CodeEditor(context: Context) : EditText(context) {
             color = context.color(R.color.syn_color),
             ascii = context.color(R.color.syn_ascii),
         )
-    )
+    private var highlighter: Highlighter = SyntaxHighlighter(palette)
+
+    /** Lua instead of StoneScript: colors and indentation. Set before [load]. */
+    var lua = false
+        set(value) {
+            field = value
+            highlighter = if (value) LuaHighlighter(palette) else SyntaxHighlighter(palette)
+        }
     private val gutterText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.RIGHT
@@ -193,6 +200,11 @@ class CodeEditor(context: Context) : EditText(context) {
         val line = s.subSequence(start, newline).toString()
         val indent = line.takeWhile { it == ' ' || it == '\t' }
         val code = line.trim()
+        if (lua) {
+            // Deeper after a line ending in then, do, repeat, else, function(...) or {.
+            val opens = Regex("(\\bthen|\\bdo|\\brepeat|\\belse|\\bfunction\\b.*\\)|\\{)\\s*(--.*)?$").containsMatchIn(code)
+            return if (opens) "$indent  " else indent
+        }
         if (code.endsWith("ascii")) return ""  // ascii art is raw text
         val opensBlock = code.startsWith("?") || code.startsWith(":") ||
             code.startsWith("func ") || code.startsWith("for ")

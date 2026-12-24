@@ -59,6 +59,7 @@ class EditorActivity : Activity() {
         root.addView(toolbar)
 
         editor = CodeEditor(this)
+        editor.lua = ScriptStore.isLua(name)
         root.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(symbolBar())
 
@@ -146,6 +147,10 @@ class EditorActivity : Activity() {
 
     private fun run() {
         save()
+        if (editor.lua) {
+            Toast.makeText(this, getString(R.string.lua_not_runnable, ScriptStore.baseName(name)), Toast.LENGTH_LONG).show()
+            return
+        }
         runCheck()
         val first = diagnostics.firstOrNull()
         if (first != null) {
@@ -158,7 +163,8 @@ class EditorActivity : Activity() {
 
     private fun runCheck() {
         mainHandler.removeCallbacks(checkTask)
-        diagnostics = parseDiagnostics(NativeEngine.check(editor.text.toString()))
+        val source = editor.text.toString()
+        diagnostics = parseDiagnostics(if (editor.lua) NativeEngine.checkLua(source) else NativeEngine.check(source))
         editor.errorLines = diagnostics.map { it.line }.toSet()
         updateStatus()
     }

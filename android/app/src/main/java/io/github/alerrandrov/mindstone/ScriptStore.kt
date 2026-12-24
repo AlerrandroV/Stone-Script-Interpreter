@@ -33,8 +33,8 @@ class ScriptStore(private val context: Context) {
 
     fun exists(baseName: String) = EXTENSIONS.any { file("$baseName.$it").exists() }
 
-    fun create(baseName: String, text: String): File {
-        val f = file("$baseName.ss")
+    fun create(baseName: String, text: String, extension: String = "ss"): File {
+        val f = file("$baseName.$extension")
         write(f.name, text)
         return f
     }
@@ -48,7 +48,7 @@ class ScriptStore(private val context: Context) {
 
     fun duplicate(name: String): File {
         val base = uniqueBase(baseName(name) + "_copia")
-        return create(base, read(name))
+        return create(base, read(name), file(name).extension)
     }
 
     fun delete(name: String) {
@@ -77,7 +77,9 @@ class ScriptStore(private val context: Context) {
     }
 
     companion object {
-        val EXTENSIONS = setOf("ss", "txt", "stone")
+        val EXTENSIONS = setOf("ss", "txt", "stone", "lua")
+
+        fun isLua(name: String) = name.endsWith(".lua", ignoreCase = true)
         private val NAME = Regex("[A-Za-z0-9_]{1,60}")
         private const val EXAMPLES_FLAG = "examples_installed_v1"
 
@@ -98,5 +100,20 @@ class ScriptStore(private val context: Context) {
             "\n" +
             ">`2,2,#cyan,Olá, mundo!\n" +
             ">`2,4,Frame @time@\n"
+
+        /** A new Lua module, used from StoneScript with lua.Import("name"). */
+        fun luaTemplate(base: String) = "-- Módulo Lua. Num script StoneScript:\n" +
+            "--   var $base = lua.Import(\"$base\")\n" +
+            "--   >`2,2,@$base.saudacao(\"Ana\")@\n" +
+            "local M = {}\n" +
+            "\n" +
+            "function M.saudacao(nome)\n" +
+            "  return \"Olá, \" .. nome .. \"!\"\n" +
+            "end\n" +
+            "\n" +
+            "-- stone.x lê e muda as variáveis do script que chamou;\n" +
+            "-- stone.F(1) chama as funções dele.\n" +
+            "\n" +
+            "return M\n"
     }
 }

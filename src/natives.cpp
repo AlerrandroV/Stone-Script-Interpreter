@@ -1,5 +1,7 @@
 #include "stone/natives.hpp"
 
+#include "stone/lua_bridge.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -424,6 +426,7 @@ void register_storage(Interpreter& in) {
 } // namespace
 
 void register_stdlib(Interpreter& in) {
+    register_lua(in);
     in.set_global("Type", Value::object(std::make_shared<NativeFunction>("Type", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 1, 1, "Type", loc);
         return Value::string(in.type_of(a[0]));

@@ -111,7 +111,10 @@ Interpreter::Interpreter(Host& host, Options options)
     rng_.seed(options_.seed ? options_.seed : std::random_device{}());
 }
 
-Interpreter::~Interpreter() = default;
+Interpreter::~Interpreter() {
+    // Extensions may hold script values (a Lua state does): drop them first.
+    attachments_.clear();
+}
 
 namespace {
 
@@ -203,6 +206,31 @@ bool Interpreter::find_global(const std::string& name, Value& out) const {
 
 const Module* Interpreter::current_module() const {
     return frames_.empty() ? nullptr : frames_.back().instance->module.get();
+}
+
+ScriptInstance* Interpreter::current_instance() const {
+    return frames_.empty() ? nullptr : frames_.back().instance;
+}
+
+std::vector<std::string> Interpreter::search_dirs() const {
+    std::vector<std::string> dirs;
+    if (options_.files) {
+        if (const Module* cur = current_module(); cur && is_bundle_path(cur->path)) dirs.push_back(bundle_dir(cur->path));
+        dirs.push_back(main_dir_);
+        dirs.push_back(main_dir_ + "Stonescript/");
+        dirs.push_back(main_dir_ + "packages/");
+        return dirs;
+    }
+    if (const Module* cur = current_module(); cur && !cur->path.empty() && cur->path[0] != '<') {
+        dirs.push_back(fs::path(cur->path).parent_path().string());
+    }
+    if (!main_dir_.empty()) {
+        dirs.push_back(main_dir_);
+        dirs.push_back((fs::path(main_dir_) / "Stonescript").string());
+        dirs.push_back((fs::path(main_dir_) / "packages").string());
+    }
+    for (const auto& p : options_.search_paths) dirs.push_back(p);
+    return dirs;
 }
 
 // Paths in error messages: relative to the working directory when the file
