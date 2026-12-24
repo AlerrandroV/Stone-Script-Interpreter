@@ -13,6 +13,9 @@ class ProjectStore(val files: File) {
     val globalPackages = File(files, "packages")
     private val savesRoot = File(files, "saves")
 
+    /** Where the games made from a project stay. */
+    fun builds(project: Project) = File(files, "builds/${project.name}")
+
     fun list(): List<Project> =
         folders().map { at(it.name) }.map { it to it.lastModified() }.sortedByDescending { it.second }.map { it.first }
 

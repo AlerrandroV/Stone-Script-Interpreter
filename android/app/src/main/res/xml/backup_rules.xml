@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 to 11. Built games would fill the 25 MB of a backup, and the
+     signing key leaves the phone only in the copy with a password. -->
+<full-backup-content>
+    <exclude domain="file" path="builds/" />
+    <exclude domain="file" path="keys/" />
+    <exclude domain="file" path="tmp-import/" />
+</full-backup-content>

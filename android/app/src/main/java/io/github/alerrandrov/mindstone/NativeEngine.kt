@@ -89,6 +89,16 @@ object NativeEngine {
      */
     @JvmStatic external fun pkg(args: Array<String>, projectDir: String, globalDir: String, indexUrl: String?,
                                 fetcher: HttpFetcher): Array<String>
+
+    /**
+     * `mindstone build`: makes [output] from [runtime], the APK of an
+     * installed mindstone or the base of web pages. Makes the [key] if it
+     * does not exist. Slow: call it off the main thread. Returns {exit
+     * status, errors, problems as "file\tline\tcol\t1 if a warning\tmessage"}.
+     */
+    @JvmStatic external fun build(script: String, root: String, runtime: String, output: String, name: String,
+                                  packageName: String, versionCode: Int, versionName: String, icon: String?,
+                                  key: String, globalPackages: String): Array<String>
 }
 
 /** [col] counts UTF-8 bytes from 1, like the terminal tool's messages. */

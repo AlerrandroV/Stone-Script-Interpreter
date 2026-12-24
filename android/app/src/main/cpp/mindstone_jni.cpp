@@ -446,6 +446,46 @@ JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine
     return result;
 }
 
+// `mindstone build`, for GameBuilder. Runs on a background thread.
+JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_build(
+    JNIEnv* env, jclass, jstring script, jstring root, jstring runtime, jstring output, jstring name,
+    jstring package_name, jint version_code, jstring version_name, jstring icon, jstring key,
+    jstring global_packages) {
+    std::ostringstream out, err;
+    stone::BuildResult result;
+    int code = 1;
+    try {
+        stone::BuildOptions o;
+        o.script = to_utf8(env, script);
+        o.root = to_utf8(env, root);
+        o.runtime = to_utf8(env, runtime);
+        o.output = to_utf8(env, output);
+        o.name = to_utf8(env, name);
+        o.package = to_utf8(env, package_name);
+        o.version_code = version_code;
+        o.version_name = to_utf8(env, version_name);
+        if (icon) o.icon = to_utf8(env, icon);
+        o.default_key = to_utf8(env, key);
+        o.search_paths = {to_utf8(env, global_packages)};
+        code = stone::build_game(o, "", out, err, &result);
+    } catch (const std::exception& ex) {
+        err << "mindstone build: " << ex.what() << "\n";
+    }
+    std::string problems;
+    for (const auto& p : result.problems) {
+        std::string message = p.message;
+        for (char& c : message) {
+            if (c == '\n') c = ' ';
+        }
+        problems += p.file + "\t" + std::to_string(p.line) + "\t" + std::to_string(p.col) + "\t" +
+                    (p.warning ? "1" : "0") + "\t" + message + "\n";
+    }
+    jobjectArray all = env->NewObjectArray(3, env->FindClass("java/lang/String"), nullptr);
+    const std::string parts[3] = {std::to_string(code), err.str(), problems};
+    for (int i = 0; i < 3; ++i) env->SetObjectArrayElement(all, i, to_jstring(env, parts[i]));
+    return all;
+}
+
 // Syntax check of a Lua module for the editor, in the same format as check().
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_checkLua(JNIEnv* env, jclass,
                                                                                      jstring source) {

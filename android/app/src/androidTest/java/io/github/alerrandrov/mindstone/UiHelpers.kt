@@ -63,7 +63,7 @@ abstract class UiTest {
     @Before
     fun resetAppData() {
         closeScreens()
-        for (dir in listOf("scripts", "projects", "saves", "storage", "packages")) File(context.filesDir, dir).deleteRecursively()
+        for (dir in listOf("scripts", "projects", "saves", "storage", "packages", "builds", "keys")) File(context.filesDir, dir).deleteRecursively()
         for (name in listOf("tabs", "folders")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         ProjectStore.reset()
         instrumentation.runOnMainSync {
