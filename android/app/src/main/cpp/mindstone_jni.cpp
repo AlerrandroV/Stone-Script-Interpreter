@@ -2,12 +2,15 @@
 #include <jni.h>
 
 #include <chrono>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
+#include "stone/bundle.hpp"
 #include "stone/color.hpp"
+#include "stone/interpreter.hpp"
 #include "stone/parser.hpp"
 #include "stone/runtime.hpp"
 #include "stone/source.hpp"
@@ -97,6 +100,41 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
         const std::string file = to_utf8(env, path);
         stone::Diagnostics diags(file.substr(file.find_last_of('/') + 1));
         if (!e->rt->load_file(file, diags)) e->load_errors = format_diagnostics(diags);
+    } catch (const std::exception& ex) {
+        e->load_errors = std::string("0\t0\t") + ex.what() + "\n";
+    }
+    return reinterpret_cast<jlong>(e);
+}
+
+// A game made with `mindstone build`: the bytes of assets/game.msb.
+JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_createBundle(JNIEnv* env, jclass,
+                                                                                         jbyteArray data,
+                                                                                         jstring storage_dir) {
+    auto* e = new Engine;
+    try {
+        const jsize size = env->GetArrayLength(data);
+        std::string bytes(static_cast<std::size_t>(size), '\0');
+        env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(&bytes[0]));
+        stone::Bundle bundle;
+        std::string error;
+        if (!stone::decode_bundle(bytes, bundle, error)) {
+            e->load_errors = "0\t0\t" + (error.empty() ? std::string("game.msb inválido") : error) + "\n";
+            return reinterpret_cast<jlong>(e);
+        }
+        stone::Runtime::Options o;
+        o.storage_dir = to_utf8(env, storage_dir);
+        o.os = "Android";
+        o.mobile = true;
+        o.files = std::make_shared<const std::map<std::string, std::string>>(bundle.files);
+        e->rt = std::make_unique<stone::Runtime>(o);
+        e->rt->keys().set_precise(true);
+        stone::Diagnostics diags(bundle.main);
+        const std::string main = stone::Interpreter::kBundlePrefix + bundle.main;
+        if (!e->rt->load_text(main, bundle.files.at(bundle.main), diags)) {
+            e->load_errors = format_diagnostics(diags);
+        } else if (e->rt->config().title.empty() || e->rt->config().title == bundle.main) {
+            e->rt->config().title = bundle.name;
+        }
     } catch (const std::exception& ex) {
         e->load_errors = std::string("0\t0\t") + ex.what() + "\n";
     }

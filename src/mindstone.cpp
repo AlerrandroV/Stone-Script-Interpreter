@@ -66,6 +66,13 @@ int build_usage(std::ostream& os, int code) {
           "                           (padrão: este mindstone, para este sistema)\n"
           "  -I PASTA                 pasta extra onde procurar import/new\n"
           "\n"
+          "Android (com --runtime mindstone.apk):\n"
+          "  --key ARQUIVO            chave de assinatura em PEM (padrão: uma chave do\n"
+          "                           mindstone, criada no primeiro uso)\n"
+          "  --package NOME           identificador do app (padrão: io.github.mindstone.game.NOME)\n"
+          "  --version-code N         número da versão; cada atualização precisa de um maior\n"
+          "  --version-name TEXTO     versão mostrada ao usuário\n"
+          "\n"
           "Os mindstone de cada sistema estão nos Releases do projeto no GitHub.\n";
     return code;
 }
@@ -106,6 +113,19 @@ int build_main(int argc, char** argv) {
         else if (a == "--terminal") b.terminal = true;
         else if (a == "--app") b.app = true;
         else if (a == "-I") b.search_paths.push_back(need("uma pasta"));
+        else if (a == "--key") b.key = need("um arquivo");
+        else if (a == "--package") b.package = need("um nome");
+        else if (a == "--version-name") b.version_name = need("um texto");
+        else if (a == "--version-code") {
+            std::string v = need("um número");
+            char* end = nullptr;
+            long n = std::strtol(v.c_str(), &end, 10);
+            if (v.empty() || *end || n < 1 || n > 2100000000) {
+                std::cerr << "mindstone build: --version-code precisa de um número de 1 a 2100000000\n";
+                return 2;
+            }
+            b.version_code = n;
+        }
         else if (!a.empty() && a[0] == '-') {
             std::cerr << "mindstone build: opção desconhecida '" << a << "'\n";
             return build_usage(std::cerr, 2);
@@ -113,6 +133,7 @@ int build_main(int argc, char** argv) {
         else return build_usage(std::cerr, 2);
     }
     if (b.script.empty()) return build_usage(std::cerr, 2);
+    if (std::string base = data_dir(); !base.empty()) b.default_key = base + "/android-key.pem";
     return build_game(b, argv[0], std::cout, std::cerr);
 }
 

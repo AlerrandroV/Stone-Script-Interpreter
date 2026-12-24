@@ -157,3 +157,15 @@ cd android
 
 Os scripts e o `storage` ficam na área privada do app e entram no backup
 automático do Android. Use **Salvar cópia em…** para tirar um script do app.
+
+## Jogos feitos com `mindstone build`
+
+O mesmo APK serve de runtime para `mindstone build jogo.ss --runtime
+mindstone-VERSÃO.apk`, que gera um APK só com o jogo (veja o
+[README](../README.md#android)). Esse APK tem o jogo em `assets/game.msb`;
+quando o arquivo existe, a `MainActivity` abre direto a `GameActivity` com
+ele, sem o editor. O arquivo `src/main/assets/mindstone-runtime.txt` marca
+os APKs que sabem fazer isso: o build recusa um APK sem ele.
+
+No CI, os emuladores também instalam um jogo gerado assim a partir do APK de
+depuração (`tools/test-game-apk.sh`) e conferem que ele roda.

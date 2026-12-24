@@ -1,6 +1,7 @@
 #include "stone/bundle.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -8,6 +9,8 @@
 #include <iterator>
 #include <set>
 
+#include "stone/apk.hpp"
+#include "stone/crypto.hpp"
 #include "stone/diagnostic.hpp"
 #include "stone/lexer.hpp"
 #include "stone/parser.hpp"
@@ -33,73 +36,10 @@ namespace stone {
 
 namespace {
 
-constexpr char kMagic[] = "MSBUNDL1";  // 8 bytes, the last thing in the file
-constexpr std::size_t kTrailer = 16;    // u64 size + magic
-constexpr std::uint32_t kVersion = 1;
-constexpr const char* kManifest = ".mindstone";  // entry with name= and main=
-constexpr std::uint64_t kMaxPayload = 256ull << 20;
-
-void put_u32(std::string& s, std::uint32_t v) {
-    for (int i = 0; i < 4; ++i) s += static_cast<char>((v >> (8 * i)) & 0xff);
-}
-
-void put_u64(std::string& s, std::uint64_t v) {
-    for (int i = 0; i < 8; ++i) s += static_cast<char>((v >> (8 * i)) & 0xff);
-}
-
 std::uint64_t get_le(const std::string& s, std::size_t at, int n) {
     std::uint64_t v = 0;
     for (int i = 0; i < n; ++i) v |= static_cast<std::uint64_t>(static_cast<unsigned char>(s[at + i])) << (8 * i);
     return v;
-}
-
-// Payload size from the trailer at the end of `tail`, or 0 if there is none.
-std::uint64_t payload_size(const std::string& tail) {
-    if (tail.size() < kTrailer) return 0;
-    if (tail.compare(tail.size() - 8, 8, kMagic, 8) != 0) return 0;
-    return get_le(tail, tail.size() - kTrailer, 8);
-}
-
-bool decode_payload(const std::string& p, Bundle& out, std::string& error) {
-    auto bad = [&](const char* why) {
-        error = std::string("pacote do jogo corrompido: ") + why;
-        return false;
-    };
-    if (p.size() < 12 || p.compare(0, 4, "MSPK") != 0) return bad("cabeçalho inválido");
-    if (get_le(p, 4, 4) != kVersion) return bad("versão desconhecida (gerado por outra versão do mindstone?)");
-    std::uint64_t count = get_le(p, 8, 4);
-    std::size_t at = 12;
-    out = Bundle{};
-    for (std::uint64_t i = 0; i < count; ++i) {
-        std::string parts[2];
-        for (auto& part : parts) {
-            if (at + 4 > p.size()) return bad("fim inesperado");
-            std::uint64_t n = get_le(p, at, 4);
-            at += 4;
-            if (n > p.size() - at) return bad("fim inesperado");
-            part = p.substr(at, n);
-            at += n;
-        }
-        if (parts[0] == kManifest) {
-            std::size_t pos = 0;
-            while (pos < parts[1].size()) {
-                std::size_t nl = parts[1].find('\n', pos);
-                if (nl == std::string::npos) nl = parts[1].size();
-                std::string line = parts[1].substr(pos, nl - pos);
-                pos = nl + 1;
-                std::size_t eq = line.find('=');
-                if (eq == std::string::npos) continue;
-                std::string key = line.substr(0, eq), val = line.substr(eq + 1);
-                if (key == "name") out.name = val;
-                if (key == "main") out.main = val;
-                if (key == "mode") out.mode = val;
-            }
-        } else {
-            out.files[parts[0]] = std::move(parts[1]);
-        }
-    }
-    if (out.main.empty() || !out.files.count(out.main)) return bad("sem script principal");
-    return true;
 }
 
 bool read_all(const std::string& path, std::string& out) {
@@ -145,68 +85,6 @@ __attribute__((used))
 #endif
 extern const char kBundleRuntimeTag[] = "mindstone-bundle-runtime-v1";
 
-std::string Bundle::storage_id() const {
-    std::string id;
-    for (char c : name) {
-        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
-                  c == '_' || c == '.';
-        id += ok ? c : '_';
-    }
-    if (id.empty() || id == "." || id == "..") id = "jogo";
-    return id;
-}
-
-std::string encode_bundle(const Bundle& b) {
-    std::string p = "MSPK";
-    put_u32(p, kVersion);
-    put_u32(p, static_cast<std::uint32_t>(b.files.size() + 1));
-    auto entry = [&](const std::string& name, const std::string& data) {
-        put_u32(p, static_cast<std::uint32_t>(name.size()));
-        p += name;
-        put_u32(p, static_cast<std::uint32_t>(data.size()));
-        p += data;
-    };
-    entry(kManifest, "name=" + b.name + "\nmain=" + b.main + "\nmode=" + b.mode + "\n");
-    for (const auto& [name, data] : b.files) entry(name, data);
-    std::uint64_t size = p.size();
-    put_u64(p, size);
-    p.append(kMagic, 8);
-    return p;
-}
-
-bool decode_bundle(const std::string& bytes, Bundle& out, std::string& error) {
-    std::uint64_t size = payload_size(bytes);
-    if (size == 0) return false;
-    if (size > bytes.size() - kTrailer) {
-        error = "pacote do jogo corrompido: tamanho inválido";
-        return false;
-    }
-    return decode_payload(bytes.substr(bytes.size() - kTrailer - size, size), out, error);
-}
-
-bool read_bundle_from_file(const std::string& path, Bundle& out, std::string& error) {
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in) return false;
-    std::streamoff file_size = in.tellg();
-    if (file_size < static_cast<std::streamoff>(kTrailer)) return false;
-    std::string tail(kTrailer, '\0');
-    in.seekg(file_size - static_cast<std::streamoff>(kTrailer));
-    if (!in.read(&tail[0], kTrailer)) return false;
-    std::uint64_t size = payload_size(tail);
-    if (size == 0) return false;
-    if (size > kMaxPayload || size > static_cast<std::uint64_t>(file_size) - kTrailer) {
-        error = "pacote do jogo corrompido: tamanho inválido";
-        return false;
-    }
-    std::string payload(size, '\0');
-    in.seekg(file_size - static_cast<std::streamoff>(kTrailer + size));
-    if (!in.read(&payload[0], static_cast<std::streamsize>(size))) {
-        error = "não foi possível ler o pacote do jogo";
-        return false;
-    }
-    return decode_payload(payload, out, error);
-}
-
 std::string app_bundle_game_path(const std::string& executable) {
     if (executable.empty()) return "";
     std::error_code ec;
@@ -214,12 +92,6 @@ std::string app_bundle_game_path(const std::string& executable) {
     if (dir.filename() != "MacOS" || dir.parent_path().filename() != "Contents") return "";
     const fs::path game = dir.parent_path() / "Resources" / "game.msb";
     return fs::is_regular_file(game, ec) ? game.string() : "";
-}
-
-std::string strip_bundle(const std::string& bytes) {
-    std::uint64_t size = payload_size(bytes);
-    if (size == 0 || size > bytes.size() - kTrailer) return bytes;
-    return bytes.substr(0, bytes.size() - kTrailer - size);
 }
 
 std::string self_executable_path(const char* argv0) {
@@ -373,6 +245,122 @@ int write_mac_app(const Bundle& bundle, const std::string& runtime, const std::s
     return 0;
 }
 
+// The signing key: --key, or the default one, made on first use.
+bool load_signing_key(const BuildOptions& opts, crypto::SigningKey& key, std::string& used, std::ostream& out,
+                      std::ostream& err) {
+    std::string error;
+    used = opts.key.empty() ? opts.default_key : opts.key;
+    if (used.empty()) {
+        err << "mindstone build: sem pasta de dados para guardar a chave de assinatura; use --key\n";
+        return false;
+    }
+    std::string text;
+    std::error_code ec;
+    if (!opts.key.empty() || fs::exists(used, ec)) {
+        if (!read_all(used, text)) {
+            err << "mindstone build: não foi possível ler a chave " << used << "\n";
+            return false;
+        }
+        if (!crypto::signing_key_from_pem(text, key, error)) {
+            err << "mindstone build: chave " << used << ": " << error << "\n";
+            return false;
+        }
+        return true;
+    }
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+                         std::chrono::system_clock::now().time_since_epoch())
+                         .count();
+    if (!crypto::generate_signing_key("mindstone", now, key, error)) {
+        err << "mindstone build: " << error << "\n";
+        return false;
+    }
+    fs::create_directories(fs::path(used).parent_path(), ec);
+    const std::string tmp = used + ".tmp";
+    {
+        std::ofstream create(tmp, std::ios::binary | std::ios::trunc);
+    }
+    // Only the owner may read the private key.
+    fs::permissions(tmp, fs::perms::owner_read | fs::perms::owner_write, ec);
+    {
+        std::ofstream o(tmp, std::ios::binary | std::ios::trunc);
+        o << crypto::signing_key_to_pem(key);
+        if (!o) {
+            err << "mindstone build: não foi possível salvar a chave em " << used << "\n";
+            return false;
+        }
+    }
+    fs::rename(tmp, used, ec);
+    if (ec) {
+        fs::remove(tmp, ec);
+        err << "mindstone build: não foi possível salvar a chave em " << used << "\n";
+        return false;
+    }
+    out << "Chave de assinatura nova: " << used << "\n"
+        << "  Guarde uma cópia dela: as atualizações do jogo precisam da mesma chave,\n"
+        << "  senão o Android só instala depois de desinstalar (e apagar os saves).\n";
+    return true;
+}
+
+int write_android_apk(const Bundle& bundle, const std::string& runtime, const std::string& runtime_path,
+                      const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path, std::ostream& out,
+                      std::ostream& err) {
+    if (opts.app) {
+        err << "mindstone build: --app é só para macOS; com um APK o resultado é um app Android\n";
+        return 2;
+    }
+    if (!apk_can_run_games(runtime)) {
+        err << "mindstone build: " << runtime_path
+            << " não é um APK do mindstone que roda jogos empacotados.\n"
+               "Use o mindstone.apk de um Release mais novo que o 0.1.0.\n";
+        return 1;
+    }
+    const std::string package = opts.package.empty() ? default_android_package(bundle.name) : opts.package;
+    if (!valid_android_package(package)) {
+        err << "mindstone build: pacote inválido '" << package
+            << "' (exemplo: com.seunome.jogo; letras, números e _, separados por pontos)\n";
+        return 2;
+    }
+    if (opts.terminal) err << "aviso: --terminal não vale para Android; o jogo abre em tela cheia\n";
+
+    ApkRequest req;
+    req.runtime = runtime;
+    req.game = encode_bundle(bundle);
+    req.label = bundle.name;
+    req.package = package;
+    req.version_code = opts.version_code;
+    req.version_name = opts.version_name;
+    std::string key_path;
+    if (!load_signing_key(opts, req.key, key_path, out, err)) return 1;
+    ApkResult result;
+    std::string error;
+    if (!make_apk(req, result, error)) {
+        err << "mindstone build: " << runtime_path << ": " << error << "\n";
+        return 1;
+    }
+
+    std::string output = opts.output;
+    if (output.empty()) output = (main_dir / main_path.stem()).string() + ".apk";
+    if (fs::path(output).extension().empty()) output += ".apk";
+    std::error_code ec;
+    if (fs::equivalent(output, runtime_path, ec)) {
+        err << "mindstone build: a saída " << output << " é o próprio runtime; use -o\n";
+        return 2;
+    }
+    const std::string tmp = output + ".tmp";
+    bool written = write_file(tmp, result.apk, false);
+    if (written) fs::rename(tmp, output, ec);
+    if (!written || ec) {
+        fs::remove(tmp, ec);
+        err << "mindstone build: não foi possível escrever " << output << "\n";
+        return 1;
+    }
+    out << "App Android \"" << bundle.name << "\" (" << package << ", versão " << result.version_name << ", código "
+        << result.version_code << "): " << output << "\n";
+    for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
+    out << "  assinado com " << key_path << "\n";
+    return 0;
+}
+
 } // namespace
 
 int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err) {
@@ -458,6 +446,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             << (runtime_path.empty() ? "(este executável)" : runtime_path) << "\n";
         return 1;
     }
+    if (looks_like_apk(runtime)) return write_android_apk(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err);
     runtime = strip_bundle(runtime);
     std::string platform = describe_executable(runtime);
     if (platform.empty()) {

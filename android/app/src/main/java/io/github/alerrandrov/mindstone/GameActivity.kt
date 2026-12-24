@@ -38,12 +38,17 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val name = intent.getStringExtra(EXTRA_NAME) ?: run {
-            finish()
-            return
-        }
         val store = ScriptStore(this)
-        handle = NativeEngine.create(store.file(name).path, store.dir.path, store.storageDir.path)
+        if (intent.getBooleanExtra(EXTRA_BUNDLED, false)) {
+            val game = assets.open(BUNDLED_GAME).use { it.readBytes() }
+            handle = NativeEngine.createBundle(game, store.storageDir.path)
+        } else {
+            val name = intent.getStringExtra(EXTRA_NAME) ?: run {
+                finish()
+                return
+            }
+            handle = NativeEngine.create(store.file(name).path, store.dir.path, store.storageDir.path)
+        }
         val loadErrors = parseDiagnostics(NativeEngine.loadErrors(handle))
         if (loadErrors.isNotEmpty()) {
             val message = loadErrors.joinToString("\n") { getString(R.string.status_error, it.line, it.message) }
@@ -240,6 +245,12 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
 
     companion object {
         const val EXTRA_NAME = "name"
+        const val EXTRA_BUNDLED = "bundled"
+        private const val BUNDLED_GAME = "game.msb"
+
+        /** True in an app made with `mindstone build`, which carries its game in the assets. */
+        fun hasBundledGame(context: Context): Boolean =
+            context.assets.list("").orEmpty().contains(BUNDLED_GAME)
         private const val TAG = "mindstone"
     }
 }

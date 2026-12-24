@@ -938,6 +938,30 @@ scripts, com o caminho relativo à pasta do script principal.
   `--terminal`, o build gera `Nome.app/Contents/` com `Info.plist`,
   `MacOS/Nome` (o runtime sem mudança, então a assinatura de código dele
   continua válida) e `Resources/game.msb` (o pacote).
+- **App de Android:** se o runtime é um APK (ZIP com `AndroidManifest.xml`),
+  o build gera outro APK. O runtime precisa ter a entrada
+  `assets/mindstone-runtime.txt`. O APK novo é o runtime com:
+  - `assets/game.msb`: o pacote, no mesmo formato do `.app`. O app, ao abrir,
+    vê esse arquivo e vai direto para a tela de jogo, sem o editor. O
+    `storage` fica na pasta privada do app.
+  - `AndroidManifest.xml` (XML binário) com textos novos no fim da tabela de
+    textos: o `package` (padrão `io.github.mindstone.game.NOME`, o nome em
+    minúsculas, sem acentos, com `_` no lugar do resto), o `android:label` do
+    `<application>` (o nome do jogo) e, se pedidos, `versionCode` e
+    `versionName`. Permissões e `authorities` com o pacote antigo como prefixo
+    passam para o novo.
+  - Sem a assinatura antiga (`META-INF/MANIFEST.MF`, `*.SF`, `*.RSA`,
+    `*.DSA`, `*.EC`). Os arquivos guardados sem compressão ficam alinhados
+    (bibliotecas nativas em 16 KiB, o resto em 4 bytes) com o campo extra
+    `0xd935`, como faz o `apksigner`.
+  - Assinatura APK Signature Scheme v2, RSA PKCS#1 v1.5 com SHA-256. Por isso
+    o runtime precisa de `minSdkVersion` 24 ou mais.
+
+  A chave é um PEM com `PRIVATE KEY` (PKCS#8, ou `RSA PRIVATE KEY`) e
+  `CERTIFICATE`. O certificado usado é o da chave, mesmo numa cadeia. Sem
+  `--key`, vale `android-key.pem` na pasta de dados do `mindstone`, criada no
+  primeiro uso: RSA de 2048 bits, certificado autoassinado `CN=mindstone`
+  válido por 50 anos, arquivo legível só pelo dono.
 
 ### 15.10 Janela
 
@@ -978,7 +1002,7 @@ onde ela aparece:
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | Toque na tela (seção 15.7) | Implementado no Android |
 | Mouse (seção 15.8) | Implementado no terminal e no Android |
-| Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows) |
+| Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows, Android com APK assinado) |
 | Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 

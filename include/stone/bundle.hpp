@@ -66,6 +66,12 @@ struct BuildOptions {
     bool terminal = false;                  // the game runs in the terminal instead of a window
     bool app = false;                       // make a .app even for a runtime that is not macOS
     std::vector<std::string> search_paths;  // -I folders
+    // Android (the runtime is the mindstone APK):
+    std::string key;                        // PEM with the signing key and certificate
+    std::string default_key;                // used without --key; created if missing
+    std::string package;                    // default: io.github.mindstone.game.<name>
+    long version_code = -1;                 // default: the runtime's
+    std::string version_name;               // default: the runtime's
 };
 int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err);
 

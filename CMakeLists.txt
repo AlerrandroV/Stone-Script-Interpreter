@@ -25,6 +25,7 @@ option(MINDSTONE_BUILD_CLI "Build the mindstone command-line tool and the tests"
 # The language and the frame-based runtime: no terminal, no readline.
 add_library(stone_core STATIC
   src/ast_dump.cpp
+  src/bundle_format.cpp
   src/color.cpp
   src/diagnostic.cpp
   src/interpreter.cpp
@@ -47,7 +48,9 @@ endif()
 
 # Terminal I/O and the interactive console.
 add_library(stone_cli STATIC
+  src/apk.cpp
   src/bundle.cpp
+  src/crypto.cpp
   src/console.cpp
   src/terminal.cpp
   src/terminal_posix.cpp
@@ -56,6 +59,9 @@ add_library(stone_cli STATIC
   src/window_runner.cpp
 )
 target_link_libraries(stone_cli PUBLIC stone_core)
+if(WIN32)
+  target_link_libraries(stone_cli PRIVATE bcrypt)  # BCryptGenRandom, for signing keys
+endif()
 target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
 
 # The window runtime: SDL3, built from source and linked statically, so the
@@ -132,6 +138,13 @@ foreach(t source lexer parser interpreter runtime)
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
 
+# Signing and APK building for Android games (needs stone_cli).
+add_executable(test_apk tests/test_apk.cpp)
+target_link_libraries(test_apk PRIVATE stone_cli)
+target_compile_options(test_apk PRIVATE ${MINDSTONE_WARNINGS})
+target_compile_definitions(test_apk PRIVATE MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk")
+add_test(NAME apk COMMAND test_apk)
+
 # Every sample script must parse without errors.
 file(GLOB SAMPLE_SCRIPTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/scripts/*.stone)
 foreach(script ${SAMPLE_SCRIPTS})
@@ -168,6 +181,19 @@ if(NOT WIN32)
   add_test(NAME bundle_app_run COMMAND ${CMAKE_BINARY_DIR}/bundle_app.app/Contents/MacOS/bundle_app --no-storage --frames 3)
   set_tests_properties(bundle_app_run PROPERTIES FIXTURES_REQUIRED bundle_app PASS_REGULAR_EXPRESSION "ok 42 ajudante 3")
 endif()
+
+# An Android game from the stand-in runtime APK (tests/android). The default
+# signing key is created in the build folder, not in the user's data folder.
+add_test(NAME bundle_apk_build
+         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste Android"
+                 --runtime ${CMAKE_SOURCE_DIR}/tests/android/runtime.apk -o ${CMAKE_BINARY_DIR}/bundle_game.apk)
+set_tests_properties(bundle_apk_build PROPERTIES
+                     ENVIRONMENT "XDG_DATA_HOME=${CMAKE_BINARY_DIR}/test-data;LOCALAPPDATA=${CMAKE_BINARY_DIR}/test-data"
+                     PASS_REGULAR_EXPRESSION "App Android \"Teste Android\" \\(io.github.mindstone.game.teste_android")
+add_test(NAME bundle_apk_bad_package
+         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --package jogo --key nenhuma.pem
+                 --runtime ${CMAKE_SOURCE_DIR}/tests/android/runtime.apk -o ${CMAKE_BINARY_DIR}/bad.apk)
+set_tests_properties(bundle_apk_bad_package PROPERTIES WILL_FAIL TRUE)
 
 # The window runtime, drawn without a display or GPU by SDL's dummy
 # driver and software renderer.

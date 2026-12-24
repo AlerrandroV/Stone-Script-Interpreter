@@ -34,6 +34,8 @@ object NativeEngine {
     const val AXIS_R2 = 5
 
     @JvmStatic external fun create(path: String, scriptsDir: String, storageDir: String): Long
+    /** A game made with `mindstone build`: the bytes of assets/game.msb. */
+    @JvmStatic external fun createBundle(data: ByteArray, storageDir: String): Long
     @JvmStatic external fun destroy(handle: Long)
     @JvmStatic external fun loadErrors(handle: Long): String
     @JvmStatic external fun step(handle: Long)

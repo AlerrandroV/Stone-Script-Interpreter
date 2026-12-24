@@ -28,6 +28,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // An app made with `mindstone build` is just the game: no editor.
+        if (GameActivity.hasBundledGame(this)) {
+            startActivity(Intent(this, GameActivity::class.java).putExtra(GameActivity.EXTRA_BUNDLED, true))
+            finish()
+            return
+        }
         store = ScriptStore(this)
         store.installExamples()
 
@@ -72,6 +78,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (isFinishing) return
         adapter.refresh()
     }
 

@@ -166,7 +166,8 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 o arquivo; não precisa instalar o `mindstone` nem ter os scripts. O jogo abre
 numa **janela** própria (com teclado, mouse, toque e controle), ou no terminal
 se não houver display; com `--terminal`, abre sempre no terminal. Para macOS,
-o build gera um app (`Nome.app`) que abre com dois cliques no Finder.
+o build gera um app (`Nome.app`) que abre com dois cliques no Finder. Com o
+APK do MindStone como runtime, gera um app Android ([abaixo](#android)).
 
 ```sh
 ./build/mindstone build examples/cripta.ss              # gera examples/cripta
@@ -197,6 +198,37 @@ O app de macOS não é assinado com um Developer ID. Se o macOS recusar um app
 baixado da internet, abra com o botão direito → Abrir, ou rode
 `xattr -dr com.apple.quarantine Nome.app`. Para distribuir sem esse aviso,
 assine e notarize o app com a sua conta da Apple (`codesign` e `notarytool`).
+
+### Android
+
+Com o APK do app MindStone (`mindstone-VERSÃO.apk`, do Release ou dos
+artifacts do CI) como runtime, o build gera um **app Android** só com o jogo:
+abre direto em tela cheia, com o nome do jogo embaixo do ícone, e instala ao
+lado do MindStone e de outros jogos. Não precisa do SDK do Android nem de
+Java: o `mindstone` mesmo monta e assina o APK.
+
+```sh
+./build/mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-0.2.0.apk
+# gera jogo.apk; instale com adb install jogo.apk ou copie para o celular
+```
+
+- **Assinatura:** sem `--key`, o APK é assinado com uma chave do `mindstone`,
+  criada no primeiro uso em `~/.local/share/mindstone/android-key.pem` (no
+  Windows, `%LOCALAPPDATA%\mindstone\`). Guarde uma cópia: o Android só aceita
+  uma atualização do jogo assinada com a mesma chave. Para usar a sua chave
+  do `keytool`, converta para PEM sem senha e passe com `--key`:
+  `openssl pkcs12 -in chave.p12 -nodes -out chave.pem` (de um `.jks`, antes
+  `keytool -importkeystore -srckeystore chave.jks -destkeystore chave.p12
+  -deststoretype PKCS12`). Só chaves RSA.
+- **Identificador:** o pacote do app é `io.github.mindstone.game.NOME`
+  (`--package com.seunome.jogo` para escolher). Mudar o pacote ou a chave
+  cria outro app.
+- **Versão:** a do runtime, ou `--version-code N --version-name 1.2`. Cada
+  atualização precisa de um `--version-code` maior ou igual ao anterior.
+
+O APK sai alinhado e assinado com o APK Signature Scheme v2 (Android 7.0 ou
+mais novo, o mínimo do app). Para publicar na Play Store ainda é preciso
+gerar um AAB, o que o `mindstone` não faz.
 
 ### Janela
 
@@ -244,5 +276,6 @@ em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-de
 - [x] Interpretador e biblioteca padrão
 - [x] Runtime de terminal e console (`mindstone`)
 - [x] Runtime com janela (SDL3) e `mindstone build` com app de macOS
+- [x] `mindstone build` com APK de Android assinado
 - [ ] `ui` e namespaces específicos do jogo
 - [x] App para Android (`android/`)
