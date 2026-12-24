@@ -22,6 +22,8 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.UiScrollable
+import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -64,6 +66,7 @@ abstract class UiTest {
     fun resetAppData() {
         closeScreens()
         for (dir in listOf("scripts", "projects", "saves", "storage", "packages", "builds", "keys")) File(context.filesDir, dir).deleteRecursively()
+        File(context.filesDir, "git-autor").delete()
         for (name in listOf("tabs", "folders")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         ProjectStore.reset()
         instrumentation.runOnMainSync {
@@ -136,6 +139,16 @@ abstract class UiTest {
         }
         find(selector, what).text = text
     }
+
+    /** Finds it further down too. */
+    protected fun reach(selector: BySelector, text: String, what: String): UiObject2 {
+        if (!device.wait(Until.hasObject(selector), 3_000)) {
+            UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().textContains(text))
+        }
+        return find(selector, what)
+    }
+
+    protected fun press(label: String) = reach(action(label), label, "botão $label").click()
 
     /** The screen in front. */
     protected fun frontActivity(): Activity? {

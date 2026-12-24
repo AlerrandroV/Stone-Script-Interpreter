@@ -53,6 +53,13 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- The project's history. -->
+        <activity
+            android:name=".VersionsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
         <!-- Console and terminal; the sessions outlive the screen. -->
         <activity
             android:name=".ToolsActivity"

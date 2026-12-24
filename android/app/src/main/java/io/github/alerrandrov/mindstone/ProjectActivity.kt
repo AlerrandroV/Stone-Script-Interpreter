@@ -16,6 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
+import androidx.annotation.VisibleForTesting
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.ViewModel
@@ -33,7 +34,8 @@ class ProjectActivity : IdeActivity() {
     private lateinit var project: Project
     private lateinit var tabs: EditorTabs
     private lateinit var drawer: FileDrawer
-    private lateinit var exporter: ProjectExporter
+    @VisibleForTesting
+    internal lateinit var exporter: ProjectExporter
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var toolbar: MaterialToolbar
     private lateinit var status: TextView
@@ -66,6 +68,7 @@ class ProjectActivity : IdeActivity() {
             add(0, MENU_RUN, 2, R.string.action_run).setIcon(R.drawable.ic_run)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             add(0, MENU_BUILD, 3, R.string.action_build_game)
+            add(0, MENU_VERSIONS, 3, R.string.versions)
             add(0, MENU_RUN_FILE, 3, R.string.action_run_file)
             add(0, MENU_SAVE, 4, R.string.action_save)
             add(0, MENU_ERRORS, 5, R.string.action_errors)
@@ -228,6 +231,7 @@ class ProjectActivity : IdeActivity() {
             MENU_TERMINAL -> openTools(ToolsActivity.TAB_TERMINAL)
             MENU_SHARE -> shareText()
             MENU_BUILD -> if (tabs.saveAll()) BuildActivity.open(this, project.name)
+            MENU_VERSIONS -> if (tabs.saveAll()) VersionsActivity.open(this, project.name)
             MENU_EXPORT -> if (tabs.saveAll()) exporter.start(project)
             else -> return false
         }
@@ -360,6 +364,7 @@ class ProjectActivity : IdeActivity() {
         private const val MENU_RUN_FILE = 9
         private const val MENU_EXPORT = 10
         private const val MENU_BUILD = 11
+        private const val MENU_VERSIONS = 12
 
         /** Opens a project, and a file of it; a project screen that is already open is used again. */
         fun open(context: Context, project: String, rel: String? = null, line: Int = 0) {

@@ -7,10 +7,12 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import kotlin.math.roundToInt
 
@@ -78,6 +80,23 @@ fun Activity.makeToolbar(title: String): MaterialToolbar = MaterialToolbar(this)
     this.title = title
     setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
 }
+
+/** For a screen that is left with the arrow. */
+fun Activity.makeBackToolbar(title: String): MaterialToolbar = makeToolbar(title).apply {
+    setNavigationIcon(R.drawable.ic_back)
+    setNavigationContentDescription(R.string.back)
+    setNavigationOnClickListener { finish() }
+}
+
+/** The whole width of a column. */
+fun Context.wide(top: Int = 0) =
+    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+
+fun Context.textButton(label: Int, onClick: () -> Unit) =
+    MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+        setText(label)
+        setOnClickListener { onClick() }
+    }
 
 /** A flat text button used in bars. */
 fun Context.barButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {

@@ -144,6 +144,7 @@ class MainActivity : IdeActivity() {
         val actions = listOf<Pair<Int, () -> Unit>>(
             R.string.action_run to { withMain(project) { GameActivity.runFile(this, project.file(it)) } },
             R.string.action_build_game to { BuildActivity.open(this, project.name) },
+            R.string.versions to { VersionsActivity.open(this, project.name) },
             R.string.action_rename to { rename(project) },
             R.string.action_duplicate to { inBackground({ store.duplicate(project) }) { refresh() } },
             R.string.action_export_zip to { exporter.start(project) },

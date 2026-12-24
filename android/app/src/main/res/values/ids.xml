@@ -2,4 +2,8 @@
 <resources>
     <item name="kind_apk" type="id" />
     <item name="kind_web" type="id" />
+    <item name="author_name" type="id" />
+    <item name="author_email" type="id" />
+    <item name="version_message" type="id" />
+    <item name="save_version" type="id" />
 </resources>

@@ -49,16 +49,6 @@ class BuildScreenTest : UiTest() {
     /** A field with this text; before Android 8 its label comes after it, and the keyboard may suggest the same word. */
     private fun field(text: String) = By.clazz(EditText::class.java).pkg(pkg).textStartsWith(text)
 
-    /** Finds it further down too. */
-    private fun reach(selector: BySelector, text: String, what: String) = run {
-        if (!device.wait(Until.hasObject(selector), 3_000)) {
-            UiScrollable(UiSelector().scrollable(true)).scrollIntoView(UiSelector().textContains(text))
-        }
-        find(selector, what)
-    }
-
-    private fun press(label: String) = reach(action(label), label, "botão $label").click()
-
     private fun build(result: String) {
         press("Gerar")
         waitFor("fim do build") { !Builds.running && store.root.isDirectory && !device.hasObject(By.text("Gerando…")) }

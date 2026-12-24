@@ -129,4 +129,39 @@
     <string name="action_new_key">Criar outra chave</string>
     <string name="key_restored">Chave restaurada</string>
     <string name="cannot_run">Não foi possível rodar</string>
+
+    <!-- Versões (git) -->
+    <string name="versions">Versões</string>
+    <string name="versions_title">Versões: %1$s</string>
+    <string name="versions_intro">Guarde versões do projeto para ver o que mudou e voltar atrás quando quiser. Tudo fica no celular, dentro do projeto.</string>
+    <string name="action_start_versions">Começar a guardar versões</string>
+    <plurals name="files_changed">
+        <item quantity="one">%d arquivo mudou</item>
+        <item quantity="many">%d arquivos mudaram</item>
+        <item quantity="other">%d arquivos mudaram</item>
+    </plurals>
+    <string name="no_changes">Nenhuma mudança desde a última versão</string>
+    <string name="check_all">Marcar todos</string>
+    <string name="check_none">Desmarcar todos</string>
+    <string name="change_new">novo</string>
+    <string name="change_modified">mudou</string>
+    <string name="change_deleted">apagado</string>
+    <string name="other_files">Mostrar os outros %1$d arquivos</string>
+    <string name="version_message">O que você fez?</string>
+    <string name="action_save_version">Salvar versão</string>
+    <string name="include_file">Incluir %1$s</string>
+    <string name="needs_message">Escreva o que você fez</string>
+    <string name="nothing_checked">Marque ao menos um arquivo</string>
+    <string name="history">Histórico</string>
+    <string name="no_versions">Nenhuma versão ainda</string>
+    <string name="version_by">%1$s · %2$s</string>
+    <string name="git_author">Seu nome e e-mail</string>
+    <string name="author_note">Ficam gravados em cada versão, em todos os projetos. Quem receber o histórico, por exemplo no zip ou no GitHub, poderá vê-los.</string>
+    <string name="author_name">Nome</string>
+    <string name="author_email">E-mail</string>
+    <string name="author_bad_name">Escreva seu nome, sem os sinais de menor e maior</string>
+    <string name="author_bad_email">Escreva um e-mail, como ana@example.com</string>
+    <string name="action_export_now">Exportar</string>
+    <string name="include_history">Incluir o histórico</string>
+    <string name="include_history_note">Leva junto as versões antigas, com o nome e o e-mail de quem as fez.</string>
 </resources>

@@ -91,10 +91,7 @@ class BuildActivity : IdeActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(themeColor(MaterialR.attr.colorSurface))
         }
-        val toolbar = makeToolbar(getString(R.string.build_title, project.name))
-        toolbar.setNavigationIcon(R.drawable.ic_back)
-        toolbar.setNavigationContentDescription(R.string.back)
-        toolbar.setNavigationOnClickListener { finish() }
+        val toolbar = makeBackToolbar(getString(R.string.build_title, project.name))
         toolbar.menu.add(R.string.signing_key).setOnMenuItemClickListener { keys.show(); true }
         root.addView(toolbar)
         root.addView(ScrollView(this).apply { addView(form()) },
@@ -155,9 +152,6 @@ class BuildActivity : IdeActivity() {
         addView(results, wide(top = 8))
     }
 
-    private fun wide(top: Int = 0) =
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
-
     private fun field(hint: Int) = TextInputLayout(this).apply {
         this.hint = getString(hint)
         addView(TextInputEditText(context).apply {
@@ -166,12 +160,6 @@ class BuildActivity : IdeActivity() {
             doAfterTextChanged { error = null }
         })
     }
-
-    private fun textButton(label: Int, onClick: () -> Unit) =
-        MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-            setText(label)
-            setOnClickListener { onClick() }
-        }
 
     private fun kindId(kind: BuildTarget) = if (kind == BuildTarget.APK) R.id.kind_apk else R.id.kind_web
 
