@@ -149,7 +149,14 @@ class GameBuilderTest : UiTest() {
     @Test
     fun versionsForTheWorkflow() {
         val p = project("Jogo do celular", "main.ss" to "storage.Set(\"dado\", 41)\n")
+        GitAuthor("Ana", "ana@example.com").save(context.filesDir)
+        val versions = Versions(store, p).apply { start() }
+        versions.save(listOf("main.ss"), "Primeira")
         apk(p).file.copyTo(File(shots, "gerado-1.apk"), overwrite = true)
+        // Going back to before the first build does not make another game of it.
+        versions.goBack(versions.history().single())
+        // The workflow checks this history with git itself.
+        p.dir.copyRecursively(File(shots, "projeto-com-git").apply { deleteRecursively() })
         val renamed = store.rename(p, "Outro nome")
         renamed.rename("main.ss", "aventura.ss")
         renamed.write("aventura.ss", "storage.Set(\"lido\", storage.Get(\"dado\", 0) + 1)\n")

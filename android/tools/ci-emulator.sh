@@ -16,5 +16,14 @@ rm -f ../screenshots/gerado-*.apk
 openssl pkcs12 -in ../screenshots/chave-de-teste.p12 -passin pass:senha-boa-1 -nodes -legacy 2>&1 \
     | grep -q "BEGIN PRIVATE KEY" || { echo "::error::openssl did not open the key's copy"; failed; }
 rm -f ../screenshots/chave-de-teste.p12
+# git itself finds nothing wrong in a history made by the app.
+app_git() { git -c safe.directory='*' -C ../screenshots/projeto-com-git "$@"; }
+if ! app_git fsck --strict || [ -n "$(app_git status --porcelain)" ] || [ "$(app_git log --oneline | wc -l)" != 3 ]; then
+    echo "::error::the history made by the app is not as expected"
+    app_git status --short || true
+    app_git log --oneline || true
+    failed
+fi
+rm -rf ../screenshots/projeto-com-git
 adb logcat -d > ../logcat.txt || true
 test ! -f ../tests-failed

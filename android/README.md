@@ -15,6 +15,8 @@ dois.
   ao erro).
 - **Jogo**: tela cheia, com teclado físico e controle (sem botões na tela).
   A orientação segue `config.orientation`.
+- **Versões** (menu ⋮ do projeto): guarda versões do projeto, mostra o que
+  mudou e volta atrás, sem internet. É um repositório git de verdade.
 - **Gerar jogo** (menu ⋮ do projeto): faz do projeto um app Android ou uma
   página web, sem PC nem internet.
 - **Console e terminal** (menu ⋮ da lista ou do projeto), em duas abas. As
@@ -28,11 +30,12 @@ Dentro da área privada do app (`~` no terminal):
 
 | Pasta | O que tem |
 |---|---|
-| `projects/NOME/` | os arquivos do projeto, `project.cfg`, `packages.cfg` e `packages/` |
+| `projects/NOME/` | os arquivos do projeto, `project.cfg`, `packages.cfg`, `packages/` e o histórico (`.git/`) |
 | `saves/NOME/` | o que os scripts do projeto gravam com `storage` |
 | `packages/` | pacotes instalados com `mindstone pkg -g`, para todos os projetos |
 | `builds/NOME/` | o último app e a última página gerados do projeto |
 | `keys/` | a chave que assina os seus jogos |
+| `git-autor` | o nome e o e-mail que vão nas versões |
 
 **Rodar** (▶) roda sempre o arquivo principal, mesmo com outro aberto. Ele fica
 em `project.cfg`:
@@ -58,9 +61,39 @@ mudanças.
 inclusive os pacotes, mas sem os dados salvos do jogo. **Importar** aceita
 esse zip, um zip feito no PC ou um script solto, e sempre cria um projeto novo.
 Zips com mais de 5.000 arquivos ou 200 MB, ou com caminhos que saem da pasta,
-são recusados.
+são recusados. Os arquivos do histórico têm limite próprio, de 50.000.
+
+Num projeto com versões, o app pergunta se o zip leva o histórico. Ele contém
+as versões antigas e o nome e o e-mail de quem as fez: desmarque para mandar o
+projeto a alguém sem isso.
 
 **Desinstalar o app apaga todos os projetos.** Exporte os que quiser guardar.
+
+### Versões
+
+**Versões**, no menu ⋮ do projeto ou segurando o projeto na lista, guarda como
+ele estava em cada momento. Tudo fica no celular.
+
+- **Começar a guardar versões** cria o histórico. Na primeira vez, o app pede
+  um nome e um e-mail, que ficam gravados em cada versão de todos os projetos.
+  Para trocá-los: menu ⋮ da tela.
+- **Salvar versão** leva os arquivos marcados e o texto que diz o que você fez.
+- Tocar num arquivo mostra as linhas que entraram (`+`) e saíram (`−`).
+  **Desfazer mudanças** deixa só aquele arquivo como na última versão, e o que
+  mudou nele se perde.
+- Tocar numa versão mostra o que ela mudou. **Voltar para esta versão** deixa
+  o projeto como era. Antes, o que não estava salvo vira uma versão, e a volta
+  é outra: nada sai do histórico.
+
+Entra tudo o que há na pasta do projeto, inclusive `packages/`. Ficam de fora
+os dados salvos, os jogos gerados, a chave, atalhos (`ln -s`), pastas vazias e
+o que um `.gitignore` mandar. Voltar ou desfazer não muda `package` nem
+`version_code`, para o jogo continuar o mesmo para quem já o instalou.
+**Duplicar** leva o histórico junto.
+
+No PC, o `git` abre o projeto exportado com o histórico. Um projeto vindo de lá
+também abre aqui. Se ele estiver fora de um ramo ou no meio de uma junção, dá
+para ver o histórico, mas não para salvar. Ainda não há ramos nem GitHub no app.
 
 ### Vindo de uma versão sem projetos
 
@@ -156,7 +189,15 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `mindstone pkg …` | instala pacotes em `packages/` da pasta atual (veja o README principal) |
 | `mindstone build` | gera o app do projeto da pasta atual; com `--web`, a página |
 | `mindstone version` | mostra a versão |
+| `git status` / `git diff [ARQUIVO]` | mostra os arquivos ou as linhas que mudaram |
+| `git log` | lista as versões |
+| `git commit -m "TEXTO"` | salva uma versão com tudo que mudou |
+| `git restore ARQUIVO` | desfaz as mudanças de um arquivo |
 | `clear` / `exit` | limpa a tela / reinicia o shell |
+
+Os comandos `mindstone` e `git` são do app, não do shell: não funcionam com `|`,
+`>` nem `&&`. O `git` só tem os comandos acima e vale para projetos que já
+guardam versões.
 
 Os pacotes instalados na pasta do projeto funcionam nos scripts e no
 console dele com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
@@ -290,6 +331,19 @@ export MINDSTONE_KEYSTORE_PASSWORD='sua senha'
 ./gradlew assembleRelease
 ```
 
+O Gradle baixa também o código da [libgit2](https://libgit2.org), que faz as
+versões, confere o SHA-256 e o descompacta com `tar`:
+
+| | |
+|---|---|
+| Versão | 1.9.6 |
+| Código | <https://github.com/libgit2/libgit2/archive/refs/tags/v1.9.6.tar.gz> |
+| SHA-256 | `a88a42a4ea9bdab7aa8686eead3bf7d9c6dd74529caca16ab22eaa92433d31d9` |
+| Licença | GPL 2 com uma exceção que permite usá-la em programas de qualquer licença; o texto vai no app, em `assets/licenses/libgit2.txt` |
+
+Ela é usada sem mudanças e sem rede, e os jogos gerados não a levam. No PC, os
+testes dela rodam com `cmake -DMINDSTONE_BUILD_GIT=ON`.
+
 ### Com a página web
 
 Para o app gerar páginas, ele precisa da base `mindstone-web.html`. O Gradle a
@@ -313,7 +367,9 @@ Depois deles, o CI instala jogos feitos pelo `mindstone build` do PC e um feito
 dentro do próprio app, atualiza este por cima para conferir que os dados
 continuam, e joga no Chromium a página gerada no emulador.
 
-As regras de projetos, arquivos, zip, chave e cores têm testes que não precisam de
+O `git` do PC também confere um histórico feito no emulador.
+
+As regras de projetos, arquivos, zip, chave, versões e cores têm testes que não precisam de
 aparelho (`app/src/test`): `./gradlew testDebugUnitTest`.
 
 O CI roda esses testes em emuladores com Android 7.0 (API 24), 11 (API 30) e
