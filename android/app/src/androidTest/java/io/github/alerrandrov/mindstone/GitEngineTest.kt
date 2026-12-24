@@ -2,6 +2,7 @@ package io.github.alerrandrov.mindstone
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,9 +29,17 @@ class GitEngineTest : UiTest() {
         assertEquals(listOf("Dois", "Início 🎮"), GitEngine.log(dir, null, 10).map { it.message })
         assertEquals(">🎮 oi", GitEngine.diff(dir, first, "sub/ação.ss").lines.last().text)
 
-        GitEngine.checkout(dir, first)
+        assertEquals(">🎮 oi\n", GitEngine.fileAt(dir, first, "sub/ação.ss"))
+        assertEquals(">dois\n", GitEngine.fileAt(dir, null, "main.ss"))
+        assertEquals(null, GitEngine.fileAt(dir, null, "nada.ss"))
+        GitEngine.goBack(dir, first, "project.cfg", "name = Ação 🎮\n", "Volta", "Ana", "ana@example.com")
         assertEquals(">um\n", p.read("main.ss"))
+        assertEquals("name = Ação 🎮\n", p.read("project.cfg"))
+        assertEquals("Volta", GitEngine.log(dir, null, 1).single().message)
+        GitEngine.goBack(dir, first, "project.cfg", null, "Sem configuração", "Ana", "ana@example.com")
+        assertFalse(p.file("project.cfg").exists())
+        p.write("main.ss", ">três\n")
         GitEngine.discard(dir, "main.ss")
-        assertEquals(">dois\n", p.read("main.ss"))
+        assertEquals(">um\n", p.read("main.ss"))
     }
 }

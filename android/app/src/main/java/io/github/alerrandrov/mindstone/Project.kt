@@ -74,14 +74,21 @@ class Project(val dir: File, val saves: File) {
     /** What makes the game the same app for Android; a copy of the project is another game. */
     internal fun forgetIdentity() = configure("package" to null, "version_code" to null, *saveNames().keys.map { SAVE + it to null }.toTypedArray())
 
-    /** Whatever [work] does to project.cfg, the game stays the same app, and Android takes its next version. */
-    internal fun keepingIdentity(work: () -> Unit) {
+    /**
+     * project.cfg as [text], from another version, but still of this game:
+     * Android must take it as the next version of the same app. Null is no file.
+     */
+    internal fun withIdentity(text: String?): String? {
+        if (!config.isFile) return text
         val now = gameInfo()
-        try {
-            work()
-        } finally {
-            configure("package" to now.packageName, "version_code" to now.versionCode.takeIf { it > 0 }?.toString())
-        }
+        val before = text?.reader()?.readLines().orEmpty()
+        val lines = changed(before, "package" to now.packageName, "version_code" to now.versionCode.takeIf { it > 0 }?.toString())
+        return if (lines == before) text else lines.joinToString("\n", postfix = "\n")
+    }
+
+    internal fun replaceConfig(text: String?) {
+        if (text != null) put(config, text)
+        else if (config.exists() && !config.delete()) throw ProjectException("Não foi possível apagar ${config.name}")
     }
 
     private fun setting(key: String): String? =
@@ -90,6 +97,11 @@ class Project(val dir: File, val saves: File) {
     /** Changes lines of project.cfg, or removes them (null); the others stay as they are. */
     private fun configure(vararg settings: Pair<String, String?>) {
         val before = configLines()
+        val lines = changed(before, *settings)
+        if (lines != before) put(config, lines.joinToString("\n", postfix = "\n"))
+    }
+
+    private fun changed(before: List<String>, vararg settings: Pair<String, String?>): List<String> {
         val lines = before.toMutableList()
         for ((key, value) in settings) {
             val at = lines.indexOfFirst { settingLine(key).matches(it) }
@@ -99,7 +111,7 @@ class Project(val dir: File, val saves: File) {
                 else -> lines.add("$key = $value")
             }
         }
-        if (lines != before) put(config, lines.joinToString("\n", postfix = "\n"))
+        return lines
     }
 
     private fun settingLine(key: String) = Regex("\\s*${Regex.escape(key)}\\s*=\\s*(.*?)\\s*")

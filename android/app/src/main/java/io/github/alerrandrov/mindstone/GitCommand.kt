@@ -64,6 +64,10 @@ sealed interface GitCommand {
             }
             is Restore -> {
                 val path = relative(command.path)
+                // As git does. In no version, it would be gone for good.
+                if (versions.changes().any { it.path == path && it.kind == 'N' }) {
+                    throw ProjectException("$path é novo e não está em nenhuma versão; para apagá-lo, use rm ${command.path}")
+                }
                 versions.discard(path)
                 line(Transcript.green("$path está como na última versão"))
             }
@@ -80,7 +84,7 @@ sealed interface GitCommand {
             |  git diff [ARQUIVO]        mostra as linhas que mudaram
             |  git log                   lista as versões, da mais nova à mais antiga
             |  git commit -m "TEXTO"     salva uma versão com tudo que mudou
-            |  git restore ARQUIVO       desfaz as mudanças de um arquivo
+            |  git restore ARQUIVO       desfaz as mudanças de um arquivo que já está numa versão
             |""".trimMargin()
 
         fun parse(args: List<String>): GitCommand {

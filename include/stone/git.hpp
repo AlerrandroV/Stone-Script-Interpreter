@@ -59,11 +59,27 @@ bool diff(const std::string& dir, const std::string& version, const std::string&
 // The files that `version` changed.
 bool version_changes(const std::string& dir, const std::string& version, std::vector<Change>& out, std::string& error);
 
+// A file as the last version, or `version`, has it; false in `exists` if it does not.
+bool file_at(const std::string& dir, const std::string& version, const std::string& path, bool& exists, std::string& text,
+             std::string& error);
+
 // Undoes the change in a file; a new one is deleted.
 bool discard(const std::string& dir, const std::string& path, std::string& error);
 
-// Makes the files as they were in `version`; the history does not change.
-// Files that are in no version stay, so save the changes before.
-bool checkout(const std::string& dir, const std::string& version, std::string& error);
+// A file that does not go back with the others: it gets this text, or goes away.
+struct Own {
+    std::string path;  // empty when there is none
+    bool exists = false;
+    std::string text;
+};
+
+// Makes the files as they were in `version`, and a new version of that, with
+// `message`; its id is empty when nothing is different from the last one.
+// Nothing is lost: a change that is not in a version yet refuses it (save
+// before), and files that are in no version, ignored ones too, stay as they
+// are and out of the new version. Until everything is ready to be put in
+// its place, nothing in the folder changes.
+bool go_back(const std::string& dir, const std::string& version, const Own& own, const std::string& message,
+             const Author& author, std::string& id, std::string& error);
 
 }  // namespace stone::git

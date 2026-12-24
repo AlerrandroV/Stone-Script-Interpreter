@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
@@ -35,6 +36,11 @@ class ChangeActivity : IdeActivity() {
     private var lines: List<GitLine> = emptyList()
     private val adapter = Adapter()
 
+    /** In the editor, what is on the screen could be saved over the files that are coming back. */
+    private val stay = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = toast(getString(R.string.please_wait))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = ProjectStore.open(this)
@@ -50,7 +56,10 @@ class ChangeActivity : IdeActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(themeColor(MaterialR.attr.colorSurface))
         }
-        root.addView(makeBackToolbar(change?.path?.substringAfterLast('/') ?: getString(R.string.version)))
+        root.addView(makeBackToolbar(change?.path?.substringAfterLast('/') ?: getString(R.string.version)).apply {
+            setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        })
+        onBackPressedDispatcher.addCallback(this, stay)
         progress = LinearProgressIndicator(this).apply {
             isIndeterminate = true
             contentDescription = getString(R.string.please_wait)
@@ -123,6 +132,7 @@ class ChangeActivity : IdeActivity() {
     }
 
     private fun showWork() {
+        stay.isEnabled = VersionWork.running
         action?.isEnabled = !VersionWork.running
         progress.visibility = if (VersionWork.running) View.VISIBLE else View.INVISIBLE
     }
@@ -165,7 +175,9 @@ class ChangeActivity : IdeActivity() {
     }
 
     private fun askToGoBack(old: GitVersion) =
-        confirm(getString(R.string.confirm_go_back, old.title), getString(R.string.action_go_back_yes)) { work { versions.goBack(old) } }
+        confirm(getString(R.string.confirm_go_back, old.title), getString(R.string.action_go_back_yes)) {
+            withAuthor { work { versions.goBack(old) } }
+        }
 
     private fun work(work: () -> Unit) {
         VersionWork.start(versions.project, work = work)

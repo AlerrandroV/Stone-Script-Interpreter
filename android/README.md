@@ -87,7 +87,8 @@ ele estava em cada momento. Tudo fica no celular.
 
 Entra tudo o que há na pasta do projeto, inclusive `packages/`. Ficam de fora
 os dados salvos, os jogos gerados, a chave, atalhos (`ln -s`), pastas vazias e
-o que um `.gitignore` mandar. Voltar ou desfazer não muda `package` nem
+o que um `.gitignore` mandar. O que fica de fora também não é tocado ao voltar.
+Voltar ou desfazer não muda `package` nem
 `version_code`, para o jogo continuar o mesmo para quem já o instalou.
 **Duplicar** leva o histórico junto.
 
@@ -192,7 +193,7 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `git status` / `git diff [ARQUIVO]` | mostra os arquivos ou as linhas que mudaram |
 | `git log` | lista as versões |
 | `git commit -m "TEXTO"` | salva uma versão com tudo que mudou |
-| `git restore ARQUIVO` | desfaz as mudanças de um arquivo |
+| `git restore ARQUIVO` | desfaz as mudanças de um arquivo (um arquivo novo não é apagado) |
 | `clear` / `exit` | limpa a tela / reinicia o shell |
 
 Os comandos `mindstone` e `git` são do app, não do shell: não funcionam com `|`,

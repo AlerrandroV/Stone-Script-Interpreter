@@ -10,6 +10,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 class ProjectStoreTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -52,6 +54,35 @@ class ProjectStoreTest {
         assertEquals(File(tmp.root, "saves/Cripta"), p.saves)
         assertThrows(ProjectException::class.java) { store.create("cripta", "") }
         assertThrows(ProjectException::class.java) { store.create("a/b", "") }
+    }
+
+    /** A build, or going back to a version, is using the folder. */
+    @Test
+    fun aProjectInUseIsNotRenamed() {
+        val p = store.create("P", "x")
+        val held = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val other = thread { ProjectStore.alone { held.countDown(); done.await() } }
+        held.await()
+        assertThrows(ProjectException::class.java) { store.rename(p, "Q") }
+        assertTrue(p.dir.isDirectory)
+        done.countDown()
+        other.join()
+        assertEquals("Q", store.rename(p, "Q").name)
+    }
+
+    @Test
+    fun anotherProjectCfgKeepsTheGame() {
+        val p = store.create("P", "x")
+        assertEquals("name = A\n", p.withIdentity("name = A\npackage = com.outro.jogo\nversion_code = 2\n"))
+        assertEquals(null, p.withIdentity(null))
+        p.saveGameInfo(p.gameInfo().copy(packageName = "com.exemplo.jogo", versionCode = 7))
+        assertEquals("package = com.exemplo.jogo\n# meu\nversion_code = 7\n",
+            p.withIdentity("package = com.outro.jogo\n# meu\n"))
+        assertEquals("package = com.exemplo.jogo\nversion_code = 7\n", p.withIdentity(null))
+        // Deleted by hand: what comes back is all there is to know.
+        assertTrue(File(p.dir, "project.cfg").delete())
+        assertEquals("package = com.outro.jogo\n", p.withIdentity("package = com.outro.jogo\n"))
     }
 
     @Test

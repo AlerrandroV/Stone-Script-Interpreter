@@ -52,8 +52,12 @@ object GitEngine {
         results(nativeDiscard(dir, path))
     }
 
-    fun checkout(dir: String, version: String) {
-        results(nativeCheckout(dir, version))
+    /** The text of a file in [version], or in the last one if null; null if it is not there. */
+    fun fileAt(dir: String, version: String?, path: String): String? = results(nativeFileAt(dir, version.orEmpty(), path)).firstOrNull()
+
+    /** Makes the files as in [version], but [own] with [text] (null: without it), and saves that as a new version. */
+    fun goBack(dir: String, version: String, own: String, text: String?, message: String, name: String, email: String) {
+        results(nativeGoBack(dir, version, own, text, message, name, email))
     }
 
     private fun changesIn(r: Array<String>) = results(r).map { GitChange(it[0], it.substring(1)) }
@@ -71,5 +75,7 @@ object GitEngine {
     @JvmStatic private external fun nativeDiff(dir: String, version: String, path: String): Array<String>
     @JvmStatic private external fun nativeVersionChanges(dir: String, version: String): Array<String>
     @JvmStatic private external fun nativeDiscard(dir: String, path: String): Array<String>
-    @JvmStatic private external fun nativeCheckout(dir: String, version: String): Array<String>
+    @JvmStatic private external fun nativeFileAt(dir: String, version: String, path: String): Array<String>
+    @JvmStatic private external fun nativeGoBack(dir: String, version: String, own: String, text: String?, message: String,
+                                                 name: String, email: String): Array<String>
 }

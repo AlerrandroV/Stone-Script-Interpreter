@@ -33,7 +33,7 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
      * come from. A project that comes from another phone needs the key of
      * its game: with another one ([newKey]), nobody could update it.
      */
-    fun build(project: Project, target: BuildTarget, newKey: Boolean = false): BuildOutcome = synchronized(ProjectStore.WORK) {
+    fun build(project: Project, target: BuildTarget, newKey: Boolean = false): BuildOutcome = ProjectStore.alone {
         try {
             val info = project.gameInfo()
             val published = target == BuildTarget.APK && info.packageName != null && info.versionCode > 0

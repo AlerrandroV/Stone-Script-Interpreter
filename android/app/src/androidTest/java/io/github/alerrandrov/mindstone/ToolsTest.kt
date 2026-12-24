@@ -137,6 +137,10 @@ class ToolsTest : UiTest() {
         typeLine("git restore a.ss")
         find(By.textContains("sub/a.ss está como na última versão"), "git restore")
         assertEquals("antes\n", p.read("sub/a.ss"))
+        p.createFile("sub/novo.ss", "só aqui")
+        typeLine("git restore novo.ss")
+        find(By.textContains("rm novo.ss"), "arquivo novo não é apagado")
+        assertEquals("só aqui", p.read("sub/novo.ss"))
         typeLine("git push")
         find(By.textContains("só estes comandos"), "comando que não existe")
     }

@@ -98,8 +98,19 @@ GIT_JNI(nativeDiscard)(JNIEnv* env, jclass, jstring dir, jstring path) {
     return to_array(env, ok, error, {});
 }
 
-GIT_JNI(nativeCheckout)(JNIEnv* env, jclass, jstring dir, jstring version) {
-    std::string error;
-    const bool ok = git::checkout(to_utf8(env, dir), to_utf8(env, version), error);
-    return to_array(env, ok, error, {});
+// The text, or nothing when the file is not there.
+GIT_JNI(nativeFileAt)(JNIEnv* env, jclass, jstring dir, jstring version, jstring path) {
+    std::string error, text;
+    bool exists = false;
+    const bool ok = git::file_at(to_utf8(env, dir), to_utf8(env, version), to_utf8(env, path), exists, text, error);
+    return to_array(env, ok, error, exists ? Strings{text} : Strings{});
+}
+
+GIT_JNI(nativeGoBack)(JNIEnv* env, jclass, jstring dir, jstring version, jstring own, jstring text, jstring message, jstring name,
+                      jstring email) {
+    std::string error, id;
+    const git::Own file{to_utf8(env, own), text != nullptr, text ? to_utf8(env, text) : ""};
+    const bool ok = git::go_back(to_utf8(env, dir), to_utf8(env, version), file, to_utf8(env, message),
+                                 {to_utf8(env, name), to_utf8(env, email)}, id, error);
+    return to_array(env, ok, error, {id});
 }

@@ -112,7 +112,7 @@ class VersionsScreenTest : UiTest() {
             val screen = frontActivity()
             instrumentation.runOnMainSync { screen?.findViewById<View>(R.id.save_version)?.performClick() }
         }
-        synchronized(ProjectStore.WORK) {  // the first one takes long
+        ProjectStore.alone {  // the first one takes long
             tap()
             tap()
             device.setOrientationLeft()
@@ -230,6 +230,45 @@ class VersionsScreenTest : UiTest() {
         waitFor("texto antigo na aba") { editor().text == "aaaa" }
         assertFalse("a aba do arquivo que sumiu", device.hasObject(By.text("novo.ss")))
         assertEquals("cccc", GitEngine.diff(v.project.dir.path, v.history()[1].id, "main.ss").lines.single { it.kind == '+' }.text)
+    }
+
+    /** An imported project: the app does not know who is using it yet. */
+    @Test
+    fun goingBackAsksForTheAuthor() {
+        val v = started("main.ss" to "um")
+        v.saveAll("Primeira")
+        v.project.write("main.ss", "dois")
+        v.saveAll("Segunda")
+        assertTrue(File(context.filesDir, "git-autor").delete())
+        open(v.project)
+        find(By.text("Primeira"), "versão antiga").click()
+        press("Voltar para esta versão")
+        find(action("Voltar"), "confirmação").click()
+        fill(By.res(pkg, "author_name"), "nome", "Ana")
+        fill(By.res(pkg, "author_email"), "e-mail", "ana@example.com")
+        find(action("Salvar"), "salvar autor").click()
+        find(By.text("Volta para: Primeira"), "versão da volta")
+        assertEquals("um", v.project.read("main.ss"))
+    }
+
+    /** In the editor, what is on the screen could be saved over the files that come back. */
+    @Test
+    fun theScreenStaysWhileGoingBack() {
+        val v = started("main.ss" to "um")
+        v.saveAll("Primeira")
+        v.project.write("main.ss", "dois")
+        v.saveAll("Segunda")
+        open(v.project)
+        find(By.text("Primeira"), "versão antiga").click()
+        press("Voltar para esta versão")
+        ProjectStore.alone {
+            find(action("Voltar"), "confirmação").click()
+            waitFor("começo da volta") { VersionWork.running }
+            device.pressBack()
+            device.waitForIdle()
+            assertTrue(frontActivity() is ChangeActivity)
+        }
+        find(By.text("Volta para: Primeira"), "versão da volta")
     }
 
     @Test

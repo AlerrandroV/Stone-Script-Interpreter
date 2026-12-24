@@ -16,7 +16,7 @@ object ProjectZip {
     const val MAX_BYTES = 200L * 1024 * 1024
 
     /** [history]: also the project's versions, which name who made them. */
-    fun export(project: Project, out: OutputStream, history: Boolean = true) {
+    fun export(project: Project, out: OutputStream, history: Boolean = true) = ProjectStore.alone {
         val git = File(project.dir, Versions.GIT)
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("${project.name}/"))

@@ -37,9 +37,12 @@ class Versions(private val store: ProjectStore, val project: Project) {
 
     /** Makes a version of the changes in [paths]; returns its id. */
     fun save(paths: List<String>, message: String): String = alone {
-        val author = GitAuthor.load(store.files) ?: throw ProjectException("Informe antes seu nome e e-mail, na tela Versões")
+        val author = author()
         GitEngine.commit(dir, paths, message.trim(), author.name, author.email)
     }
+
+    private fun author() =
+        GitAuthor.load(store.files) ?: throw ProjectException("Informe antes seu nome e e-mail, na tela Versões")
 
     /** The newest versions, or those before [after]. */
     fun history(after: String? = null): List<GitVersion> = alone { GitEngine.log(dir, after, PAGE) }
@@ -50,7 +53,8 @@ class Versions(private val store: ProjectStore, val project: Project) {
 
     /** Undoes the change in a file; a new one is deleted. */
     fun discard(path: String) = alone {
-        project.keepingIdentity { GitEngine.discard(dir, path) }
+        if (path == Project.CONFIG) project.replaceConfig(project.withIdentity(GitEngine.fileAt(dir, null, path)))
+        else GitEngine.discard(dir, path)
     }
 
     /**
@@ -59,18 +63,16 @@ class Versions(private val store: ProjectStore, val project: Project) {
      */
     fun goBack(version: GitVersion) {
         alone {
-            saveEverything("Antes de voltar")
-            project.keepingIdentity { GitEngine.checkout(dir, version.id) }
-            saveEverything("Volta para: ${version.title}")
+            val author = author()
+            // A folder with its own repository cannot be in a version, and stays as it is.
+            val paths = changes().map { it.path }.filter { !it.endsWith("/") }
+            if (paths.isNotEmpty()) save(paths, "Antes de voltar")
+            val config = project.withIdentity(GitEngine.fileAt(dir, version.id, Project.CONFIG))
+            GitEngine.goBack(dir, version.id, Project.CONFIG, config, "Volta para: ${version.title}", author.name, author.email)
         }
     }
 
-    private fun saveEverything(message: String) {
-        val paths = changes().map { it.path }
-        if (paths.isNotEmpty()) save(paths, message)
-    }
-
-    private fun <T> alone(work: () -> T): T = synchronized(ProjectStore.WORK, work)
+    private fun <T> alone(work: () -> T): T = ProjectStore.alone(work)
 
     companion object {
         const val GIT = ".git"

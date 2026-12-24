@@ -285,7 +285,20 @@ void discard_brings_back_or_removes() {
     CHECK(!fs::is_symlink(dir / "sub"));
 }
 
-void checkout_does_not_follow_links() {
+// As the app does: what is not saved becomes a version, then goes back.
+bool back(const fs::path& dir, const std::string& version, const git::Own& own = {}) {
+    std::vector<git::Change> list;
+    OK(git::changes(dir.string(), list, g_error));
+    std::vector<std::string> paths;
+    for (const auto& c : list) {
+        if (c.path.back() != '/') paths.push_back(c.path);
+    }
+    std::string id;
+    if (!paths.empty()) OK(git::commit(dir.string(), paths, "Antes", kAna, id, g_error));
+    return git::go_back(dir.string(), version, own, "Volta", kAna, id, g_error);
+}
+
+void going_back_does_not_follow_links() {
     const fs::path dir = project("follow"), out = fresh("follow-out");
     write(dir / "a.ss", "1"), write(dir / "sub/x/c.ss", "1");
     const std::string first = save(dir, "Primeira");
@@ -297,30 +310,107 @@ void checkout_does_not_follow_links() {
     fs::create_directory_symlink(out, dir / "sub/x");
     fs::create_directory_symlink(out, dir / "novo");
     fs::create_directory_symlink(out, dir / "outro");
-    OK(git::checkout(dir.string(), first, g_error));
+    OK(back(dir, first));
     for (const char* f : {"a.ss", "c.ss", "d.ss"}) CHECK_EQ(read(out / f), std::string("de fora"));
     CHECK_EQ(read(dir / "a.ss") + read(dir / "sub/x/c.ss"), std::string("11"));
     CHECK(!fs::is_symlink(dir / "a.ss"));
     CHECK(fs::is_symlink(dir / "outro"));  // in no version: it stays
 }
 
-void checkout_matches_the_version() {
-    const fs::path dir = project("checkout");
+void going_back_matches_the_version() {
+    const fs::path dir = project("back");
     write(dir / ".gitignore", "*.log\n");
-    write(dir / "a.ss", "1"), write(dir / "b.ss", "1"), write(dir / "x.log", "fica");
+    write(dir / "a.ss", "1"), write(dir / "b.ss", "1"), write(dir / "x.log", "fica"), write(dir / "p", "arquivo");
     const std::string first = save(dir, "Primeira");
-    write(dir / "a.ss", "2"), write(dir / "sub/c.ss", "1"), fs::remove(dir / "b.ss");
+    write(dir / "a.ss", "2"), write(dir / "sub/c.ss", "1"), fs::remove(dir / "b.ss"), fs::remove(dir / "p");
+    write(dir / "p/q/r.ss", "pasta");
     const std::string second = save(dir, "Segunda");
-    write(dir / "solto.ss", "fica");
-    OK(git::checkout(dir.string(), first, g_error));
-    CHECK_EQ(read(dir / "a.ss") + read(dir / "b.ss") + read(dir / "x.log") + read(dir / "solto.ss"), std::string("11ficafica"));
-    CHECK(!fs::exists(dir / "sub/c.ss"));
-    CHECK_EQ(log(dir), std::string("Segunda|Primeira"));
-    CHECK_EQ(changes(dir), std::string("M a.ss, N b.ss, N solto.ss, D sub/c.ss"));
-    save(dir, "Volta");
+    write(dir / "solto.ss", "solto");
+    OK(back(dir, first));
+    CHECK_EQ(read(dir / "a.ss") + read(dir / "b.ss") + read(dir / "x.log") + read(dir / "p"), std::string("11ficaarquivo"));
+    CHECK(!fs::exists(dir / "sub"));
+    CHECK(!fs::exists(dir / "solto.ss"));
     CHECK_EQ(changes(dir), std::string(""));
-    OK(git::checkout(dir.string(), second, g_error));
-    CHECK_EQ(changes(dir), std::string("M a.ss, D b.ss, D solto.ss, N sub/c.ss"));
+    CHECK_EQ(log(dir), std::string("Volta|Antes|Segunda|Primeira"));
+    OK(back(dir, first));  // nothing to do, no new version
+    CHECK_EQ(log(dir), std::string("Volta|Antes|Segunda|Primeira"));
+    OK(back(dir, second));
+    CHECK_EQ(read(dir / "p/q/r.ss") + read(dir / "a.ss"), std::string("pasta2"));
+    CHECK_EQ(changes(dir), std::string(""));
+}
+
+// What .gitignore leaves out is neither saved nor touched, also where that
+// .gitignore did not exist yet.
+void going_back_leaves_ignored_files_alone() {
+    const fs::path dir = project("ignored");
+    write(dir / "a.ss", "1"), write(dir / "notas.log", "velho");
+    const std::string first = save(dir, "Primeira");
+    fs::remove(dir / "notas.log");
+    write(dir / ".gitignore", "*.log\nfora/\n"), write(dir / "a.ss", "2");
+    const std::string second = save(dir, "Segunda");
+    const char* kept[] = {"segredo.log", "sub/#[x] 1.log", "fora/x.ss"};
+    for (const char* f : kept) write(dir / f, "meu");
+    write(dir / "notas.log", "novo");
+    OK(back(dir, first));
+    CHECK_EQ(read(dir / "a.ss") + read(dir / "notas.log"), std::string("1novo"));
+    CHECK_EQ(changes(dir), std::string("M notas.log"));
+    OK(back(dir, second));
+    CHECK_EQ(changes(dir), std::string(""));
+    for (const char* f : kept) CHECK_EQ(read(dir / f), std::string("meu"));
+    std::vector<git::Version> list;
+    OK(git::log(dir.string(), "", 50, list, g_error));
+    for (const auto& v : list) {
+        std::vector<git::Change> files;
+        OK(git::version_changes(dir.string(), v.id, files, g_error));
+        for (const auto& f : files) {
+            for (const char* k : kept) CHECK(f.path != k);
+        }
+    }
+}
+
+void going_back_refuses_to_lose_anything() {
+    const fs::path dir = project("refuse");
+    write(dir / "a.ss", "1"), write(dir / "p/q.ss", "1");
+    const std::string first = save(dir, "Primeira");
+    write(dir / "a.ss", "2"), fs::remove_all(dir / "p"), write(dir / ".gitignore", "p\n");
+    save(dir, "Segunda");
+    std::string id;
+    write(dir / "a.ss", "3");  // typed after everything was saved
+    CHECK(!git::go_back(dir.string(), first, {}, "Volta", kAna, id, g_error));
+    CHECK(g_error.find("a.ss") != std::string::npos);
+    CHECK_EQ(read(dir / "a.ss"), std::string("3"));
+    save(dir, "Terceira");
+    write(dir / "p", "ignorado, no lugar de uma pasta");
+    CHECK(!back(dir, first));
+    CHECK_EQ(read(dir / "a.ss") + read(dir / "p"), std::string("3ignorado, no lugar de uma pasta"));
+    fs::remove(dir / "p");
+    write(dir / "p/outro.ss", "ignorado");
+    OK(back(dir, first));
+    CHECK_EQ(read(dir / "p/q.ss") + read(dir / "p/outro.ss"), std::string("1ignorado"));
+    CHECK_EQ(log(dir), std::string("Volta|Terceira|Segunda|Primeira"));
+}
+
+void one_file_may_have_its_own_text() {
+    const fs::path dir = project("own");
+    write(dir / "a.ss", "1"), write(dir / "project.cfg", "name = A\n");
+    const std::string first = save(dir, "Primeira");
+    write(dir / "a.ss", "2"), write(dir / "project.cfg", "name = B\nversion_code = 7\n");
+    save(dir, "Segunda");
+    bool exists = false;
+    std::string text;
+    OK(git::file_at(dir.string(), first, "project.cfg", exists, text, g_error));
+    CHECK(exists);
+    CHECK_EQ(text, std::string("name = A\n"));
+    OK(git::file_at(dir.string(), "", "project.cfg", exists, text, g_error));
+    CHECK_EQ(text, std::string("name = B\nversion_code = 7\n"));
+    OK(git::file_at(dir.string(), "", "nada.cfg", exists, text, g_error));
+    CHECK(!exists);
+    OK(back(dir, first, {"project.cfg", true, "name = A\nversion_code = 7\n"}));
+    CHECK_EQ(read(dir / "a.ss") + read(dir / "project.cfg"), std::string("1name = A\nversion_code = 7\n"));
+    CHECK_EQ(changes(dir), std::string(""));
+    OK(back(dir, first, {"project.cfg", false, ""}));
+    CHECK(!fs::exists(dir / "project.cfg"));
+    CHECK_EQ(changes(dir), std::string(""));
 }
 
 void a_forgotten_lock_does_not_block() {
@@ -334,9 +424,11 @@ void a_forgotten_lock_does_not_block() {
     const std::string second = save(dir, "Segunda");
     write(dir / ".git/index.lock", "");
     write(dir / "a.ss", "3");
+    CHECK_EQ(changes(dir), std::string("M a.ss"));
+    write(dir / ".git/index.lock", "");
     OK(git::discard(dir.string(), "a.ss", g_error));
     write(dir / ".git/index.lock", "");
-    OK(git::checkout(dir.string(), second, g_error));
+    OK(back(dir, second));
 }
 
 void a_full_disk_keeps_everything() {
@@ -375,7 +467,7 @@ void foreign_repositories_stay_inside() {
     CHECK_EQ(changes(dir), std::string("N a.ss"));
     const std::string id = save(dir, "Primeira");
     write(dir / "a.ss", "2");
-    OK(git::checkout(dir.string(), id, g_error));
+    OK(back(dir, id));
     CHECK_EQ(read(dir / "a.ss"), std::string("1"));
     CHECK_EQ(std::distance(fs::directory_iterator(out), fs::directory_iterator()), 1);
 
@@ -392,6 +484,47 @@ void foreign_repositories_stay_inside() {
     dir = project("alternates");
     write(dir / ".git/objects/info/alternates", (other / ".git/objects").string());
     CHECK(changes(dir).find("fica fora") != std::string::npos);
+    // Rules from elsewhere could hide files.
+    dir = project("excludes");
+    write(out / "regras", "*\n");
+    std::ofstream(dir / ".git/config", std::ios::app) << "[core]\n\texcludesfile = " << (out / "regras").string() << "\n";
+    write(dir / "a.ss", "1");
+    CHECK_EQ(changes(dir), std::string("N a.ss"));
+}
+
+// With no room, a file is either the old one or the new one, never half.
+void a_full_disk_leaves_the_files() {
+    const fs::path dir = project("fullback");
+    std::string big;
+    for (int i = 0; i < 20000; ++i) big += std::to_string(i * 7919 % 10007) + "\n";
+    write(dir / "a.ss", big), write(dir / "b.ss", "1");
+    const std::string first = save(dir, "Primeira");
+    write(dir / "a.ss", "2"), write(dir / "b.ss", "2");
+    save(dir, "Segunda");
+    std::signal(SIGXFSZ, SIG_IGN);
+    struct rlimit before {};
+    getrlimit(RLIMIT_FSIZE, &before);
+    const auto limited = [&](auto work) {
+        for (const rlim_t size : {rlim_t{0}, rlim_t{100}, rlim_t{4096}}) {
+            struct rlimit now = before;
+            now.rlim_cur = size;
+            setrlimit(RLIMIT_FSIZE, &now);
+            const bool done = work();
+            setrlimit(RLIMIT_FSIZE, &before);
+            CHECK(!done);
+            CHECK(!g_error.empty());
+        }
+    };
+    std::string id;
+    limited([&] { return git::go_back(dir.string(), first, {}, "Volta", kAna, id, g_error); });
+    CHECK_EQ(read(dir / "a.ss") + read(dir / "b.ss"), std::string("22"));
+    CHECK_EQ(changes(dir), std::string(""));
+    CHECK_EQ(log(dir), std::string("Segunda|Primeira"));
+    OK(back(dir, first));
+    CHECK(read(dir / "a.ss") == big);
+    write(dir / "a.ss", "3");
+    limited([&] { return git::discard(dir.string(), "a.ss", g_error); });
+    CHECK_EQ(read(dir / "a.ss"), std::string("3"));
 }
 
 // --- with git itself ---
@@ -455,7 +588,7 @@ void detached_or_merging_is_read_only() {
     const auto refused = [&] {
         std::string id;
         CHECK(!git::commit(dir.string(), {"a.ss"}, "Oi", kAna, id, g_error));
-        CHECK(!git::checkout(dir.string(), first, g_error));
+        CHECK(!git::go_back(dir.string(), first, {}, "Oi", kAna, id, g_error));
         CHECK(!git::discard(dir.string(), "a.ss", g_error));
         CHECK_EQ(read(dir / "a.ss"), std::string("3"));
     };
@@ -496,23 +629,109 @@ void files_from_a_pc_are_clean() {
     run_git(dir, "fsck --strict");
 }
 
-void a_link_in_a_version_is_not_made() {
-    const fs::path dir = fresh("pclink"), out = fresh("pclink-out");
-    write(out / "a.ss", "de fora");
+// Git for Windows converts line ends by a setting that stays on that PC.
+void files_from_windows_are_clean() {
+    const fs::path dir = fresh("windows");
     run_git(dir, "init -q -b main");
-    fs::create_directory_symlink(out, dir / "pasta");
-    run_git(dir, "add .");
-    run_git(dir, "commit -q -m Atalho");
-    fs::remove(dir / "pasta");
-    write(dir / "pasta/a.ss", "1");
-    save(dir, "Pasta");
-    std::vector<git::Version> list;
-    OK(git::log(dir.string(), "", 5, list, g_error));
-    OK(git::checkout(dir.string(), list.at(1).id, g_error));
-    CHECK(!fs::is_symlink(dir / "pasta"));
-    OK(git::checkout(dir.string(), list.at(0).id, g_error));
-    CHECK_EQ(read(dir / "pasta/a.ss"), std::string("1"));
-    CHECK_EQ(read(out / "a.ss"), std::string("de fora"));
+    write(dir / "a.ss", "a\r\nb\r\n");
+    run_git(dir, "-c core.autocrlf=true add .");
+    run_git(dir, "commit -q -m Um");
+    write(dir / "b.ss", "a\r\nb\r\n");
+    run_git(dir, "-c core.autocrlf=false add b.ss");  // the version has the \r
+    run_git(dir, "commit -q -m Dois");
+    for (const char* f : {"a.ss", "b.ss"}) {
+        fs::last_write_time(dir / f, fs::file_time_type::clock::now() - std::chrono::hours(5));
+    }
+    CHECK_EQ(changes(dir), std::string(""));
+    write(dir / "a.ss", "a\r\nc\r\n"), write(dir / "b.ss", "a\r\nc\r\n");
+    for (const char* f : {"a.ss", "b.ss"}) {
+        git::Diff d;
+        OK(git::diff(dir.string(), "", f, d, g_error));
+        std::string kinds;
+        for (const auto& l : d.lines) kinds += l.kind;
+        CHECK_EQ(kinds, std::string("@ -+"));
+    }
+}
+
+void files_a_pc_hides_from_git_are_not_lost() {
+    const fs::path dir = project("flags");
+    write(dir / "a.ss", "1"), write(dir / "b.ss", "1");
+    const std::string first = save(dir, "Primeira");
+    run_git(dir, "update-index --assume-unchanged a.ss");
+    run_git(dir, "update-index --skip-worktree b.ss");
+    write(dir / "a.ss", "2"), write(dir / "b.ss", "2");
+    CHECK_EQ(changes(dir), std::string("M a.ss, M b.ss"));
+    OK(back(dir, first));
+    CHECK_EQ(log(dir), std::string("Volta|Antes|Primeira"));
+    // Taken out of the index only: the file is as in the version.
+    run_git(dir, "rm -q --cached a.ss");
+    CHECK_EQ(changes(dir), std::string(""));
+}
+
+void a_submodule_stays() {
+    const fs::path dir = project("submodule");
+    write(dir / "a.ss", "1");
+    const std::string first = save(dir, "Primeira");
+    run_git(dir, "update-index --add --cacheinfo 160000," + first + ",libs");
+    run_git(dir, "commit -q -m Submodulo");
+    const std::string second = run_git(dir, "rev-parse HEAD").substr(0, 40);
+    write(dir / "libs/x.ss", "meu");
+    write(dir / "a.ss", "2");
+    OK(back(dir, first));
+    CHECK_EQ(read(dir / "a.ss") + read(dir / "libs/x.ss"), std::string("1meu"));
+    fs::rename(dir / "libs", dir / "fora");
+    OK(back(dir, second));
+    fs::remove_all(dir / "libs"), write(dir / "libs/x.ss", "meu"), write(dir / "libs/.git", "gitdir: ../.git/modules/libs\n");
+    OK(back(dir, first));
+    CHECK_EQ(read(dir / "libs/x.ss"), std::string("meu"));
+}
+
+void a_link_in_a_version_is_not_made() {
+    const fs::path out = fresh("pclink-out");
+    write(out / "a.ss", "de fora");
+    for (const std::string trick : {"none", "lock", "worktree"}) {
+        const fs::path dir = fresh("pclink-" + trick);
+        run_git(dir, "init -q -b main");
+        fs::create_directory_symlink(out, dir / "pasta");
+        run_git(dir, "add .");
+        run_git(dir, "commit -q -m Atalho");
+        const std::string link = run_git(dir, "rev-parse HEAD").substr(0, 40);
+        fs::remove(dir / "pasta");
+        write(dir / "pasta/a.ss", "1");
+        const std::string folder = save(dir, "Pasta");
+        std::ofstream config(dir / ".git/config", std::ios::app);
+        config << "[core]\n\tsymlinks = true\n";
+        if (trick == "lock") write(dir / ".git/config.lock", "");
+        if (trick == "worktree") {
+            config << "[extensions]\n\tworktreeConfig = true\n";
+            write(dir / ".git/config.worktree", "[core]\n\tsymlinks = true\n");
+        }
+        config.close();
+        OK(back(dir, link));
+        CHECK(!fs::is_symlink(dir / "pasta"));
+        OK(back(dir, folder));
+        CHECK_EQ(read(dir / "pasta/a.ss"), std::string("1"));
+        CHECK_EQ(read(out / "a.ss"), std::string("de fora"));
+    }
+}
+
+// A version made by hand, with a folder called "..".
+void a_path_out_of_the_project_is_refused() {
+    const fs::path dir = project("dots");
+    write(dir / "alvo.ss", "de dentro");
+    const std::string first = save(dir, "Primeira");
+    write(g_root / "dots-alvo", "fora");
+    fs::remove(g_root / "alvo.ss");
+    fs::create_symlink(g_root / "dots-alvo", g_root / "alvo.ss");
+    const std::string inner = run_git(dir, "rev-parse HEAD^{tree}").substr(0, 40);
+    std::string raw = std::string("40000 ..") + '\0';
+    for (int i = 0; i < 40; i += 2) raw += static_cast<char>(std::stoi(inner.substr(i, 2), nullptr, 16));
+    write(g_root / "tree.bin", raw);
+    const std::string tree = run_git(dir, "hash-object -t tree -w --literally '" + (g_root / "tree.bin").string() + "'").substr(0, 40);
+    const std::string bad = run_git(dir, "commit-tree -m Fora " + tree).substr(0, 40);
+    CHECK(!back(dir, bad));
+    CHECK(fs::is_symlink(g_root / "alvo.ss"));
+    CHECK_EQ(read(g_root / "dots-alvo") + read(dir / "alvo.ss"), std::string("forade dentro"));
 }
 
 void full_disk_repository_is_sound() {
@@ -532,7 +751,11 @@ int main(int argc, char** argv) {
         we_read_what_git_writes();
         detached_or_merging_is_read_only();
         files_from_a_pc_are_clean();
+        files_from_windows_are_clean();
+        files_a_pc_hides_from_git_are_not_lost();
+        a_submodule_stays();
         a_link_in_a_version_is_not_made();
+        a_path_out_of_the_project_is_refused();
         full_disk_repository_is_sound();
     } else {
         new_repository_lists_every_file();
@@ -544,8 +767,12 @@ int main(int argc, char** argv) {
         diff_shows_lines();
         version_lists_its_changes();
         discard_brings_back_or_removes();
-        checkout_matches_the_version();
-        checkout_does_not_follow_links();
+        going_back_matches_the_version();
+        going_back_does_not_follow_links();
+        going_back_leaves_ignored_files_alone();
+        going_back_refuses_to_lose_anything();
+        one_file_may_have_its_own_text();
+        a_full_disk_leaves_the_files();
         a_forgotten_lock_does_not_block();
         a_full_disk_keeps_everything();
         foreign_repositories_stay_inside();

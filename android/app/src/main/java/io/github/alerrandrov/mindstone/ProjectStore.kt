@@ -6,6 +6,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** The projects of the app, in files/projects; [files] is the app's private folder. */
 class ProjectStore(val files: File) {
@@ -58,17 +61,25 @@ class ProjectStore(val files: File) {
         checkName(newName)
         if (!newName.equals(project.name, ignoreCase = true) && isTaken(newName)) throw taken(newName)
         val to = at(newName)
-        moveFolder(project.dir, to.dir)
-        for ((old, new) in listOf(project.saves to to.saves, builds(project) to builds(to))) {
-            if (!old.exists()) continue
-            if (!newName.equals(project.name, ignoreCase = true)) deleteTree(new)
-            moveFolder(old, new)
+        // The screen is waiting for this one, so not for long.
+        if (!WORK.tryLock(1, TimeUnit.SECONDS)) {
+            throw ProjectException("Um jogo está sendo gerado ou uma versão está sendo mudada. Espere terminar e tente de novo")
+        }
+        try {
+            moveFolder(project.dir, to.dir)
+            for ((old, new) in listOf(project.saves to to.saves, builds(project) to builds(to))) {
+                if (!old.exists()) continue
+                if (!newName.equals(project.name, ignoreCase = true)) deleteTree(new)
+                moveFolder(old, new)
+            }
+        } finally {
+            WORK.unlock()
         }
         return to
     }
 
     /** A copy of the files; it starts without what the game has stored. */
-    fun duplicate(project: Project): Project {
+    fun duplicate(project: Project): Project = alone {
         val copy = reserve(uniqueName(project.name))
         try {
             copyContents(project.dir, copy.dir)
@@ -77,10 +88,10 @@ class ProjectStore(val files: File) {
             delete(copy)
             throw ProjectException("Não foi possível duplicar: ${e.message}")
         }
-        return copy
+        copy
     }
 
-    fun delete(project: Project) {
+    fun delete(project: Project): Unit = alone {
         deleteTree(project.dir)
         deleteTree(project.saves)
         deleteTree(builds(project))
@@ -170,8 +181,11 @@ class ProjectStore(val files: File) {
     }
 
     companion object {
-        /** Held by what changes a whole project: builds and versions, one at a time. */
-        internal val WORK = Any()
+        /** Held by what uses a whole project: builds, versions, copies. */
+        private val WORK = ReentrantLock()
+
+        /** Runs [work] when nothing else is using whole projects. It may wait: not for the main thread. */
+        internal fun <T> alone(work: () -> T): T = WORK.withLock(work)
 
         private const val EXAMPLES_FLAG = "examples_installed_v1"
         private var ready = false

@@ -49,14 +49,43 @@ class VersionsTest : UiTest() {
         assertEquals(listOf("Primeira"), v.titles())
     }
 
+    /** Its files cannot be in a version, so they are left alone. */
     @Test
-    fun whatCannotBeSavedStopsGoingBack() {
+    fun aRepositoryInsideStaysWhenGoingBack() {
         val v = started("main.ss" to "um")
         v.saveAll("Primeira")
         v.project.write("main.ss", "dois")
         GitEngine.create(v.project.file(v.project.createFolder("sub")).path)
+        v.project.createFile("sub/a.ss", "fica")
+        v.goBack(v.history().last())
+        assertEquals("um", v.project.read("main.ss"))
+        assertEquals("fica", v.project.read("sub/a.ss"))
+        assertEquals(listOf("sub/"), v.changes().map { it.path })
+    }
+
+    /** An imported project has versions before the app knows who is using it. */
+    @Test
+    fun goingBackWithoutAnAuthorChangesNothing() {
+        val v = started("main.ss" to "um")
+        v.saveAll("Primeira")
+        v.project.write("main.ss", "dois")
+        v.saveAll("Segunda")
+        assertTrue(File(store.files, "git-autor").delete())
         assertThrows(ProjectException::class.java) { v.goBack(v.history().last()) }
         assertEquals("dois", v.project.read("main.ss"))
+        assertEquals(listOf("Segunda", "Primeira"), v.titles())
+    }
+
+    @Test
+    fun aDeletedProjectCfgComesBackWhole() {
+        val v = started("main.ss" to "um")
+        val p = v.project
+        p.saveGameInfo(p.gameInfo().copy(packageName = "com.exemplo.jogo", versionCode = 7))
+        v.saveAll("Primeira")
+        assertTrue(p.file("project.cfg").delete())
+        v.discard("project.cfg")
+        assertEquals("com.exemplo.jogo", p.gameInfo().packageName)
+        assertEquals(7, p.gameInfo().versionCode)
     }
 
     @Test
