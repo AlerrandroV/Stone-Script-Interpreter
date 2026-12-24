@@ -117,6 +117,40 @@ class GameBuilderTest : UiTest() {
         assertEquals(Integer.toHexString(Color.RED), Integer.toHexString(seen.getPixel(54, 12)))
     }
 
+    /** The workflow plays this page in Chromium afterwards. */
+    @Test
+    fun buildsAWebPage() {
+        val p = project("Página & jogo", "main.ss" to "var u = import lib/util\n>`1,1,@u.n@\nstorage.Set(\"rodou\", 1)\n", "lib/util.ss" to "var n = 7\n")
+        val r = when (val made = builder.build(p, BuildTarget.WEB)) {
+            is BuildOutcome.Done -> made
+            is BuildOutcome.Failed -> throw AssertionError(made.message)
+        }
+        assertEquals("Pagina_jogo-1.0.html", r.file.name)
+        assertFalse(r.newKey)
+        assertFalse("a page is not signed", SigningKeys(context.filesDir).exists)
+        assertEquals("only APKs count versions", 0, p.gameInfo().versionCode)
+        val html = r.file.readText()
+        assertTrue(html.contains("<title>Página &amp; jogo</title>"))
+        assertFalse(html.contains("<script id=\"mindstone-game\" type=\"application/octet-stream\"></script>"))
+        r.file.copyTo(File(shots, "$prefix-pagina.html"), overwrite = true)
+        // One of each kind.
+        apk(p)
+        assertEquals(r.file, builder.last(p, BuildTarget.WEB))
+    }
+
+    @Test
+    fun webIsExplainedWithoutTheRuntime() {
+        val name = GameBuilder.webRuntime
+        try {
+            GameBuilder.webRuntime = "nada.html"
+            assertFalse(GameBuilder.canMakePages(context))
+            assertTrue(builder.build(project("P", "main.ss" to main), BuildTarget.WEB) is BuildOutcome.Failed)
+        } finally {
+            GameBuilder.webRuntime = name
+        }
+        assertTrue(GameBuilder.canMakePages(context))
+    }
+
     /** Two at the same time, as from the screen and the terminal, must not mix. */
     @Test
     fun aSecondBuildWaits() {

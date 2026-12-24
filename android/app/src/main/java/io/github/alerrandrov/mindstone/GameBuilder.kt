@@ -1,7 +1,9 @@
 package io.github.alerrandrov.mindstone
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 
 enum class BuildTarget(val extension: String) { APK("apk"), WEB("html") }
@@ -90,8 +92,8 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
         if (target == BuildTarget.APK) return File(app.applicationInfo.sourceDir)
         val page = File(aside, "base")
         try {
-            app.assets.open(WEB_RUNTIME).use { input -> page.outputStream().use { input.copyTo(it) } }
-        } catch (e: java.io.FileNotFoundException) {
+            app.assets.open(webRuntime).use { input -> page.outputStream().use { input.copyTo(it) } }
+        } catch (e: FileNotFoundException) {
             throw ProjectException("Este mindstone foi feito sem a base das páginas web")
         }
         return page
@@ -100,9 +102,12 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
     companion object {
         /** The signing key of all the games made here, in PEM, as on a PC. */
         const val KEY = "keys/android-key.pem"
-        private const val WEB_RUNTIME = "mindstone-web.html"
+
+        /** In the app's assets, unless it was built without it. Tests change it. */
+        @VisibleForTesting
+        internal var webRuntime = "mindstone-web.html"
         private val LOCK = Any()
 
-        fun canMakePages(context: Context) = WEB_RUNTIME in context.assets.list("").orEmpty()
+        fun canMakePages(context: Context) = webRuntime in context.assets.list("").orEmpty()
     }
 }

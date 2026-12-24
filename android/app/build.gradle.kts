@@ -32,6 +32,31 @@ val copyExamples = tasks.register<CopyExamples>("copyExamples") {
     examples.from(fileTree(rootDir.resolve("../examples")) { include("*.ss") })
 }
 
+// The base of the web pages the app makes from projects. It takes Emscripten
+// to build, so the app also builds without it, and then makes only APKs.
+// See android/README.md.
+abstract class CopyWebRuntime : DefaultTask() {
+    @get:InputFiles
+    abstract val page: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().asFile.resolve("mindstone-web.html")
+        target.delete()
+        page.files.singleOrNull { it.isFile }?.copyTo(target)
+    }
+}
+
+val chosenPage = providers.gradleProperty("mindstone.webRuntime").orNull?.let { rootDir.resolve(it) }
+if (chosenPage != null && !chosenPage.isFile) throw GradleException("mindstone.webRuntime: $chosenPage não existe")
+
+val copyWebRuntime = tasks.register<CopyWebRuntime>("copyWebRuntime") {
+    page.from(chosenPage ?: rootDir.resolve("../build-web/mindstone-web.html"))
+}
+
 android {
     namespace = "io.github.alerrandrov.mindstone"
     compileSdk = 36
@@ -118,5 +143,6 @@ dependencies {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyExamples, CopyExamples::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyWebRuntime, CopyWebRuntime::outputDir)
     }
 }

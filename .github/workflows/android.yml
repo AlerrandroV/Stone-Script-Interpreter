@@ -20,12 +20,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The interpreter in one HTML page, which goes inside the app to make web
+  # games. The same build as the web job of ci.yml, kept until its sources
+  # change. The cache of a pull request is never seen by main.
+  web-runtime:
+    name: web runtime
+    runs-on: ubuntu-24.04
+    env:
+      EMSDK_VERSION: "7.0.5"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/cache@v5
+        id: page
+        with:
+          path: build-web/mindstone-web.html
+          key: web-runtime-${{ env.EMSDK_VERSION }}-${{ hashFiles('CMakeLists.txt', 'src/**', 'include/**', 'web/**', 'third_party/**') }}
+
+      - name: Build the web runtime
+        if: steps.page.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web -j 4
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web-runtime
+          path: build-web/mindstone-web.html
+          if-no-files-found: error
+
   apk:
+    needs: web-runtime
     runs-on: ubuntu-24.04
     outputs:
       signed: ${{ steps.key.outputs.signed }}
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: web-runtime
+          path: build-web  # where android/app/build.gradle.kts looks
 
       - uses: actions/setup-java@v5
         with:
@@ -108,10 +147,12 @@ jobs:
 
   # Runs the UI tests (android/app/src/androidTest) on emulators: the
   # oldest supported Android, the first one with the Android 11+ inset code,
-  # and the target version. Then installs two games made with mindstone build. Screenshots, logcat and the test report are
-  # kept as artifacts even when a test fails.
+  # and the target version. Then installs two games made with mindstone build.
+  # Screenshots, logcat and the test report are kept as artifacts even when a
+  # test fails.
   emulator:
     name: emulator (API ${{ matrix.api }})
+    needs: web-runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -120,6 +161,11 @@ jobs:
         api: [24, 30, 36]
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: web-runtime
+          path: build-web  # where android/app/build.gradle.kts looks
 
       - uses: actions/setup-java@v5
         with:
@@ -210,6 +256,14 @@ jobs:
         run: |
           echo "::error::UI tests failed; see the emulator-api${{ matrix.api }} artifact"
           exit 1
+
+      # Made by the app on the emulator (GameBuilderTest).
+      - name: Play the web page in Chromium
+        run: |
+          cd tests/web
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node smoke.mjs ../../screenshots/api${{ matrix.api }}-pagina.html ../../screenshots/api${{ matrix.api }}-pagina.png
 
       - uses: actions/upload-artifact@v6
         if: always()
