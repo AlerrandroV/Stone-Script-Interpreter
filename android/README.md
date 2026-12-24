@@ -4,16 +4,65 @@ App com editor e interpretador de StoneScript. Ele usa o mesmo núcleo C++ do
 `mindstone` de terminal (via NDK/JNI), então os scripts se comportam igual nos
 dois.
 
-- **Lista de scripts**: criar, importar, renomear, duplicar, salvar cópia,
-  compartilhar e apagar. Os exemplos do repositório vêm instalados.
-- **Editor**: cores de sintaxe, números de linha, indentação automática,
+- **Projetos**: cada jogo é uma pasta com seus scripts, módulos, pacotes e
+  dados salvos. Dá para criar, renomear, duplicar, exportar e importar em
+  `.zip` e apagar. Os exemplos do repositório vêm como projetos.
+- **Arquivos** (☰): árvore com pastas, para criar, importar, renomear, mover,
+  duplicar, copiar para fora do app e apagar.
+- **Editor**: arquivos em abas, cores de sintaxe, números de linha, indentação automática,
   desfazer/refazer, barra com os símbolos difíceis de digitar no celular e
   verificação de erros enquanto você digita (toque na barra de status para ir
   ao erro).
 - **Jogo**: tela cheia, com teclado físico e controle (sem botões na tela).
   A orientação segue `config.orientation`.
-- **Console e terminal** (menu ⋮ da lista ou do editor), em duas abas. As
+- **Console e terminal** (menu ⋮ da lista ou do projeto), em duas abas. As
   duas sessões continuam abertas quando você sai da tela.
+- **Visual** Material 3, claro ou escuro como o sistema. No Android 12 ou mais
+  novo, as cores acompanham o papel de parede.
+
+## Projetos
+
+Dentro da área privada do app (`~` no terminal):
+
+| Pasta | O que tem |
+|---|---|
+| `projects/NOME/` | os arquivos do projeto, `project.cfg`, `packages.cfg` e `packages/` |
+| `saves/NOME/` | o que os scripts do projeto gravam com `storage` |
+| `packages/` | pacotes instalados com `mindstone pkg -g`, para todos os projetos |
+
+**Rodar** (▶) roda sempre o arquivo principal, mesmo com outro aberto. Ele fica
+em `project.cfg`:
+
+```
+main = main.ss
+```
+
+Sem essa linha vale o `main.ss` ou, se só houver um script na pasta do
+projeto, ele. Se houver vários, o app pergunta na primeira vez. Para trocar,
+segure o arquivo em ☰ e escolha **Usar como principal**. **Rodar este arquivo**,
+no menu ⋮, roda o script da aba atual.
+
+Módulos em pastas são importados pelo caminho: `import sons/Passos` ou
+`lua.Import("sons/mapa")`. Ao renomear ou mover um arquivo, o que ele salvou
+com `storage` vai junto, mas confira os `import` que o usam. Os arquivos de
+`packages/` abrem só para leitura, porque reinstalar um pacote desfaria as
+mudanças.
+
+### Exportar e importar
+
+**Exportar .zip** gera uma pasta com o nome do projeto e tudo o que há nele,
+inclusive os pacotes, mas sem os dados salvos do jogo. **Importar** aceita
+esse zip, um zip feito no PC ou um script solto, e sempre cria um projeto novo.
+Zips com mais de 5.000 arquivos ou 200 MB, ou com caminhos que saem da pasta,
+são recusados.
+
+**Desinstalar o app apaga todos os projetos.** Exporte os que quiser guardar.
+
+### Vindo de uma versão sem projetos
+
+Na primeira abertura, os scripts soltos viram o projeto **Meus scripts**, com
+os pacotes e tudo o que os jogos já tinham salvado. Nada é apagado. O que não
+for reconhecido em `storage/` fica onde está.
 
 ## Console
 
@@ -29,25 +78,30 @@ usam Lua com `lua.Run`, `lua.Eval` e `lua.Import` (veja o README principal).
 Quando um jogo rodado pelo app termina, o console mostra um resumo com os erros
 de execução que aconteceram (cada mensagem uma vez).
 
+O console vê os módulos e pacotes do projeto de onde foi aberto. Abrir em outro
+projeto o reinicia, com um aviso.
+
 ## Terminal
 
-É o shell do próprio Android (`/system/bin/sh`), aberto na pasta dos scripts
-(`~/scripts`, também em `$MINDSTONE_SCRIPTS`). Comandos como `ls`, `cat`, `cp`,
+É o shell do próprio Android (`/system/bin/sh`), aberto na pasta do projeto
+(`~/projects/NOME`, também em `$MINDSTONE_PROJECT`). Aberto pela lista, começa
+em `~/projects`. Ao vir de outro projeto, ele muda de pasta, a não ser que um
+comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, `cat`, `cp`,
 `mv`, `mkdir` e `grep` funcionam. Além deles:
 
 | Comando | O que faz |
 |---|---|
 | `mindstone run ARQUIVO` | roda o script como jogo |
 | `mindstone check ARQUIVO` | procura erros de sintaxe |
-| `mindstone edit ARQUIVO` | abre no editor (scripts de `~/scripts`) |
+| `mindstone edit ARQUIVO` | abre no editor (textos de qualquer projeto) |
 | `mindstone console` | vai para a aba do console |
 | `mindstone pkg …` | instala pacotes em `packages/` da pasta atual (veja o README principal) |
 | `mindstone version` | mostra a versão |
 | `clear` / `exit` | limpa a tela / reinicia o shell |
 
-Os pacotes instalados em `~/scripts/packages` funcionam nos scripts e no
-console com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
-valem para qualquer pasta. Por causa dos pacotes, o app pede a permissão de
+Os pacotes instalados na pasta do projeto funcionam nos scripts e no
+console dele com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
+valem para todos os projetos. Por causa dos pacotes, o app pede a permissão de
 internet. Os jogos gerados com `mindstone build` usam este app como base, então
 também vêm com essa permissão.
 
@@ -58,7 +112,7 @@ você digita vai para a entrada dele. O botão `^C` (ou Ctrl+C num teclado
 físico) interrompe o comando reiniciando o shell, na mesma pasta. ↑ e ↓ andam
 pelo histórico.
 
-Exemplos que vêm no app: `hello.ss`, `snake.ss` (cobrinha) e `cripta.ss`, um
+Exemplos que vêm no app: Hello, Snake (cobrinha) e Cripta, um
 tiro em primeira pessoa com corredores, três fases e monstros, feito todo em
 StoneScript. Na Cripta: analógico esquerdo anda, direito vira, R2 atira, L1
 corre, Share mostra o mapa e Options pausa. No teclado: WASD ou setas, Espaço
@@ -96,7 +150,7 @@ x = x + gamepad.lx * 2
 ```
 
 No editor, com teclado físico: Tab indenta, Ctrl+S salva, Ctrl+Z desfaz,
-Ctrl+Y ou Ctrl+Shift+Z refaz, Ctrl+R ou F5 roda o script.
+Ctrl+Y ou Ctrl+Shift+Z refaz, Ctrl+W fecha a aba, Ctrl+R ou F5 roda o projeto.
 
 ## Assinatura fixa (para atualizar sem desinstalar)
 
@@ -130,7 +184,7 @@ gh secret set MINDSTONE_KEYSTORE_PASSWORD
 
 Depois apague o `.base64.txt` e **faça backup do `.jks` e da senha**. Sem
 eles, não há como publicar atualizações: quem tem o app instalado teria que
-desinstalar (perdendo os scripts) para instalar a versão nova.
+desinstalar (perdendo os projetos que não exportou) para instalar a versão nova.
 
 Opcionais, só se você usar uma chave criada de outro jeito:
 `MINDSTONE_KEY_ALIAS` (padrão `mindstone`) e `MINDSTONE_KEY_PASSWORD`
@@ -181,11 +235,16 @@ export MINDSTONE_KEYSTORE_PASSWORD='sua senha'
 ## Testes de interface
 
 `app/src/androidTest` tem testes que usam o app de verdade com o UI
-Automator: lista de scripts, criação de script, editor (erro, desfazer, barra
-de símbolos, Tab, Ctrl+Z), jogos em paisagem e retrato, teclado e controle
+Automator: lista de projetos, atualização dos scripts antigos, importação,
+abas, árvore de arquivos, editor (erro, desfazer, barra de símbolos, Tab,
+Ctrl+Z), console e terminal, jogos em paisagem e retrato, teclado e controle
 (botão, analógico, Esc e PS), erros de execução e de sintaxe, `loc.Leave()`
 e a Cripta (desenho e controle). Eles conferem os pixels da tela para garantir
-que o jogo desenhou, e salvam uma captura de cada etapa.
+que o jogo desenhou, e salvam uma captura de cada etapa, com todas as telas em
+claro e escuro.
+
+As regras de projetos, arquivos, zip e cores têm testes que não precisam de
+aparelho (`app/src/test`): `./gradlew testDebugUnitTest`.
 
 O CI roda esses testes em emuladores com Android 7.0 (API 24), 11 (API 30) e
 16 (API 36). As capturas, o logcat e o relatório ficam em **Actions >
@@ -200,8 +259,10 @@ cd android
 
 ## Onde ficam os dados
 
-Os scripts e o `storage` ficam na área privada do app e entram no backup
-automático do Android. Use **Salvar cópia em…** para tirar um script do app.
+Os projetos e o que os jogos salvam ficam na área privada do app e entram no
+backup automático do Android, que guarda no máximo 25 MB por app. Use
+**Exportar .zip** para tirar um projeto do app, ou **Salvar cópia em…** para um
+arquivo.
 
 ## Jogos feitos com `mindstone build`
 
@@ -212,5 +273,6 @@ quando o arquivo existe, a `MainActivity` abre direto a `GameActivity` com
 ele, sem o editor. O arquivo `src/main/assets/mindstone-runtime.txt` marca
 os APKs que sabem fazer isso: o build recusa um APK sem ele.
 
-No CI, os emuladores também instalam um jogo gerado assim a partir do APK de
-depuração (`tools/test-game-apk.sh`) e conferem que ele roda.
+No CI, os emuladores também instalam dois jogos gerados assim a partir do APK de
+depuração, ao lado do MindStone (`tools/test-game-apk.sh`), e conferem que os
+dois rodam.
