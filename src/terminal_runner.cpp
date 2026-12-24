@@ -161,6 +161,12 @@ int run_in_terminal(Runtime& rt) {
         held.update(rt, now);
         if (term.take_resized()) renderer.invalidate();
 
+        if (rt.config().fit) {
+            int cols = 0, rows = 0;
+            term.size(cols, rows);
+            const int edge = rt.config().border ? 2 : 0;
+            rt.set_view(cols - edge, rows - edge - 1);  // the last row is the status bar
+        }
         rt.step();
 
         const RuntimeConfig& cfg = rt.config();

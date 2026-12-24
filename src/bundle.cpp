@@ -16,6 +16,7 @@
 #include "stone/crypto.hpp"
 #include "stone/diagnostic.hpp"
 #include "stone/lexer.hpp"
+#include "stone/natives.hpp"
 #include "stone/parser.hpp"
 #include "stone/source.hpp"
 
@@ -517,6 +518,52 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         }
     }
     if (failed) return 1;
+
+    // --add: texts for file.Read, looked for where file.Read looks, and kept
+    // under the name given here.
+    for (std::string name : opts.add) {
+        while (!name.empty() && name.back() == '/') name.pop_back();
+        if (!is_script_relative_path(name)) {
+            err << "mindstone build: --add " << name << ": use um caminho relativo à pasta do jogo ou de um -I\n";
+            return 2;
+        }
+        std::vector<fs::path> dirs = {main_dir, main_dir / "Stonescript", main_dir / "packages"};
+        for (const auto& p : opts.search_paths) dirs.push_back(fs::absolute(p, ec));
+        bool found = false;
+        for (const fs::path& dir : dirs) {
+            const fs::path at = dir / name;
+            std::vector<std::pair<std::string, fs::path>> files;
+            if (fs::is_regular_file(at, ec)) {
+                files.emplace_back(name, at);
+            } else if (fs::is_directory(at, ec)) {
+                for (fs::recursive_directory_iterator it(at, ec), end; !ec && it != end; it.increment(ec)) {
+                    if (it->path().filename().string().rfind('.', 0) == 0) {  // .git, .DS_Store
+                        if (it->is_directory()) it.disable_recursion_pending();
+                        continue;
+                    }
+                    if (it->is_regular_file()) {
+                        files.emplace_back(name + "/" + it->path().lexically_relative(at).generic_string(), it->path());
+                    }
+                }
+            } else {
+                continue;
+            }
+            for (const auto& [rel, disk] : files) {
+                std::string data;
+                if (!read_all(disk.string(), data)) {
+                    err << "mindstone build: não foi possível ler " << disk.string() << "\n";
+                    return 1;
+                }
+                bundle.files.emplace(rel, std::move(data));
+            }
+            found = true;
+            break;
+        }
+        if (!found) {
+            err << "mindstone build: --add " << name << ": não encontrado na pasta do jogo nem nas pastas de -I\n";
+            return 1;
+        }
+    }
     for (const auto& name : missing) {
         err << "aviso: o script importa '" << name << "', mas " << name
             << ".ss/.txt/.stone não foi encontrado; o jogo vai dar erro se chegar nessa linha\n";

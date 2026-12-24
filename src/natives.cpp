@@ -4,6 +4,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 
 #include "stone/color.hpp"
@@ -156,11 +159,8 @@ void register_math(Interpreter& in) {
 // ---------------------------------------------------------------- string
 
 std::string sub_glyphs(const std::string& s, std::size_t start, std::size_t count) {
-    auto off = utf8_offsets(s);
-    std::size_t n = off.size() - 1;
-    if (start > n) start = n;
-    std::size_t end = count > n - start ? n : start + count;
-    return s.substr(off[start], off[end] - off[start]);
+    const std::size_t from = utf8_offset(s, start);
+    return s.substr(from, count == std::string::npos ? count : utf8_offset(s, count, from) - from);
 }
 
 std::vector<std::string> split_by(const std::string& s, const std::vector<std::string>& seps, bool drop_empty) {
@@ -423,7 +423,67 @@ void register_storage(Interpreter& in) {
     in.set_global("storage", Value::object(s));
 }
 
+// ------------------------------------------------------------------ file
+
+// Text files next to the scripts, found in the folders import searches (or
+// among the files packed by `mindstone build --add`). Read only, and only
+// inside those folders.
+bool find_text_file(Interpreter& in, const std::string& name, std::string* text) {
+    for (const std::string& dir : in.search_dirs()) {
+        const std::string path = dir.empty() || dir.back() == '/' ? dir + name : dir + "/" + name;
+        if (in.options().files) {
+            const std::string prefix = Interpreter::kBundlePrefix;
+            auto it = in.options().files->find(path.rfind(prefix, 0) == 0 ? path.substr(prefix.size()) : path);
+            if (it == in.options().files->end()) continue;
+            if (text) *text = it->second;
+            return true;
+        }
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(path, ec)) continue;
+        if (!text) return true;
+        std::ifstream f(path, std::ios::binary);
+        if (!f) continue;
+        text->assign(std::istreambuf_iterator<char>(f), {});
+        return true;
+    }
+    return false;
+}
+
+std::string arg_file(Interpreter& in, const Value& v, const char* fn, SourceLoc loc) {
+    const std::string name = arg_text(in, v);
+    if (!is_script_relative_path(name)) {
+        in.fail(loc, std::string(fn) + ": '" + name + "' is not a path inside the script's folder");
+    }
+    return name;
+}
+
+void register_file(Interpreter& in) {
+    auto f = ns("file");
+    f->method("Read", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 1, 1, "file.Read", loc);
+        const std::string name = arg_file(in, a[0], "file.Read", loc);
+        std::string text;
+        if (!find_text_file(in, name, &text)) in.fail(loc, "file.Read: '" + name + "' not found");
+        // Line ends as in the scripts: a file saved on Windows reads the same.
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+        return Value::string(text);
+    });
+    f->method("Exists", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 1, 1, "file.Exists", loc);
+        return Value::boolean(find_text_file(in, arg_file(in, a[0], "file.Exists", loc), nullptr));
+    });
+    in.set_global("file", Value::object(f));
+}
+
 } // namespace
+
+bool is_script_relative_path(const std::string& path) {
+    if (path.empty() || path.front() == '/' || path.find_first_of("\\:") != std::string::npos) return false;
+    for (const std::string& part : split_by(path, {"/"}, false)) {
+        if (part.empty() || part == "." || part == "..") return false;
+    }
+    return true;
+}
 
 void register_stdlib(Interpreter& in) {
     register_lua(in);
@@ -452,6 +512,7 @@ void register_stdlib(Interpreter& in) {
     register_string(in);
     register_color(in);
     register_storage(in);
+    register_file(in);
 }
 
 } // namespace stone

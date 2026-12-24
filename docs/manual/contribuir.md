@@ -1,0 +1,79 @@
+# Como contribuir
+
+<!-- arte: contribuir 7 -->
+
+Relatos de erro, correções no manual, pacotes e código são bem-vindos em
+[github.com/AlerrandroV/Stone-Script-Interpreter](https://github.com/AlerrandroV/Stone-Script-Interpreter).
+
+## Preparar o ambiente
+
+No Linux, instale antes os cabeçalhos da janela:
+
+```sh
+sudo apt install cmake g++ libreadline-dev \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+  libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
+  wayland-protocols libegl1-mesa-dev libgles2-mesa-dev libdrm-dev \
+  libgbm-dev libudev-dev libdbus-1-dev libdecor-0-dev
+```
+
+```sh
+cmake -S . -B build
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+Sem a janela, `-DMINDSTONE_WINDOW=OFF` dispensa os cabeçalhos.
+
+## Testes
+
+Cada `tests/test_*.cpp` é um programa simples com `CHECK` e `CHECK_EQ`. O CI
+roda todos no Linux, macOS e Windows, com sanitizers e em outras arquiteturas.
+
+Um erro corrigido ganha um teste que falhava antes da correção.
+
+## O manual muda junto com o código
+
+As páginas ficam em `docs/manual/`. Toda mudança no código que altere o que o
+usuário vê atualiza o manual **no mesmo commit**. O teste `docs` ajuda e falha
+quando:
+
+- uma função nativa, um componente ou uma opção não aparece no manual;
+- um link ou uma âncora não existe;
+- um exemplo não compila, ou um exemplo `rodar` dá erro;
+- uma página não está no sumário (`docs/manual/README.md`).
+
+Os testes `site_*` abrem todas as páginas no site, em tela larga e de celular, e
+rodam as animações.
+
+### Escrever uma página
+
+É Markdown comum, que também se lê no GitHub. O site entende mais três coisas:
+
+| No arquivo | No site |
+|---|---|
+| ` ```stonescript rodar 40x8 ` | o exemplo roda logo abaixo, em 40 colunas por 8 linhas |
+| `<!-- arte: nome 7 -->` | a animação `site/arte/nome.ss`, com 7 linhas |
+| `<!-- jogo: snake 40x20 -->` | o jogo `examples/snake.ss` |
+
+Um trecho que não roda sozinho, porque importa um arquivo que o leitor não
+tem, usa ` ```stonescript trecho `. Sua sintaxe ainda é conferida.
+
+### Ver o site
+
+```sh
+cd site
+mindstone pkg --index ../registry/index.txt install
+mindstone --window -I ../docs -I ../examples main.ss
+```
+
+O site é publicado sozinho a cada push na `main`.
+
+## Publicar uma versão
+
+Uma tag `v*` faz o CI publicar os binários e o APK num Release:
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```

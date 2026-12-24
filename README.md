@@ -10,6 +10,10 @@ Projeto de fã, sem vínculo com a Martian Rex. Não inclui código nem assets d
 jogo. A implementação segue a especificação em [`docs/SPEC.md`](docs/SPEC.md),
 escrita a partir do manual público da linguagem.
 
+**Manual completo:** <https://alerrandrov.github.io/Stone-Script-Interpreter/>,
+um site cuja interface inteira é um programa em StoneScript. Os textos estão em
+[`docs/manual/`](docs/manual/README.md) e também se leem no GitHub.
+
 ## Instalação
 
 ```sh
@@ -354,7 +358,7 @@ em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-de
 
 - O estado de combate do jogo (`hp`, `foe`, `item`…) não existe fora do
   Stone Story. Scripts que dependem dele dão erro dizendo qual nome falta.
-- Ainda não implementados: `ui`, `music`, `ambient`, `BigNumber` e funções de
+- Ainda não implementados: `music`, `ambient`, `BigNumber` e funções de
   `key` como `key.Bind`.
 - Em terminais de Linux e macOS sem o protocolo de teclado do kitty, o momento
   em que uma tecla é solta é estimado (seção 15.3 da especificação).
@@ -369,5 +373,7 @@ em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-de
 - [x] Runtime com janela (SDL3) e `mindstone build` com app de macOS
 - [x] `mindstone build` com APK de Android assinado
 - [x] Runtime web (WebAssembly) e `mindstone build` com página HTML (web, iPhone, iPad)
-- [ ] `ui` e namespaces específicos do jogo
+- [x] `ui`, com rolagem, listas, tabelas e palcos
+- [x] Manual e site em StoneScript (`docs/manual/`, `site/`)
+- [ ] Namespaces específicos do jogo
 - [x] App para Android (`android/`)

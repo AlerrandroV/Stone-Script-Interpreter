@@ -170,7 +170,7 @@ jobs:
         run: cmake --build build -j 4
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build -j 4 --output-on-failure
 
   # The web runtime: the interpreter compiled to WebAssembly by Emscripten,
   # inside one HTML page (mindstone-web.html). A game page made from it runs

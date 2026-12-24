@@ -63,6 +63,7 @@ add_library(stone_core STATIC
   src/screen.cpp
   src/source.cpp
   src/storage.cpp
+  src/ui.cpp
   src/value.cpp
   src/zip.cpp
 )
@@ -177,9 +178,10 @@ install(TARGETS mindstone RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY examples/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mindstone/examples
         FILES_MATCHING PATTERN "*.ss")
 install(FILES README.md docs/SPEC.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(DIRECTORY docs/manual DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 enable_testing()
-foreach(t source lexer parser interpreter runtime)
+foreach(t source lexer parser interpreter runtime ui)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE stone_core)
   target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
@@ -197,6 +199,20 @@ add_executable(test_lua tests/test_lua.cpp)
 target_link_libraries(test_lua PRIVATE stone_core)
 target_compile_options(test_lua PRIVATE ${MINDSTONE_WARNINGS})
 add_test(NAME lua COMMAND test_lua)
+
+# The markdown package and the manual, checked against the interpreter.
+foreach(t markdown docs)
+  add_executable(test_${t} tests/test_${t}.cpp)
+  target_link_libraries(test_${t} PRIVATE stone_core)
+  target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
+  target_compile_definitions(test_${t} PRIVATE MINDSTONE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  add_test(NAME ${t} COMMAND test_${t})
+endforeach()
+# The site, on a wide screen and on a phone, and its animations.
+add_test(NAME site_wide COMMAND test_docs 160)
+add_test(NAME site_phone COMMAND test_docs 48)
+add_test(NAME site_art_wide COMMAND test_docs arte 92)
+add_test(NAME site_art_phone COMMAND test_docs arte 36)
 
 add_executable(test_packages tests/test_packages.cpp)
 target_link_libraries(test_packages PRIVATE stone_core)
@@ -230,6 +246,14 @@ set_tests_properties(bundle_build PROPERTIES FIXTURES_SETUP bundle PASS_REGULAR_
 add_test(NAME bundle_run COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} --no-storage --frames 3)
 set_tests_properties(bundle_run PROPERTIES FIXTURES_REQUIRED bundle WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
                      PASS_REGULAR_EXPRESSION "ok 42 ajudante 3 lua 5")
+# --add packs text files, and the game reads them from itself.
+add_test(NAME bundle_add_build
+         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/arquivos.ss --terminal --add textos
+                 -o ${CMAKE_BINARY_DIR}/bundle_add${CMAKE_EXECUTABLE_SUFFIX})
+set_tests_properties(bundle_add_build PROPERTIES FIXTURES_SETUP bundle_add)
+add_test(NAME bundle_add_run COMMAND ${CMAKE_BINARY_DIR}/bundle_add${CMAKE_EXECUTABLE_SUFFIX} --no-storage --frames 2)
+set_tests_properties(bundle_add_run PROPERTIES FIXTURES_REQUIRED bundle_add WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+                     PASS_REGULAR_EXPRESSION "um dois false")
 add_test(NAME bundle_rejects_script_args COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} outro.ss)
 set_tests_properties(bundle_rejects_script_args PROPERTIES FIXTURES_REQUIRED bundle WILL_FAIL TRUE)
 

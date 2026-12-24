@@ -66,6 +66,7 @@ struct BuildOptions {
     bool terminal = false;                  // the game runs in the terminal instead of a window
     bool app = false;                       // make a .app even for a runtime that is not macOS
     std::vector<std::string> search_paths;  // -I folders
+    std::vector<std::string> add;           // --add: files or folders for file.Read
     // Android (the runtime is the mindstone APK):
     std::string key;                        // PEM with the signing key and certificate
     std::string default_key;                // used without --key; created if missing

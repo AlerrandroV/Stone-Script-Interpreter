@@ -114,6 +114,24 @@ Interpreter::Interpreter(Host& host, Options options)
 Interpreter::~Interpreter() {
     // Extensions may hold script values (a Lua state does): drop them first.
     attachments_.clear();
+    // A script's functions and components point back to its instance, which
+    // keeps them in its variables: empty those, or nothing is ever freed.
+    for (const auto& weak : instances_) {
+        if (auto inst = weak.lock()) {
+            auto vars = std::move(inst->vars);
+            inst->vars.clear();
+        }
+    }
+}
+
+std::shared_ptr<ScriptInstance> Interpreter::make_instance(const std::shared_ptr<Module>& mod) {
+    if (instances_.size() >= 64 && instances_.size() == instances_.capacity()) {
+        instances_.erase(std::remove_if(instances_.begin(), instances_.end(), [](const auto& w) { return w.expired(); }),
+                         instances_.end());
+    }
+    auto inst = std::make_shared<ScriptInstance>(mod);
+    instances_.push_back(inst);
+    return inst;
 }
 
 namespace {
@@ -141,7 +159,7 @@ std::shared_ptr<ScriptInstance> Interpreter::load_main(const std::string& path, 
         mod->add_script(std::move(script));
         main_dir_ = bundle_dir(path);
         modules_[mod->path] = mod;
-        return std::make_shared<ScriptInstance>(mod);
+        return make_instance(mod);
     }
     std::error_code ec;
     fs::path abs = fs::absolute(path, ec);
@@ -150,7 +168,7 @@ std::shared_ptr<ScriptInstance> Interpreter::load_main(const std::string& path, 
     mod->add_script(std::move(script));
     main_dir_ = fs::path(mod->path).parent_path().string();
     modules_[mod->path] = mod;
-    return std::make_shared<ScriptInstance>(mod);
+    return make_instance(mod);
 }
 
 std::shared_ptr<ScriptInstance> Interpreter::make_console_instance() {
@@ -159,7 +177,7 @@ std::shared_ptr<ScriptInstance> Interpreter::make_console_instance() {
     mod->name = "console";
     std::error_code ec;
     main_dir_ = fs::current_path(ec).string();
-    return std::make_shared<ScriptInstance>(mod);
+    return make_instance(mod);
 }
 
 void Interpreter::run_frame(ScriptInstance& instance) {
@@ -210,6 +228,14 @@ const Module* Interpreter::current_module() const {
 
 ScriptInstance* Interpreter::current_instance() const {
     return frames_.empty() ? nullptr : frames_.back().instance;
+}
+
+std::vector<std::string> Interpreter::global_names() const {
+    std::vector<std::string> names;
+    for (const auto& kv : globals_) names.push_back(kv.first);
+    for (const auto& kv : dynamic_globals_) names.push_back(kv.first);
+    std::sort(names.begin(), names.end());
+    return names;
 }
 
 std::vector<std::string> Interpreter::search_dirs() const {
@@ -424,7 +450,7 @@ Interpreter::Flow Interpreter::exec(const Stmt& s) {
             return exec_for_each(static_cast<const ForEach&>(s));
         case StmtKind::Return: {
             const auto& r = static_cast<const ReturnStmt&>(s);
-            Value v = r.value ? eval(*r.value) : Value::null();
+            Value v = r.value ? eval_stored(*r.value) : Value::null();
             frame().result = std::move(v);
             return Flow::Return;
         }
@@ -437,7 +463,7 @@ Interpreter::Flow Interpreter::exec(const Stmt& s) {
             return Flow::Normal;
         case StmtKind::Assign: {
             const auto& a = static_cast<const AssignStmt&>(s);
-            assign(*a.target, eval(*a.value), s.loc);
+            assign(*a.target, eval_stored(*a.value), s.loc);
             return Flow::Normal;
         }
         case StmtKind::IncDec: {
@@ -475,13 +501,13 @@ Interpreter::Flow Interpreter::exec_if(const IfStmt& s) {
 
 void Interpreter::exec_var(const VarDecl& s) {
     if (frame().in_function) {
-        Value v = s.init ? eval(*s.init) : Value::null();
+        Value v = s.init ? eval_stored(*s.init) : Value::null();
         frame().scopes.front()[s.name] = std::move(v);
         return;
     }
     ScriptInstance* inst = frame().instance;
     if (inst->initialized.count(&s)) return;  // SPEC 6.1: only the first time
-    Value v = s.init ? eval(*s.init) : Value::null();
+    Value v = s.init ? eval_stored(*s.init) : Value::null();
     inst->vars[s.name] = std::move(v);
     inst->initialized.insert(&s);
 }
@@ -623,6 +649,19 @@ Value Interpreter::lookup(const Ident& e) {
     return Value::string(e.name);  // SPEC 2.7: an unknown word is its own text
 }
 
+// `time` and `key` are live objects. What a script keeps is their value now:
+// after `start = time`, `time - start` has to grow. Objects that are more
+// than their value, such as `loc`, stay as they are.
+Value Interpreter::eval_stored(const Expr& e) {
+    Value v = eval(e);
+    if (e.kind != ExprKind::Ident || !v.is_object()) return v;
+    const auto* host = dynamic_cast<const HostObject*>(v.as_object().get());
+    if (!host || !host->primitive_fn) return v;
+    Value now = host->primitive_fn();
+    const bool only_value = host->getters.empty() && host->methods.empty();
+    return now.is_int() || only_value ? now : v;
+}
+
 Value Interpreter::eval(const Expr& e) {
     switch (e.kind) {
         case ExprKind::Int:
@@ -641,7 +680,7 @@ Value Interpreter::eval(const Expr& e) {
             return Value::object(frame().instance->shared_from_this());
         case ExprKind::Array: {
             auto arr = std::make_shared<ArrayObject>();
-            for (const auto& el : static_cast<const ArrayLit&>(e).elements) arr->items.push_back(eval(*el));
+            for (const auto& el : static_cast<const ArrayLit&>(e).elements) arr->items.push_back(eval_stored(*el));
             return Value::object(arr);
         }
         case ExprKind::Unary: {
@@ -729,7 +768,7 @@ Value Interpreter::eval_call(const Call& c) {
     auto eval_args = [&] {
         std::vector<Value> args;
         args.reserve(c.args.size());
-        for (const auto& a : c.args) args.push_back(eval(*a));
+        for (const auto& a : c.args) args.push_back(eval_stored(*a));
         return args;
     };
 
@@ -871,7 +910,7 @@ std::shared_ptr<Module> Interpreter::load_module(const std::string& name, Source
 std::shared_ptr<ScriptInstance> Interpreter::import_module(const std::string& name, SourceLoc loc) {
     auto mod = load_module(name, loc);
     auto& inst = singletons_[mod->path];
-    if (!inst) inst = std::make_shared<ScriptInstance>(mod);
+    if (!inst) inst = make_instance(mod);
     if (running_imports_.count(mod->path)) fail(loc, "circular import of '" + name + "'");
     running_imports_.insert(mod->path);
     struct Done {
@@ -886,7 +925,7 @@ std::shared_ptr<ScriptInstance> Interpreter::import_module(const std::string& na
 
 std::shared_ptr<ScriptInstance> Interpreter::new_instance(const std::string& name, SourceLoc loc) {
     auto mod = load_module(name, loc);
-    auto inst = std::make_shared<ScriptInstance>(mod);
+    auto inst = make_instance(mod);
     if (call_depth_ >= kMaxCallDepth) fail(loc, "stack limit exceeded while creating '" + name + "'");
     struct Depth {
         int& d;

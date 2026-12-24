@@ -71,6 +71,17 @@ public:
     std::vector<unsigned char> pixels;
     int grid_w = 0, grid_h = 0, border = 0;
     double now = 0;
+    std::string web_path;
+    int view_w = 0, view_h = 0;
+
+    // Room on the page, in cells, border included.
+    void set_view(int w, int h) {
+        view_w = w;
+        view_h = h;
+        if (!rt) return;
+        const int edge = rt->config().border ? 2 : 0;
+        rt->set_view(w - edge, h - edge);
+    }
 
     bool start(const std::string& main, const std::string& name, const std::string& storage_dir, bool mobile) {
         load_errors.clear();
@@ -78,10 +89,13 @@ public:
         o.storage_dir = storage_dir;
         o.os = "Web";
         o.mobile = mobile;
+        o.web = true;
         o.files = std::make_shared<const std::map<std::string, std::string>>(files);
         try {
             rt = std::make_unique<Runtime>(o);
             rt->keys().set_precise(true);
+            rt->set_web_path(web_path);
+            if (view_w > 0) set_view(view_w, view_h);
             Diagnostics diags(main);
             if (!rt->load_text(Interpreter::kBundlePrefix + main, files.at(main), diags)) {
                 for (const auto& d : diags.items()) {
@@ -100,9 +114,14 @@ public:
         return true;
     }
 
-    // Draws the screen; true if the image changed size.
-    bool render() {
+    enum { kSame = 0, kDrawn = 1, kResized = 2 };
+    // Draws the screen, unless it is the same as the last one drawn.
+    int render() {
         const RuntimeConfig& cfg = rt->config();
+        const std::string extra = cfg.background + (cfg.border ? "|1|" : "|0|") + rt->last_error();
+        if (!pixels.empty() && extra == drawn_extra_ && rt->screen() == drawn_) return kSame;
+        drawn_ = rt->screen();
+        drawn_extra_ = extra;
         border = cfg.border ? 1 : 0;
         const Screen& screen = rt->screen();
         const int w = screen.width() + 2 * border, h = screen.height() + 2 * border;
@@ -169,7 +188,7 @@ public:
             fill(0, row * kCellH, static_cast<int>(text.size()) * kCellW, (row + 1) * kCellH, Rgb{120, 20, 20});
             for (std::size_t i = 0; i < text.size(); ++i) glyph(static_cast<int>(i), row, text[i], Rgb{255, 230, 230});
         }
-        return resized;
+        return resized ? kResized : kDrawn;
     }
 
     // Image pixels to a screen cell, clamped like the other runtimes.
@@ -267,6 +286,8 @@ public:
     }
 
 private:
+    Screen drawn_;
+    std::string drawn_extra_;
     std::array<std::set<std::string>, Keys::kCount> sources_;
     std::set<std::string> keys_down_;
     std::array<Pad, Runtime::kMaxGamepads> pads_{};
@@ -314,11 +335,13 @@ EMSCRIPTEN_KEEPALIVE void ms_step(double now) {
     game.rt->step();
 }
 
-EMSCRIPTEN_KEEPALIVE int ms_render() { return game.render() ? 1 : 0; }
+EMSCRIPTEN_KEEPALIVE int ms_render() { return game.render(); }
 EMSCRIPTEN_KEEPALIVE unsigned char* ms_pixels() { return game.pixels.data(); }
 EMSCRIPTEN_KEEPALIVE int ms_image_width() { return game.grid_w * stone::kCellW; }
 EMSCRIPTEN_KEEPALIVE int ms_image_height() { return game.grid_h * stone::kCellH; }
 EMSCRIPTEN_KEEPALIVE int ms_fps() { return std::max(1, game.rt->config().fps); }
+EMSCRIPTEN_KEEPALIVE int ms_fit() { return game.rt->config().fit ? game.rt->config().zoom : 0; }
+EMSCRIPTEN_KEEPALIVE void ms_set_view(int columns, int rows) { game.set_view(columns, rows); }
 EMSCRIPTEN_KEEPALIVE int ms_vertical() { return game.rt->config().orientation == "vertical" ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE int ms_quit() { return game.rt->quit_requested() ? 1 : 0; }
 
@@ -347,6 +370,29 @@ EMSCRIPTEN_KEEPALIVE void ms_pad_axis(int slot, int axis, float value, double no
     game.now = now;
     game.pad_axis(slot, axis, value);
 }
+
+// What the script asked of the page (Runtime::take_requests): pairs of kind
+// and text, each ended by U+0001.
+EMSCRIPTEN_KEEPALIVE const char* ms_requests() {
+    stone::text_result.clear();
+    for (const auto& [kind, text] : game.rt->take_requests()) stone::text_result += kind + "\x01" + text + "\x01";
+    return stone::text_result.c_str();
+}
+
+EMSCRIPTEN_KEEPALIVE void ms_set_path(const char* path) {
+    game.web_path = path;
+    if (game.rt) game.rt->set_web_path(path);
+}
+
+// What is under the pointer: 0 nothing, 1 something to click, 2 a text field.
+EMSCRIPTEN_KEEPALIVE int ms_target(double px, double py) {
+    int x, y;
+    game.cell(px, py, x, y);
+    return game.rt->ui().input_at(x, y) ? 2 : game.rt->ui().clickable_at(x, y) ? 1 : 0;
+}
+
+// 1 while a text field has the keyboard.
+EMSCRIPTEN_KEEPALIVE int ms_field() { return game.rt->ui().field_focused() ? 1 : 0; }
 
 // x and y are in image pixels (see ms_image_width).
 EMSCRIPTEN_KEEPALIVE void ms_touch(int action, int slot, double px, double py) {
