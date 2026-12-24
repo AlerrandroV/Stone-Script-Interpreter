@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<!-- mindstone-web-runtime-v1
+  The web runtime of mindstone: the interpreter (WebAssembly, inlined below)
+  and the page that shows a game. `mindstone build jogo.ss --runtime
+  mindstone-web.html` writes the game into the mindstone-game script tag and
+  its name into the title. Without a game, the page opens scripts from disk.
+  Font: GNU Unifont, SIL Open Font License 1.1 (third_party/unifont). -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>mindstone</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="mindstone">
+<meta name="theme-color" content="#000000">
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #000; color: #ccc;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #screen { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
+  #panel {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: 24px; box-sizing: border-box;
+    font: 16px/1.5 ui-monospace, Menlo, Consolas, monospace; text-align: center;
+  }
+  #panel[hidden], #fullscreen[hidden] { display: none; }
+  #panel h1 { margin: 0; font-size: 22px; color: #eee; }
+  #panel pre { margin: 0; max-width: 90vw; max-height: 50vh; overflow: auto; white-space: pre-wrap; text-align: left; color: #f99; }
+  .button {
+    font: inherit; color: #eee; background: #222; border: 1px solid #666; padding: 10px 18px; cursor: pointer;
+  }
+  .button:hover { background: #333; }
+  #fullscreen {
+    position: absolute; top: 6px; right: 6px; padding: 4px 9px; opacity: 0.35; font-size: 18px;
+  }
+  #fullscreen:hover { opacity: 0.9; }
+  body.dragging #panel { outline: 2px dashed #888; outline-offset: -12px; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="8" height="16" tabindex="0"></canvas>
+<div id="panel"><h1 id="heading">mindstone</h1><p id="message">carregando…</p><pre id="details"></pre><div id="actions"></div></div>
+<button id="fullscreen" class="button" title="Tela cheia" hidden>⛶</button>
+<script id="mindstone-game" type="application/octet-stream"></script>
+<script>/*@MINDSTONE_ENGINE@*/</script>
+<script>
+"use strict";
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("screen"), ctx = canvas.getContext("2d");
+  const panel = $("panel"), fullscreenButton = $("fullscreen");
+
+  function show(heading, message, details, buttons) {
+    $("heading").textContent = heading;
+    $("message").textContent = message || "";
+    $("details").textContent = details || "";
+    const actions = $("actions");
+    actions.replaceChildren(...(buttons || []));
+    panel.hidden = false;
+  }
+  function button(text, onclick) {
+    const b = document.createElement("button");
+    b.className = "button";
+    b.textContent = text;
+    b.onclick = onclick;
+    return b;
+  }
+
+  let M;
+  try {
+    M = await createMindstone();
+  } catch (e) {
+    show("mindstone", "Este navegador não conseguiu rodar o mindstone (WebAssembly).", String(e));
+    return;
+  }
+  const str = (p) => M.UTF8ToString(p);
+  // Calls an export with string arguments converted to C strings.
+  function withStrings(strings, fn) {
+    const ptrs = strings.map((s) => M.stringToNewUTF8(String(s)));
+    try { return fn(...ptrs); } finally { ptrs.forEach((p) => M._free(p)); }
+  }
+
+  // ------------------------------------------------------------ storage
+  // The game's `storage` lives in IndexedDB (through Emscripten's IDBFS),
+  // so it survives reloads. Without IndexedDB it lasts only for the visit.
+  const FS = M.FS;
+  let persistent = false, syncing = false, lastSync = 0;
+  async function mountStorage() {
+    try {
+      FS.mkdir("/storage");
+      FS.mount(M.IDBFS, {}, "/storage");
+      await new Promise((ok, fail) => FS.syncfs(true, (e) => (e ? fail(e) : ok())));
+      persistent = true;
+    } catch (e) {
+      console.warn("mindstone: storage só durante esta visita", e);
+    }
+  }
+  function save(now) {
+    if (!persistent || syncing) return;
+    const t = performance.now();
+    if (!now && t - lastSync < 2000) return;
+    lastSync = t;
+    syncing = true;
+    FS.syncfs(false, () => { syncing = false; });
+  }
+
+  // ------------------------------------------------------------ screen
+  let image = null;
+  function layout() {
+    const vw = window.innerWidth, vh = window.innerHeight, dpr = window.devicePixelRatio || 1;
+    const w = canvas.width, h = canvas.height;
+    const fit = Math.min((vw * dpr) / w, (vh * dpr) / h);
+    // Whole multiples keep every font pixel the same size, unless that
+    // leaves a big empty frame (same rule as the window runtime).
+    const whole = Math.floor(fit);
+    const scale = (whole >= 1 && whole >= fit * 0.85 ? whole : fit) / dpr;
+    canvas.style.width = w * scale + "px";
+    canvas.style.height = h * scale + "px";
+    canvas.style.left = Math.floor((vw - w * scale) / 2) + "px";
+    canvas.style.top = Math.floor((vh - h * scale) / 2) + "px";
+    canvas.style.imageRendering = scale * dpr >= 1 ? "pixelated" : "auto";
+  }
+  window.addEventListener("resize", layout);
+
+  function draw() {
+    const resized = M._ms_render();
+    const w = M._ms_image_width(), h = M._ms_image_height();
+    if (resized || !image) {
+      canvas.width = w;
+      canvas.height = h;
+      image = ctx.createImageData(w, h);
+      layout();
+    }
+    const at = M._ms_pixels();
+    image.data.set(M.HEAPU8.subarray(at, at + w * h * 4));
+    ctx.putImageData(image, 0, 0);
+    const title = str(M._ms_title());
+    if (title && title !== document.title) document.title = title;
+  }
+
+  // Image pixels under a pointer.
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * canvas.width, ((e.clientY - r.top) / r.height) * canvas.height];
+  }
+
+  // ------------------------------------------------------------ input
+  const now = () => performance.now() / 1000;
+  const named = {
+    Enter: "enter", Escape: "escape", Tab: "tab", Backspace: "backspace", Delete: "delete", Insert: "insert",
+    Home: "home", End: "end", PageUp: "pageup", PageDown: "pagedown", ArrowUp: "up", ArrowDown: "down",
+    ArrowLeft: "left", ArrowRight: "right", " ": "space", Shift: "shift", Control: "ctrl", Alt: "alt",
+  };
+  function keyName(e) {
+    if (/^Numpad[0-9]$/.test(e.code)) return e.code.toLowerCase();
+    if (named[e.key]) return named[e.key];
+    if (/^F([1-9]|1[0-2])$/.test(e.key)) return e.key.toLowerCase();
+    if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
+    return [...e.key].length === 1 ? e.key.toLowerCase() : "";
+  }
+  const keysDown = new Map();  // code -> name given at keydown, so keyup matches it
+  function onKey(e, down) {
+    if (e.ctrlKey || e.metaKey || /^F(5|11|12)$/.test(e.key)) return;  // browser shortcuts
+    e.preventDefault();
+    let name = keysDown.get(e.code);
+    if (down && name === undefined) {
+      name = keyName(e);
+      keysDown.set(e.code, name);
+    } else if (!down) {
+      keysDown.delete(e.code);
+      if (name === undefined) name = keyName(e);
+    }
+    withStrings([name || "", e.code], (n, c) => M._ms_key(n, c, down ? 1 : 0, e.repeat ? 1 : 0, now()));
+    if (down && [...e.key].length === 1 && !e.altKey) withStrings([e.key], (t) => M._ms_text(t));
+  }
+
+  const fingers = new Map();  // pointerId -> touch slot
+  let mouseLeft = false;
+  function freeSlot() {
+    const used = new Set(fingers.values());
+    if (mouseLeft) used.add(0);
+    for (let s = 0; s < 10; s++) if (!used.has(s)) return s;
+    return -1;
+  }
+  const mouseButtons = ["left", "middle", "right"];
+  function onPointer(e, kind) {
+    e.preventDefault();
+    const [x, y] = point(e);
+    if (e.pointerType === "mouse") {
+      M._ms_mouse_move(x, y);
+      const name = mouseButtons[e.button];
+      if (kind === "down" && name) {
+        canvas.setPointerCapture(e.pointerId);
+        withStrings([name], (n) => M._ms_mouse_button(n, 1));
+        if (name === "left") { mouseLeft = true; M._ms_touch(0, 0, x, y); }
+      } else if (kind === "up" && name) {
+        withStrings([name], (n) => M._ms_mouse_button(n, 0));
+        if (name === "left" && mouseLeft) { mouseLeft = false; M._ms_touch(2, 0, x, y); }
+      } else if (kind === "move" && mouseLeft) {
+        M._ms_touch(1, 0, x, y);
+      }
+      return;
+    }
+    if (kind === "down") {
+      const slot = freeSlot();
+      if (slot < 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, slot);
+      M._ms_touch(0, slot, x, y);
+      return;
+    }
+    const slot = fingers.get(e.pointerId);
+    if (slot === undefined) return;
+    if (kind === "move") {
+      M._ms_touch(1, slot, x, y);
+    } else {
+      M._ms_touch(2, slot, x, y);
+      fingers.delete(e.pointerId);
+    }
+  }
+
+  function releaseAll() {
+    keysDown.clear();
+    fingers.clear();
+    mouseLeft = false;
+    M._ms_release_all();
+  }
+
+  // Gamepads: the Gamepad API's standard layout, polled every frame.
+  const padButtons = ["a", "b", "x", "y", "l1", "r1", null, null, "select", "start", "l3", "r3",
+                      "up", "down", "left", "right", "home"];
+  const pads = [null, null, null, null];  // slot -> {index, buttons, axes}
+  function pollPads() {
+    const list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
+    const t = now();
+    for (let s = 0; s < pads.length; s++) {
+      const p = pads[s];
+      if (p && !(list[p.index] && list[p.index].connected)) {
+        withStrings([""], (n) => M._ms_pad_connected(s, 0, n));
+        pads[s] = null;
+      }
+    }
+    for (const g of list) {
+      if (!g || !g.connected) continue;
+      let s = pads.findIndex((p) => p && p.index === g.index);
+      if (s < 0) {
+        s = pads.indexOf(null);
+        if (s < 0) continue;
+        pads[s] = { index: g.index, buttons: [], axes: [] };
+        withStrings([g.id], (n) => M._ms_pad_connected(s, 1, n));
+      }
+      const p = pads[s];
+      padButtons.forEach((name, i) => {
+        if (!name) return;
+        const down = !!(g.buttons[i] && g.buttons[i].pressed);
+        if (down === !!p.buttons[i]) return;
+        p.buttons[i] = down;
+        withStrings([name], (n) => M._ms_pad_button(s, n, down ? 1 : 0, t));
+      });
+      const value = (i) => (g.buttons[i] ? g.buttons[i].value : 0);
+      [g.axes[0] || 0, g.axes[1] || 0, g.axes[2] || 0, g.axes[3] || 0, value(6), value(7)].forEach((v, i) => {
+        if (p.axes[i] !== undefined && Math.abs(v - p.axes[i]) < 0.01) return;
+        p.axes[i] = v;
+        M._ms_pad_axis(s, i, v, t);
+      });
+    }
+  }
+
+  function listenInput() {
+    window.addEventListener("keydown", (e) => onKey(e, true));
+    window.addEventListener("keyup", (e) => onKey(e, false));
+    canvas.addEventListener("pointerdown", (e) => onPointer(e, "down"));
+    canvas.addEventListener("pointermove", (e) => onPointer(e, "move"));
+    canvas.addEventListener("pointerup", (e) => onPointer(e, "up"));
+    canvas.addEventListener("pointercancel", (e) => onPointer(e, "up"));
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (!e.deltaY) return;
+      const steps = Math.max(1, Math.round(Math.abs(e.deltaY) / (e.deltaMode === 0 ? 100 : 1)));
+      M._ms_mouse_wheel(e.deltaY < 0 ? steps : -steps);
+    }, { passive: false });
+    document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { releaseAll(); save(true); }
+    });
+    window.addEventListener("pagehide", () => save(true));
+  }
+
+  // ------------------------------------------------------------ running
+  let next = 0;
+  function frame(t) {
+    pollPads();
+    const step = 1000 / M._ms_fps();
+    if (!next) next = t;
+    let steps = 0;
+    while (t >= next && steps < 4) {
+      M._ms_step(t / 1000);
+      next += step;
+      steps++;
+    }
+    if (t - next > 250) next = t;  // after a pause, no burst of frames to catch up
+    if (steps) {
+      draw();
+      save(false);
+    }
+    if (M._ms_quit()) {
+      save(true);
+      show(document.title, "Fim de jogo.", "", [button("Jogar de novo", () => location.reload())]);
+      return;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function setIcon(name) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 180;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, 180, 180);
+    g.fillStyle = "#9f9";
+    g.font = "bold 110px ui-monospace, Menlo, monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(([...name.trim()][0] || "m").toUpperCase(), 90, 96);
+    for (const rel of ["icon", "apple-touch-icon"]) {
+      const link = document.createElement("link");
+      link.rel = rel;
+      link.href = c.toDataURL("image/png");
+      document.head.appendChild(link);
+    }
+  }
+
+  function setupFullscreen() {
+    const el = document.documentElement;
+    if (!el.requestFullscreen) return;
+    fullscreenButton.hidden = false;
+    fullscreenButton.onclick = async () => {
+      try {
+        await el.requestFullscreen();
+        await screen.orientation.lock(M._ms_vertical() ? "portrait" : "landscape");
+      } catch (e) { /* not every browser locks the orientation */ }
+      canvas.focus();
+    };
+    document.addEventListener("fullscreenchange", () => { fullscreenButton.hidden = !!document.fullscreenElement; });
+  }
+
+  async function start(main, name) {
+    show(name, "carregando…");
+    await mountStorage();
+    const id = name.replace(/[^A-Za-z0-9._-]/g, "_") || "jogo";
+    const mobile = window.matchMedia("(pointer: coarse)").matches ? 1 : 0;
+    const ok = withStrings([main, name, "/storage/" + id], (a, b, c) => M._ms_start(a, b, c, mobile));
+    if (!ok) {
+      show(name, "O jogo tem erros:", str(M._ms_errors()));
+      return;
+    }
+    setIcon(name);
+    panel.hidden = true;
+    listenInput();
+    setupFullscreen();
+    canvas.focus();
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // Without a game: open scripts from disk (several at once for imports).
+  function pickScripts() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = ".ss,.txt,.stone";
+    input.onchange = () => open(Array.from(input.files));
+    show("mindstone", "Abra um script StoneScript (.ss) para jogar, ou arraste para cá. " +
+         "Para um jogo com import, abra todos os arquivos dele juntos.", "",
+         [button("Abrir script…", () => input.click())]);
+    window.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("dragging"); });
+    window.addEventListener("dragleave", () => document.body.classList.remove("dragging"));
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      document.body.classList.remove("dragging");
+      open(Array.from(e.dataTransfer.files));
+    });
+    async function open(files) {
+      const scripts = files.filter((f) => /\.(ss|txt|stone)$/i.test(f.name));
+      if (!scripts.length) return;
+      for (const f of scripts) {
+        const text = await f.text();
+        withStrings([f.name, text], (n, t) => M._ms_add_file(n, t));
+      }
+      const main = (scripts.find((f) => /^main\./i.test(f.name)) || scripts[0]).name;
+      start(main, main.replace(/\.[^.]*$/, ""));
+    }
+  }
+
+  const embedded = $("mindstone-game").textContent.trim();
+  if (!embedded) {
+    pickScripts();
+    return;
+  }
+  const bytes = Uint8Array.from(atob(embedded), (c) => c.charCodeAt(0));
+  const ptr = M._malloc(bytes.length);
+  M.HEAPU8.set(bytes, ptr);
+  const info = str(M._ms_add_bundle(ptr, bytes.length));
+  M._free(ptr);
+  if (!info) {
+    show("mindstone", "Não foi possível abrir o jogo.", str(M._ms_errors()));
+    return;
+  }
+  const [name, main] = info.split("\n");
+  start(main, name);
+})();
+</script>
+</body>
+</html>

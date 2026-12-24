@@ -172,11 +172,58 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  # The web runtime: the interpreter compiled to WebAssembly by Emscripten,
+  # inside one HTML page (mindstone-web.html). A game page made from it runs
+  # in Chromium, and must save to IndexedDB as tests/bundle asks.
+  web:
+    name: web (WebAssembly)
+    runs-on: ubuntu-24.04
+    env:
+      EMSDK_VERSION: "7.0.5"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build the web runtime
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web -j 4
+          cp build-web/mindstone-web.html mindstone-web.html
+          ls -l mindstone-web.html
+
+      - name: Build a game page and play it in Chromium
+        run: |
+          cmake -S . -B build-host -DMINDSTONE_WINDOW=OFF
+          cmake --build build-host -j 4 --target mindstone
+          build-host/mindstone build tests/bundle/main.ss --name "Teste Web" --runtime mindstone-web.html -o game.html
+          cd tests/web
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node smoke.mjs ../../game.html ../../web-game.png
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mindstone-web
+          path: mindstone-web.html
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: web-game-screenshot
+          path: web-game.png
+          if-no-files-found: warn
+
   # Tags only: publish every package, plus SHA256SUMS, as a GitHub Release.
   release:
     name: publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [native, windows, emulated, sanitizers]
+    needs: [native, windows, emulated, sanitizers, web]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -190,7 +237,7 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: |
-          sha256sum mindstone-*.tar.gz mindstone-*.zip > SHA256SUMS
+          sha256sum mindstone-*.tar.gz mindstone-*.zip mindstone-web.html > SHA256SUMS
           cat SHA256SUMS
 
       # The Android workflow may create the release first and add the APK;

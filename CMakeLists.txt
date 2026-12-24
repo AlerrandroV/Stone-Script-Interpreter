@@ -22,6 +22,13 @@ endif()
 # OFF builds only the portable core (the Android app uses this).
 option(MINDSTONE_BUILD_CLI "Build the mindstone command-line tool and the tests" ON)
 
+# With Emscripten (emcmake cmake), the web runtime instead: see web/.
+if(EMSCRIPTEN)
+  add_compile_options(-fwasm-exceptions)
+  add_link_options(-fwasm-exceptions)
+  set(MINDSTONE_BUILD_CLI OFF)
+endif()
+
 # The language and the frame-based runtime: no terminal, no readline.
 add_library(stone_core STATIC
   src/ast_dump.cpp
@@ -41,6 +48,25 @@ add_library(stone_core STATIC
 target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(stone_core PRIVATE ${MINDSTONE_WARNINGS})
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# mindstone-web.html: the interpreter as WebAssembly inside one HTML page,
+# the runtime `mindstone build` puts web games in.
+if(EMSCRIPTEN)
+  add_executable(mindstone_web src/web_runner.cpp)
+  target_link_libraries(mindstone_web PRIVATE stone_core)
+  target_compile_options(mindstone_web PRIVATE ${MINDSTONE_WARNINGS})
+  target_link_options(mindstone_web PRIVATE
+    -sMODULARIZE=1 -sEXPORT_NAME=createMindstone -sSINGLE_FILE=1 -sSINGLE_FILE_BINARY_ENCODE=0 -sENVIRONMENT=web
+    -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=1 -lidbfs.js
+    "-sEXPORTED_FUNCTIONS=_malloc,_free"
+    "-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,UTF8ToString,stringToNewUTF8,HEAPU8")
+  add_custom_command(TARGET mindstone_web POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -DJS=$<TARGET_FILE:mindstone_web> -DSHELL=${CMAKE_SOURCE_DIR}/web/shell.html
+            -DOUT=${CMAKE_BINARY_DIR}/mindstone-web.html -P ${CMAKE_SOURCE_DIR}/web/assemble.cmake
+    COMMENT "mindstone-web.html")
+  set_property(TARGET mindstone_web APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
+  return()
+endif()
 
 if(NOT MINDSTONE_BUILD_CLI)
   return()
@@ -194,6 +220,18 @@ add_test(NAME bundle_apk_bad_package
          COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --package jogo --key nenhuma.pem
                  --runtime ${CMAKE_SOURCE_DIR}/tests/android/runtime.apk -o ${CMAKE_BINARY_DIR}/bad.apk)
 set_tests_properties(bundle_apk_bad_package PROPERTIES WILL_FAIL TRUE)
+
+# A web page from a stand-in for mindstone-web.html (tests/web): the game is
+# written into the page; CI runs the real page in a browser.
+add_test(NAME bundle_web_build
+         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste <Web>"
+                 --runtime ${CMAKE_SOURCE_DIR}/tests/web/stub.html -o ${CMAKE_BINARY_DIR}/bundle_game.html)
+set_tests_properties(bundle_web_build PROPERTIES FIXTURES_SETUP bundle_web
+                     PASS_REGULAR_EXPRESSION "Página web \"Teste <Web>\"")
+add_test(NAME bundle_web_title
+         COMMAND ${CMAKE_COMMAND} -DFILE=${CMAKE_BINARY_DIR}/bundle_game.html
+                 "-DEXPECT=<title>Teste &lt;Web&gt;</title>" -P ${CMAKE_SOURCE_DIR}/tests/web/expect.cmake)
+set_tests_properties(bundle_web_title PROPERTIES FIXTURES_REQUIRED bundle_web)
 
 # The window runtime, drawn without a display or GPU by SDL's dummy
 # driver and software renderer.

@@ -963,6 +963,13 @@ scripts, com o caminho relativo à pasta do script principal.
   primeiro uso: RSA de 2048 bits, certificado autoassinado `CN=mindstone`
   válido por 50 anos, arquivo legível só pelo dono.
 
+- **Página web:** se o runtime é o `mindstone-web.html` (uma página que
+  começa com `<!DOCTYPE html` e tem o comentário `mindstone-web-runtime-v1`
+  no início), o build gera outra página: o pacote, em base64, vai dentro de
+  `<script id="mindstone-game" type="application/octet-stream">`, e o nome
+  do jogo vai no `<title>` e no `apple-mobile-web-app-title`. Veja a seção
+  15.11.
+
 ### 15.10 Janela
 
 Com `--window`, e por padrão nos jogos empacotados, o runtime abre uma janela
@@ -991,6 +998,37 @@ onde ela aparece:
 
 ---
 
+
+### 15.11 Web
+
+O runtime web é o interpretador compilado para WebAssembly (Emscripten) e
+embutido, junto com a página que o mostra, num arquivo só:
+`mindstone-web.html`. O jogo roda no navegador, sem servidor (abre também
+por `file://`).
+
+- **Desenho:** o mesmo da janela (seção 15.10), feito pelo WebAssembly numa
+  imagem RGBA que a página mostra num `<canvas>`, ampliada pela mesma regra
+  de escala.
+- **Tempo:** a página chama um frame a cada `1/config.fps` segundos, no
+  `requestAnimationFrame`, no máximo 4 por quadro da tela. Depois de uma
+  pausa (aba em segundo plano), não tenta recuperar os frames perdidos.
+- **Entrada:** teclado (`KeyboardEvent`; as ações de `key` usam a posição
+  da tecla, `code`, então WASD funciona em qualquer layout), texto digitado,
+  mouse (o botão esquerdo também é o dedo 0), toques (Pointer Events, nos
+  slots livres) e até 4 controles pela Gamepad API, no layout padrão, com os
+  nomes da seção 15.6. Ao perder o foco, tudo é solto. Esc não sai do jogo:
+  chega ao script como a tecla `escape`.
+- **Storage:** em `/storage/NOME/` num sistema de arquivos do Emscripten
+  guardado no IndexedDB do navegador, gravado a cada 2 segundos de jogo e
+  quando a página some. Sem IndexedDB, dura só a visita.
+- **`sys`:** `sys.os` é `"Web"`; `sys.isMobile` é `true` quando a tela de
+  toque é a entrada principal (`pointer: coarse`).
+- **Fim:** quando o jogo pede para sair, a página mostra "Fim de jogo" e um
+  botão para jogar de novo.
+- **Sem jogo:** a página pede scripts do disco (ou arrastados para ela) e
+  roda o `main.*` entre eles, ou o primeiro.
+- **iPhone e iPad:** a página traz as metatags de app web (tela cheia ao ser
+  adicionada à Tela de Início, ícone gerado com a inicial do nome).
 ## 16. Estado atual da implementação
 
 | Parte | Estado |
@@ -1002,8 +1040,9 @@ onde ela aparece:
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | Toque na tela (seção 15.7) | Implementado no Android |
 | Mouse (seção 15.8) | Implementado no terminal e no Android |
-| Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows, Android com APK assinado) |
+| Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows, Android com APK assinado, web) |
 | Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
+| Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

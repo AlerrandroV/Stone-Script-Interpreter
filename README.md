@@ -167,7 +167,9 @@ o arquivo; não precisa instalar o `mindstone` nem ter os scripts. O jogo abre
 numa **janela** própria (com teclado, mouse, toque e controle), ou no terminal
 se não houver display; com `--terminal`, abre sempre no terminal. Para macOS,
 o build gera um app (`Nome.app`) que abre com dois cliques no Finder. Com o
-APK do MindStone como runtime, gera um app Android ([abaixo](#android)).
+APK do MindStone como runtime, gera um app Android ([abaixo](#android)); com
+o runtime web, uma página que roda no navegador, inclusive no iPhone
+([abaixo](#web-iphone-e-ipad)).
 
 ```sh
 ./build/mindstone build examples/cripta.ss              # gera examples/cripta
@@ -198,6 +200,34 @@ O app de macOS não é assinado com um Developer ID. Se o macOS recusar um app
 baixado da internet, abra com o botão direito → Abrir, ou rode
 `xattr -dr com.apple.quarantine Nome.app`. Para distribuir sem esse aviso,
 assine e notarize o app com a sua conta da Apple (`codesign` e `notarytool`).
+
+### Web, iPhone e iPad
+
+Com o runtime web (`mindstone-web.html`, do Release ou dos artifacts do CI)
+o build gera **uma página HTML** com o jogo, que abre em qualquer navegador
+atual: no computador, no Android e no iPhone/iPad. É um arquivo só, sem
+servidor: abre com dois cliques, e serve para mandar a alguém ou hospedar
+(GitHub Pages, itch.io como "HTML", qualquer site).
+
+```sh
+./build/mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-web.html
+# gera jogo.html
+```
+
+- **Controles:** teclado, mouse, toque (vários dedos) e controles pela
+  Gamepad API, com os mesmos nomes da janela e do Android.
+- **Storage:** fica no navegador (IndexedDB), separado por jogo; some se o
+  usuário apagar os dados do site.
+- **iPhone e iPad:** não há app nativo (instalar um app de iOS fora da App
+  Store exige uma conta paga de desenvolvedor da Apple). Hospede a página
+  num site `https`, abra no Safari e use Compartilhar → **Adicionar à Tela
+  de Início**: o jogo ganha ícone e abre em tela cheia, como um app.
+- Aberto sem jogo, o `mindstone-web.html` pede um script `.ss` do disco e o
+  roda (para jogos com `import`, abra todos os arquivos juntos).
+
+Para compilar o runtime web, instale o [Emscripten](https://emscripten.org)
+e rode `emcmake cmake -S . -B build-web && cmake --build build-web`; sai
+`build-web/mindstone-web.html`.
 
 ### Android
 
@@ -277,5 +307,6 @@ em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-de
 - [x] Runtime de terminal e console (`mindstone`)
 - [x] Runtime com janela (SDL3) e `mindstone build` com app de macOS
 - [x] `mindstone build` com APK de Android assinado
+- [x] Runtime web (WebAssembly) e `mindstone build` com página HTML (web, iPhone, iPad)
 - [ ] `ui` e namespaces específicos do jogo
 - [x] App para Android (`android/`)

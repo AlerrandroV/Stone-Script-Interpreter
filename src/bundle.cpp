@@ -1,6 +1,7 @@
 #include "stone/bundle.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -40,6 +41,13 @@ std::uint64_t get_le(const std::string& s, std::size_t at, int n) {
     std::uint64_t v = 0;
     for (int i = 0; i < n; ++i) v |= static_cast<std::uint64_t>(static_cast<unsigned char>(s[at + i])) << (8 * i);
     return v;
+}
+
+// mindstone-web.html: an HTML page with the web runtime's marker comment.
+bool looks_like_web_runtime(const std::string& bytes) {
+    std::string head = bytes.substr(0, 512);
+    for (char& c : head) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return head.rfind("<!doctype html", 0) == 0 && head.find("mindstone-web-runtime-v1") != std::string::npos;
 }
 
 bool read_all(const std::string& path, std::string& out) {
@@ -361,6 +369,58 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     return 0;
 }
 
+// The web runtime (mindstone-web.html) with the game in its
+// mindstone-game script tag, base64, and the game's name as the title.
+int write_web_page(const Bundle& bundle, const std::string& runtime, const std::string& runtime_path,
+                   const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path, std::ostream& out,
+                   std::ostream& err) {
+    if (opts.app) {
+        err << "mindstone build: --app é só para macOS; com o runtime web o resultado é uma página\n";
+        return 2;
+    }
+    if (opts.terminal) err << "aviso: --terminal não vale para a web; o jogo abre na página\n";
+    std::string page = runtime;
+    const std::string open_tag = "<script id=\"mindstone-game\" type=\"application/octet-stream\">";
+    const std::size_t start = page.find(open_tag);
+    const std::size_t end = start == std::string::npos ? start : page.find("</script>", start);
+    if (end == std::string::npos) {
+        err << "mindstone build: " << runtime_path << " não tem o lugar do jogo (mindstone-game)\n";
+        return 1;
+    }
+    page.replace(start + open_tag.size(), end - start - open_tag.size(), crypto::base64_encode(encode_bundle(bundle)));
+    // The name shows in the tab and under the icon on a phone's home screen.
+    const std::string name = xml_escape(bundle.name);
+    auto replace_between = [&](const std::string& before, const std::string& after) {
+        std::size_t a = page.find(before);
+        if (a == std::string::npos) return;
+        a += before.size();
+        std::size_t b = page.find(after, a);
+        if (b != std::string::npos) page.replace(a, b - a, name);
+    };
+    replace_between("<title>", "</title>");
+    replace_between("<meta name=\"apple-mobile-web-app-title\" content=\"", "\"");
+
+    std::string output = opts.output;
+    if (output.empty()) output = (main_dir / main_path.stem()).string() + ".html";
+    if (fs::path(output).extension().empty()) output += ".html";
+    std::error_code ec;
+    if (fs::equivalent(output, runtime_path, ec)) {
+        err << "mindstone build: a saída " << output << " é o próprio runtime; use -o\n";
+        return 2;
+    }
+    const std::string tmp = output + ".tmp";
+    bool written = write_file(tmp, page, false);
+    if (written) fs::rename(tmp, output, ec);
+    if (!written || ec) {
+        fs::remove(tmp, ec);
+        err << "mindstone build: não foi possível escrever " << output << "\n";
+        return 1;
+    }
+    out << "Página web \"" << bundle.name << "\": " << output << "\n";
+    for (const auto& [file, data] : bundle.files) out << "  " << file << " (" << data.size() << " bytes)\n";
+    return 0;
+}
+
 } // namespace
 
 int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err) {
@@ -446,6 +506,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             << (runtime_path.empty() ? "(este executável)" : runtime_path) << "\n";
         return 1;
     }
+    if (looks_like_web_runtime(runtime)) return write_web_page(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err);
     if (looks_like_apk(runtime)) return write_android_apk(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err);
     runtime = strip_bundle(runtime);
     std::string platform = describe_executable(runtime);
