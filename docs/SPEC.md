@@ -962,7 +962,8 @@ onde ela aparece:
   roda no terminal; com `--window` explícito, é um erro.
 - **Testes:** `--window --frames N --screenshot ARQ.bmp` roda N frames o mais
   rápido possível e salva o último como imagem. Com
-  `SDL_VIDEODRIVER=offscreen` não precisa de display nem de GPU.
+  `SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software` não precisa de display
+  nem de GPU, em nenhum sistema.
 
 ---
 
