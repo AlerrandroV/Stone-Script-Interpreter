@@ -1,9 +1,9 @@
 # IDE Android: projetos, arquivos e Material You
 
-Data: 2026-12-24. Situação: aguardando aprovação.
+Data: 2026-12-24. Situação: aprovado.
 
 Itens marcados com **(proposta)** são decisões de quem escreveu este
-documento, ainda não discutidas uma a uma. Os outros foram combinados.
+documento, aceitas na aprovação. Os outros foram combinados antes.
 
 ## Por que
 
