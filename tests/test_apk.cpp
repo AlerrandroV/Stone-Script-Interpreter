@@ -248,6 +248,10 @@ void test_what_a_game_carries() {
     CHECK_EQ(plain.files.count("assets/examples/hello.ss"), std::size_t(0));
     CHECK_EQ(plain.files.count("assets/mindstone-web.html"), std::size_t(0));
     CHECK_EQ(plain.files.count("assets/mindstone-runtime.txt"), std::size_t(1));
+    // Nor the library of the projects' history, with its license.
+    CHECK_EQ(plain.files.count("lib/x86_64/libmindstone_git.so"), std::size_t(0));
+    CHECK_EQ(plain.files.count("assets/licenses/libgit2.txt"), std::size_t(0));
+    CHECK_EQ(plain.files.count("lib/x86_64/libmindstone_jni.so"), std::size_t(1));
 
     // The game's own icon: the manifest points to its place and the picture is there.
     std::uint32_t slot = 0;

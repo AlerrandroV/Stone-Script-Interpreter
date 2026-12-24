@@ -1,3 +1,7 @@
+import java.io.IOException
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
 }
@@ -57,6 +61,51 @@ val copyWebRuntime = tasks.register<CopyWebRuntime>("copyWebRuntime") {
     page.from(chosenPage ?: rootDir.resolve("../build-web/mindstone-web.html"))
 }
 
+// libgit2, for the history of projects. It is downloaded once, here, instead
+// of once for each kind of processor. The version and its hash are in
+// cmake/libgit2.cmake.
+abstract class FetchLibgit2 : DefaultTask() {
+    @get:InputFile
+    abstract val recipe: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val text = recipe.get().asFile.readText()
+        val url = Regex("URL (https://\\S+)").find(text)!!.groupValues[1]
+        val hash = Regex("SHA256=([0-9a-f]{64})").find(text)!!.groupValues[1]
+        val archive = temporaryDir.resolve("libgit2.tar.gz")
+        for (attempt in 1..4) {
+            try {
+                URI(url).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+                break
+            } catch (e: IOException) {
+                if (attempt == 4) throw GradleException("não foi possível baixar $url", e)
+                Thread.sleep(attempt * 5_000L)
+            }
+        }
+        val got = MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).joinToString("") { "%02x".format(it) }
+        if (got != hash) throw GradleException("$url: SHA-256 $got, esperado $hash")
+        // By tar: one of libgit2's tests has a name that Java cannot write
+        // where the system's language is not in UTF-8.
+        val target = outputDir.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        val tar = ProcessBuilder("tar", "-xzf", archive.path, "--strip-components=1", "--exclude=*/tests/*",
+            "--exclude=*/fuzzers/*", "--exclude=*/examples/*").directory(target).inheritIO().start()
+        if (tar.waitFor() != 0) throw GradleException("não foi possível extrair ${archive.name}")
+    }
+}
+
+val libgit2 = layout.buildDirectory.dir("libgit2")
+val fetchLibgit2 = tasks.register<FetchLibgit2>("fetchLibgit2") {
+    recipe.set(rootDir.resolve("../cmake/libgit2.cmake"))
+    outputDir.set(libgit2)
+}
+tasks.configureEach { if (name.startsWith("configureCMake")) dependsOn(fetchLibgit2) }
+
 android {
     namespace = "io.github.alerrandrov.mindstone"
     compileSdk = 36
@@ -75,7 +124,8 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DANDROID_STL=c++_static")
+                arguments += listOf("-DANDROID_STL=c++_static",
+                    "-DFETCHCONTENT_SOURCE_DIR_LIBGIT2=${libgit2.get().asFile.path}")
             }
         }
     }

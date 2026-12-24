@@ -219,8 +219,11 @@ bool is_ide_permission(const std::string& name) {
     return name == "android.permission.INTERNET" || name == "android.permission.REQUEST_INSTALL_PACKAGES";
 }
 
-bool is_ide_asset(const std::string& name) {
-    return name == "assets/mindstone-web.html" || name.rfind("assets/examples/", 0) == 0;
+bool is_ide_file(const std::string& name) {
+    static const std::string git = "/libmindstone_git.so";  // the history of projects, in every lib/ABI
+    return name == "assets/mindstone-web.html" || name.rfind("assets/examples/", 0) == 0 ||
+           name == "assets/licenses/libgit2.txt" ||
+           (name.size() > git.size() && name.compare(name.size() - git.size(), git.size(), git) == 0);
 }
 
 struct Manifest {
@@ -628,7 +631,7 @@ bool make_apk(const ApkRequest& req, ApkResult& out, std::string& error) {
     ManifestInfo info;
     bool have_manifest = false, have_icon = req.icon.empty();
     for (auto& e : entries) {
-        if (is_old_signature(e.name) || e.name == "assets/game.msb" || is_ide_asset(e.name)) continue;
+        if (is_old_signature(e.name) || e.name == "assets/game.msb" || is_ide_file(e.name)) continue;
         if (!have_icon && e.method == 0 && e.name.rfind("res/", 0) == 0 && e.data.find(kIconMark) != std::string::npos) {
             kept.push_back(stored_entry(e.name, req.icon));
             have_icon = true;

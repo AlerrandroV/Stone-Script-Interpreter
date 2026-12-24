@@ -1,0 +1,75 @@
+package io.github.alerrandrov.mindstone
+
+/** [kind]: 'N'ew, 'M'odified or 'D'eleted. A [path] that ends with / is a folder with a repository of its own. */
+data class GitChange(val kind: Char, val path: String)
+
+/** [time] in seconds since 1970, [offset] the author's time zone in minutes. */
+data class GitVersion(val id: String, val author: String, val email: String, val message: String, val time: Long, val offset: Int) {
+    val title get() = message.lineSequence().first()
+}
+
+/** [kind]: '+' came in, '-' went out, '=' is the same, '@' starts another part. [old] and [new] count from 1. */
+data class GitLine(val kind: Char, val old: Int, val new: Int, val text: String)
+
+/** [binary]: not text, or too large. [cut]: only the first lines. */
+data class GitDiff(val binary: Boolean, val cut: Boolean, val lines: List<GitLine>)
+
+/**
+ * The history of a project's folder (include/stone/git.hpp, through
+ * app/src/main/cpp/git_jni.cpp). Slow: off the main thread, and one call at
+ * a time ([Versions] sees to it). An error is a [ProjectException]. Games
+ * do not have this library, and never touch this class.
+ */
+object GitEngine {
+    init {
+        System.loadLibrary("mindstone_git")
+    }
+
+    fun create(dir: String) {
+        results(nativeCreate(dir))
+    }
+
+    fun changes(dir: String): List<GitChange> = changesIn(nativeChanges(dir))
+
+    fun commit(dir: String, paths: List<String>, message: String, name: String, email: String): String =
+        results(nativeCommit(dir, paths.toTypedArray(), message, name, email)).first()
+
+    fun log(dir: String, after: String?, limit: Int): List<GitVersion> =
+        results(nativeLog(dir, after.orEmpty(), limit)).chunked(6)
+            .map { GitVersion(it[0], it[1], it[2], it[3], it[4].toLong(), it[5].toInt()) }
+
+    /** [version] null compares the folder with the last version. */
+    fun diff(dir: String, version: String?, path: String): GitDiff {
+        val r = results(nativeDiff(dir, version.orEmpty(), path))
+        val lines = r.drop(1).map { it.split(' ', limit = 4) }
+            .map { GitLine(it[0].single(), it[1].toInt(), it[2].toInt(), it[3]) }
+        return GitDiff(r[0] == "binary", r[0] == "cut", lines)
+    }
+
+    fun versionChanges(dir: String, version: String): List<GitChange> = changesIn(nativeVersionChanges(dir, version))
+
+    fun discard(dir: String, path: String) {
+        results(nativeDiscard(dir, path))
+    }
+
+    fun checkout(dir: String, version: String) {
+        results(nativeCheckout(dir, version))
+    }
+
+    private fun changesIn(r: Array<String>) = results(r).map { GitChange(it[0], it.substring(1)) }
+
+    private fun results(r: Array<String>): List<String> {
+        if (r[0].isNotEmpty()) throw ProjectException(r[0])
+        return r.drop(1)
+    }
+
+    @JvmStatic private external fun nativeCreate(dir: String): Array<String>
+    @JvmStatic private external fun nativeChanges(dir: String): Array<String>
+    @JvmStatic private external fun nativeCommit(dir: String, paths: Array<String>, message: String, name: String,
+                                                 email: String): Array<String>
+    @JvmStatic private external fun nativeLog(dir: String, after: String, limit: Int): Array<String>
+    @JvmStatic private external fun nativeDiff(dir: String, version: String, path: String): Array<String>
+    @JvmStatic private external fun nativeVersionChanges(dir: String, version: String): Array<String>
+    @JvmStatic private external fun nativeDiscard(dir: String, path: String): Array<String>
+    @JvmStatic private external fun nativeCheckout(dir: String, version: String): Array<String>
+}
