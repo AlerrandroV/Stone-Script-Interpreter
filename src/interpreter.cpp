@@ -212,6 +212,14 @@ ScriptInstance* Interpreter::current_instance() const {
     return frames_.empty() ? nullptr : frames_.back().instance;
 }
 
+std::vector<std::string> Interpreter::global_names() const {
+    std::vector<std::string> names;
+    for (const auto& kv : globals_) names.push_back(kv.first);
+    for (const auto& kv : dynamic_globals_) names.push_back(kv.first);
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 std::vector<std::string> Interpreter::search_dirs() const {
     std::vector<std::string> dirs;
     if (options_.files) {

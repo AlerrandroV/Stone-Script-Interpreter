@@ -203,7 +203,10 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     io.files = options_.files;
     interp_ = std::make_unique<Interpreter>(*this, io);
     register_stdlib(*interp_);
+    ui_ = std::make_unique<Ui>(*this);
     register_globals();
+    register_web();
+    ui_->register_globals();
     base_.resize(cfg_.width, cfg_.height);
     final_.resize(cfg_.width, cfg_.height);
     if (options_.console) main_ = interp_->make_console_instance();
@@ -237,10 +240,15 @@ void Runtime::record_error(const RuntimeError& e) {
 }
 
 void Runtime::step() {
+    if (cfg_.fit && view_w_ > 0) {
+        cfg_.width = view_w_;
+        cfg_.height = view_h_;
+    }
     if (base_.width() != cfg_.width || base_.height() != cfg_.height) base_.resize(cfg_.width, cfg_.height);
     base_.clear();
     prints_.clear();
     message_row_ = 0;
+    ui_->update();
     try {
         interp_->run_frame(*main_);
     } catch (const RuntimeError& e) {
@@ -267,7 +275,44 @@ void Runtime::compose() {
         for (int y = 0; y < std::min(base_.height(), cfg_.height); ++y)
             for (int x = 0; x < std::min(base_.width(), cfg_.width); ++x) final_.at(x, y) = base_.at(x, y);
     }
+    ui_->draw(final_);
     for (const auto& p : prints_) final_.draw_text(p.x, p.y, p.text, p.color, frame_);
+}
+
+void Runtime::set_view(int columns, int rows) {
+    view_w_ = std::clamp(columns, 10, 400);
+    view_h_ = std::clamp(rows, 5, 200);
+}
+
+void Runtime::mirror_input(const Runtime& host, bool focused, int ox, int oy, int cx, int cy, int cw, int ch) {
+    if (focused) {
+        keys_ = host.keys_;
+        keyboard_ = host.keyboard_;
+        typed_ = host.typed_;
+        for (int i = 0; i < kMaxGamepads; ++i) pads_[i] = host.pads_[i];
+    } else {
+        for (int a = 0; a < Keys::kCount; ++a) keys_.release(a);
+        keyboard_.release_all();
+        for (auto& pad : pads_) pad.buttons.release_all();
+        typed_.clear();
+    }
+    auto inside = [&](int x, int y) { return x >= cx && y >= cy && x < cx + cw && y < cy + ch; };
+    for (int i = 0; i < Touch::kSlots; ++i) {
+        Touch::Finger f = host.touch_.fingers[i];
+        if (!inside(f.sx, f.sy)) f = Touch::Finger{};
+        else f.x -= ox, f.y -= oy, f.sx -= ox, f.sy -= oy;
+        if (f.down) touch_.last_x = pointer_x_ = f.x, touch_.last_y = pointer_y_ = f.y;
+        touch_.fingers[i] = f;
+    }
+    if (host.mouse_.present && inside(host.mouse_.x, host.mouse_.y)) {
+        mouse_ = host.mouse_;
+        mouse_.x = pointer_x_ = host.mouse_.x - ox;
+        mouse_.y = pointer_y_ = host.mouse_.y - oy;
+        if (!focused) mouse_.wheel = 0;
+    } else {
+        mouse_.buttons.release_all();
+        mouse_.wheel = 0;
+    }
 }
 
 // ------------------------------------------------------- keyboard, gamepad
@@ -517,7 +562,15 @@ void Runtime::register_globals() {
             c.background = b;
         })
         .getter("border", [&c] { return Value::boolean(c.border); })
-        .setter("border", [&c](Interpreter& in, const Value& v, SourceLoc) { c.border = in.truthy(v); });
+        .setter("border", [&c](Interpreter& in, const Value& v, SourceLoc) { c.border = in.truthy(v); })
+        .getter("fit", [&c] { return Value::boolean(c.fit); })
+        .setter("fit", [&c](Interpreter& in, const Value& v, SourceLoc) { c.fit = in.truthy(v); })
+        .getter("zoom", [&c] { return Value::integer(c.zoom); })
+        .setter("zoom", [&c](Interpreter& in, const Value& v, SourceLoc loc) {
+            int z = arg_int(in, v, "config.zoom", loc);
+            if (z < 1 || z > 4) in.fail(loc, "config.zoom must be between 1 and 4, got " + std::to_string(z));
+            c.zoom = z;
+        });
     config->text_fn = [&c] {
         return "width=" + std::to_string(c.width) + " height=" + std::to_string(c.height) + " orientation=" +
                c.orientation + " fps=" + std::to_string(c.fps) + " title=\"" + c.title + "\" background=\"" +
@@ -879,6 +932,35 @@ void Runtime::register_globals() {
     });
     draw->method("Player", [](Interpreter&, Args&, SourceLoc) { return Value::null(); });
     in.set_global("draw", Value::object(draw));
+}
+
+// The `web` namespace: what only a page can do. Elsewhere the functions
+// return false and web.path is a plain variable, so a script runs anywhere.
+void Runtime::register_web() {
+    auto web = std::make_shared<HostObject>("web");
+    web->getter("available", [this] { return Value::boolean(options_.web); })
+        .getter("path", [this] { return Value::string(web_path_); })
+        .setter("path", [this](Interpreter& in, const Value& v, SourceLoc) {
+            std::string p = in.to_text(v);
+            if (p == web_path_) return;
+            web_path_ = p;
+            if (options_.web) requests_.emplace_back("path", p);
+        })
+        .method("Open", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "web.Open", loc);
+            const std::string url = in.to_text(a[0]), low = to_lower_ascii(url);
+            if (low.rfind("https://", 0) != 0 && low.rfind("http://", 0) != 0 && low.rfind("mailto:", 0) != 0) {
+                in.fail(loc, "web.Open only opens http, https and mailto addresses, got '" + url + "'");
+            }
+            if (options_.web) requests_.emplace_back("open", url);
+            return Value::boolean(options_.web);
+        })
+        .method("Copy", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "web.Copy", loc);
+            if (options_.web) requests_.emplace_back("copy", in.to_text(a[0]));
+            return Value::boolean(options_.web);
+        });
+    interp_->set_global("web", Value::object(web));
 }
 
 // ------------------------------------------------------------- run loops

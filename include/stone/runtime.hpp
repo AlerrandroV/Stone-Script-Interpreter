@@ -3,11 +3,13 @@
 #include <ostream>
 #include <unordered_map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "stone/color.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/screen.hpp"
+#include "stone/ui.hpp"
 
 namespace stone {
 
@@ -21,6 +23,9 @@ struct RuntimeConfig {
     std::string title;
     std::string background;  // "" = terminal default
     bool border = true;
+    // The screen takes the size of the terminal, window or page (SPEC 15.1).
+    bool fit = false;
+    int zoom = 1;  // with fit: character size, 1 to 4 (window and web)
 };
 
 // The ten custom input actions (SPEC 15.3).
@@ -126,6 +131,8 @@ public:
         bool mobile = false;   // sys.isMobile (and not sys.isPC)
         // Scripts of a game executable; see Interpreter::Options::files.
         std::shared_ptr<const std::map<std::string, std::string>> files;
+        bool web = false;  // the host is a web page: web.Open and others work
+        int depth = 0;     // how many ui stages this runtime is inside of
     };
     struct Press {
         long frame;
@@ -169,6 +176,27 @@ public:
     void mouse_button(const std::string& button, bool down);
     void mouse_wheel(int delta);  // positive: rolled up, away from the user
 
+    // Input state of the current frame, for the ui.
+    const Options& options() const { return options_; }
+    const ButtonSet& keyboard() const { return keyboard_; }
+    const std::string& typed() const { return typed_; }
+    const Touch& touch() const { return touch_; }
+    const Mouse& mouse() const { return mouse_; }
+    Ui& ui() { return *ui_; }
+
+    // For a ui stage: this runtime sees the host's input. The keyboard only
+    // when focused; the pointer inside the clip rectangle, moved by (ox, oy).
+    void mirror_input(const Runtime& host, bool focused, int ox, int oy, int cx, int cy, int cw, int ch);
+
+    // Room for the screen, in cells, used while config.fit is on.
+    void set_view(int columns, int rows);
+
+    // Web pages (SPEC 15.14). The page tells the address after '#'; what the
+    // script asks for is taken after each frame: {"open", url}, {"copy",
+    // text} or {"path", path}.
+    void set_web_path(const std::string& path) { web_path_ = path; }
+    std::vector<std::pair<std::string, std::string>> take_requests() { return std::exchange(requests_, {}); }
+
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
     void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) override;
 
@@ -198,7 +226,13 @@ private:
     std::vector<std::string> errors_;  // unique messages, in order
     std::string last_error_;
 
+    std::unique_ptr<Ui> ui_;
+    int view_w_ = 0, view_h_ = 0;
+    std::string web_path_;
+    std::vector<std::pair<std::string, std::string>> requests_;
+
     void register_globals();
+    void register_web();
     void compose();
 };
 

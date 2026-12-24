@@ -200,6 +200,7 @@ private:
     void make_atlas();
     void fit_grid();
     void layout();
+    int fit_scale() const;
     void draw();
     bool screen_cell(float wx, float wy, int& x, int& y) const;
     void handle(const SDL_Event& e);
@@ -261,7 +262,7 @@ bool Window::open(std::string& error, bool hidden) {
         error = SDL_GetError();
         return false;
     }
-    SDL_SetWindowMinimumSize(window_, grid_w_ * kCellW / 2, grid_h_ * kCellH / 2);
+    SDL_SetWindowMinimumSize(window_, std::min(320, grid_w_ * kCellW / 2), std::min(200, grid_h_ * kCellH / 2));
     SDL_SetRenderVSync(renderer_, 0);
     make_atlas();
     layout();
@@ -312,6 +313,12 @@ void Window::fit_grid() {
     }
 }
 
+// Pixels per font pixel while config.fit is on.
+int Window::fit_scale() const {
+    const float density = SDL_GetWindowDisplayScale(window_);
+    return std::max(1, static_cast<int>(std::lround(density > 0 ? density : 1.0f))) * rt_.config().zoom;
+}
+
 // Scales the grid to the window, centered.
 void Window::layout() {
     if (!target_ && renderer_) {
@@ -327,7 +334,8 @@ void Window::layout() {
     // Whole multiples keep every font pixel the same size, but not at the
     // cost of a big empty frame: below 85% of the space, use all of it.
     const float whole = std::floor(fit);
-    const float scale = whole >= 1.0f && whole >= fit * 0.85f ? whole : fit;
+    const float fixed = static_cast<float>(fit_scale());
+    const float scale = rt_.config().fit && fixed <= fit ? fixed : whole >= 1.0f && whole >= fit * 0.85f ? whole : fit;
     if (target_) SDL_SetTextureScaleMode(target_, scale >= 1.0f ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
     dest_.w = gw * scale;
     dest_.h = gh * scale;
@@ -654,6 +662,14 @@ int Window::run(const WindowOptions& opts) {
         while (SDL_PollEvent(&e)) handle(e);
         if (rt_.quit_requested()) break;
 
+        if (rt_.config().fit) {
+            // As many cells as the window holds, at the display's own scale.
+            int out_w = 0, out_h = 0;
+            SDL_GetCurrentRenderOutputSize(renderer_, &out_w, &out_h);
+            const int scale = fit_scale();
+            const int edge = rt_.config().border ? 2 : 0;
+            rt_.set_view(out_w / (kCellW * scale) - edge, out_h / (kCellH * scale) - edge);
+        }
         rt_.step();
 
         const RuntimeConfig& cfg = rt_.config();

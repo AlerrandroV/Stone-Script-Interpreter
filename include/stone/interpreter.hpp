@@ -105,6 +105,7 @@ public:
     void set_global(const std::string& name, Value value);
     void set_dynamic_global(const std::string& name, std::function<Value()> getter);
     bool find_global(const std::string& name, Value& out) const;
+    std::vector<std::string> global_names() const;  // sorted, lower case
 
     // Value semantics, shared with the natives.
     std::string to_text(const Value& v);

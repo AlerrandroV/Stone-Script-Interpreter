@@ -63,6 +63,7 @@ add_library(stone_core STATIC
   src/screen.cpp
   src/source.cpp
   src/storage.cpp
+  src/ui.cpp
   src/value.cpp
   src/zip.cpp
 )
@@ -179,7 +180,7 @@ install(DIRECTORY examples/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mindstone/examp
 install(FILES README.md docs/SPEC.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 enable_testing()
-foreach(t source lexer parser interpreter runtime)
+foreach(t source lexer parser interpreter runtime ui)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE stone_core)
   target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
