@@ -748,7 +748,7 @@ arrays novos e nunca mudam os que receberam.
 | `math.Fract(x)` | o que passa do inteiro de baixo: `math.Fract(-0.25)` é `0.75` |
 | `math.InverseLerp(a, b, v)` | onde `v` está entre `a` e `b`: 0 em `a`, 1 em `b`. Com `a = b`, é 0 |
 | `math.Remap(v, a, b, c, d)` | leva `v` da faixa `a`–`b` para a faixa `c`–`d` |
-| `math.MoveTowards(atual, alvo, passo)` | anda até `passo` em direção ao alvo, sem passar dele |
+| `math.MoveTowards(atual, alvo, passo)` | anda até `passo` em direção ao alvo, sem passar dele. Com `passo` negativo, fica parado |
 | `math.DeltaAngle(a, b)` | o caminho mais curto do ângulo `a` ao `b`, em radianos |
 | `math.LerpAngle(a, b, t)` | como `Lerp`, pelo caminho mais curto |
 | `math.Gcd(a, b)`, `math.Lcm(a, b)` | MDC e MMC, sempre positivos |
@@ -788,7 +788,7 @@ arrays novos e nunca mudam os que receberam.
 - **Pontos** de `Bezier` e `Spline` são números ou vetores do mesmo tamanho.
 - **Erros** de execução: texto ou `null` numa lista, tamanhos que não combinam,
   lista vazia, divisão por zero e curva desconhecida.
-- **Em Lua:** `stone.math.Dot({1, 2}, {3, 4})`.
+- **Em Lua:** `stone.math.Dot({1, 2}, {3, 4})`. Uma tabela vazia vale como lista vazia.
 
 O exemplo `examples/ilha.ss` faz um mapa sem fim com `Fractal` e um título
 animado com `Ease`.

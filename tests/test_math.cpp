@@ -81,6 +81,8 @@ void numbers() {
     CHECK_EQ(show("math.MoveTowards(0, 10, 3)"), "3");
     CHECK_EQ(show("math.MoveTowards(9, 10, 3)"), "10");
     CHECK_EQ(show("math.MoveTowards(0, -10, 3)"), "-3");
+    CHECK_EQ(show("math.MoveTowards(0, 10, -3)"), "0");  // a speed that fell below zero does not shake the thing
+    CHECK_EQ(show("math.MoveTowards(3, 3, -1)"), "3");
 }
 
 // From 350 to 10 degrees there are 20, not -340.
@@ -168,10 +170,10 @@ void noise() {
                                  "    lo = math.Min(lo, n)\n    hi = math.Max(hi, n)\n    ?n ! " + call + "\n      same = false\n";
         CHECK_EQ(run(loop + ">@lo >= -1 & lo < -0.3 & hi <= 1 & hi > 0.3 & same@"), "true");
     }
-    // A map made on one system is the same on all of them.
-    CHECK(near(num("math.Noise(0.3)"), -0.58943323839709749));
-    CHECK(near(num("math.Noise(12.7, -3.2)"), 0.47533465499775585));
-    CHECK(near(num("math.Noise(-1.4, 2.6, 0.9)"), 0.081532556938444967));
+    // A map made on one system is the same on all of them, to the last bit.
+    CHECK(num("math.Noise(0.3)") == -0.58943323839709749);
+    CHECK(num("math.Noise(12.7, -3.2)") == 0.47533465499775585);
+    CHECK(num("math.Noise(-1.4, 2.6, 0.9)") == 0.081532556938444967);
     CHECK(std::fabs(num("math.Noise(-0.001, 0.5) - math.Noise(0.001, 0.5)")) < 0.01);  // no jump at zero
     CHECK_EQ(show("math.Noise(math.Pow(10, 30))"), "0");
     CHECK_EQ(show("math.Noise(math.Sqrt(-1), 0.5)"), "0");

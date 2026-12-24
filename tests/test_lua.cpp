@@ -78,6 +78,13 @@ int main() {
         CHECK_EQ(out(">@lua.Eval(\"stone.math.Dot({1, 2}, {3, 4})\")@"), std::string("11"));
         CHECK_EQ(out(">@lua.Eval(\"stone.math.Normalize({3, 4})[1]\")@"), std::string("0.6"));
         CHECK_EQ(out(">@lua.Eval(\"#stone.math.Normalize({3, 4})\")@"), std::string("2"));
+        CHECK_EQ(out(">@lua.Eval(\"math.type(stone.math.Dot({1, 2}, {3, 4}))\")@"), std::string("integer"));
+        CHECK_EQ(out(">@lua.Eval(\"stone.math.MatMul({{1, 2}, {3, 4}}, {5, 6})\")@"), std::string("[17, 39]"));
+        // A list with nothing left, and an object, which is not a list.
+        CHECK_EQ(out(">@lua.Eval(\"stone.math.Sum({})\")@"), std::string("0"));
+        CHECK_EQ(out(">@lua.Eval(\"select(2, pcall(stone.math.Mean, {})):match('empty')\")@"), std::string("empty"));
+        CHECK_EQ(out(">@lua.Eval(\"select(2, pcall(stone.math.Sum, {x = 1})):match('object')\")@"), std::string("object"));
+        CHECK_EQ(out(">@lua.Eval(\"select(2, pcall(stone.math.Sum, setmetatable({}, {}))):match('object')\")@"), std::string("object"));
     }
     {  // values to Lua, globals, calls
         CHECK_EQ(out("lua.Set(\"t\", [10, [20, 30], \"x\", true])\n>@lua.Eval(\"#t .. t[2][2] .. t[3] .. tostring(t[4])\")@"),

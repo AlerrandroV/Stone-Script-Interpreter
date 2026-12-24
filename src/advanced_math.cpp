@@ -6,7 +6,13 @@
 #include <utility>
 
 #include "stone/interpreter.hpp"
+#include "stone/lua_bridge.hpp"
 #include "stone/natives.hpp"
+
+// See MINDSTONE_EXACT_MATH in CMakeLists.txt.
+#ifdef _MSC_VER
+#pragma fp_contract(off)
+#endif
 
 namespace stone {
 
@@ -70,6 +76,7 @@ void add_numbers(HostObject& m) {
     add<5>(m, "Remap", [](const double* v) { return v[3] + (v[4] - v[3]) * inverse_lerp(v[1], v[2], v[0]); });
     add<3>(m, "MoveTowards", [](const double* v) {
         const double way = v[1] - v[0];
+        if (v[2] <= 0) return v[0];  // a speed that fell below zero: it stays
         return std::fabs(way) <= v[2] ? v[1] : v[0] + std::copysign(v[2], way);
     });
     add<2>(m, "DeltaAngle", [](const double* v) { return delta_angle(v[0], v[1]); });
@@ -85,6 +92,8 @@ struct Numbers {
 
 const ArrayObject& arg_array(Interpreter& in, const Value& value, const std::string& name, SourceLoc loc) {
     const auto* array = value.is_object() ? dynamic_cast<const ArrayObject*>(value.as_object().get()) : nullptr;
+    static const ArrayObject empty;
+    if (!array && is_empty_lua_table(value)) return empty;
     if (!array) in.fail(loc, name + " expects an array, got " + in.type_of(value));
     return *array;
 }

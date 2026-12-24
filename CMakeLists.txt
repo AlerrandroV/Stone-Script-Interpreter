@@ -70,6 +70,17 @@ add_library(stone_core STATIC
 target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(stone_core PRIVATE stone_lua)
 target_compile_options(stone_core PRIVATE ${MINDSTONE_WARNINGS})
+# math.Noise gives the same bits everywhere: no fused multiply-add (ARM, POWER,
+# RISC-V, s390x), and SSE2 instead of the x87's longer numbers on 32-bit x86.
+if(NOT MSVC)
+  set(MINDSTONE_EXACT_MATH -ffp-contract=off)
+  include(CheckCXXSourceCompiles)
+  check_cxx_source_compiles("#ifndef __i386__\n#error no\n#endif\nint main() { return 0; }" MINDSTONE_X86_32)
+  if(MINDSTONE_X86_32)
+    list(APPEND MINDSTONE_EXACT_MATH -msse2 -mfpmath=sse)
+  endif()
+  set_source_files_properties(src/advanced_math.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
+endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
   target_link_libraries(stone_core PRIVATE bcrypt)  # BCryptGenRandom, for signing keys
