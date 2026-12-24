@@ -8,12 +8,9 @@
 #include <cerrno>
 #include <cstdio>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
-#include <sstream>
 
 namespace stone::git {
 namespace fs = std::filesystem;
@@ -264,15 +261,27 @@ bool write_file(const fs::path& p, const char* data, std::size_t size, std::erro
     return ok;
 }
 
+// Streams would add 200 KB to the Android app.
+bool read_file(const fs::path& p, std::string& text) {
+    std::FILE* f = std::fopen(p.string().c_str(), "rb");
+    if (!f) return false;
+    char part[4096];
+    for (std::size_t n; (n = std::fread(part, 1, sizeof part, f)) > 0;) text.append(part, n);
+    const bool ok = !std::ferror(f);
+    std::fclose(f);
+    return ok;
+}
+
 // No name in a version may lead out of the project, or into its history.
 bool safe(const std::string& path) {
-    std::istringstream parts(path + "/");
-    for (std::string part; std::getline(parts, part, '/');) {
+    for (std::size_t start = 0, end = 0; end != std::string::npos; start = end + 1) {
+        end = path.find('/', start);
+        const std::string part = path.substr(start, end - start);
         std::string low = part;
         std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         if (part.empty() || part == "." || part == ".." || low == ".git" || part.find('\\') != std::string::npos) return false;
     }
-    return !path.empty();
+    return true;
 }
 
 std::vector<std::string> parents_of(const std::string& path) {
@@ -394,9 +403,8 @@ bool keep_ignoring(const std::string& dir, git_repository* repo, std::string& er
     const std::string what = "Não foi possível guardar a lista de arquivos ignorados";
     if (git_status_list_new(list.out(), repo, &options)) return failed(error, what);
     const fs::path file = local(dir, ".git/info/exclude");
-    std::ifstream in(file, std::ios::binary);
-    std::string text{std::istreambuf_iterator<char>(in), {}};
-    in.close();
+    std::string text;
+    if (is_file(file) && !read_file(file, text)) return fail(error, what);
     if (!text.empty() && text.back() != '\n') text += '\n';
     const std::size_t before = text.size();
     for (std::size_t i = 0; i < git_status_list_entrycount(list); ++i) {
