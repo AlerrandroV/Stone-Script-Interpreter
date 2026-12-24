@@ -34,10 +34,12 @@ add_library(stone_core STATIC
   src/ast_dump.cpp
   src/bundle_format.cpp
   src/color.cpp
+  src/crypto.cpp
   src/diagnostic.cpp
   src/interpreter.cpp
   src/lexer.cpp
   src/natives.cpp
+  src/packages.cpp
   src/parser.cpp
   src/repl.cpp
   src/runtime.cpp
@@ -45,10 +47,14 @@ add_library(stone_core STATIC
   src/source.cpp
   src/storage.cpp
   src/value.cpp
+  src/zip.cpp
 )
 target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(stone_core PRIVATE ${MINDSTONE_WARNINGS})
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(WIN32)
+  target_link_libraries(stone_core PRIVATE bcrypt)  # BCryptGenRandom, for signing keys
+endif()
 
 # mindstone-web.html: the interpreter as WebAssembly inside one HTML page,
 # the runtime `mindstone build` puts web games in.
@@ -77,8 +83,8 @@ endif()
 add_library(stone_cli STATIC
   src/apk.cpp
   src/bundle.cpp
-  src/crypto.cpp
   src/console.cpp
+  src/fetch.cpp
   src/terminal.cpp
   src/terminal_posix.cpp
   src/terminal_windows.cpp
@@ -86,9 +92,6 @@ add_library(stone_cli STATIC
   src/window_runner.cpp
 )
 target_link_libraries(stone_cli PUBLIC stone_core)
-if(WIN32)
-  target_link_libraries(stone_cli PRIVATE bcrypt)  # BCryptGenRandom, for signing keys
-endif()
 target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
 
 # The window runtime: SDL3, built from source and linked statically, so the
@@ -171,6 +174,15 @@ target_link_libraries(test_apk PRIVATE stone_cli)
 target_compile_options(test_apk PRIVATE ${MINDSTONE_WARNINGS})
 target_compile_definitions(test_apk PRIVATE MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk")
 add_test(NAME apk COMMAND test_apk)
+
+add_executable(test_packages tests/test_packages.cpp)
+target_link_libraries(test_packages PRIVATE stone_core)
+target_compile_options(test_packages PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME packages COMMAND test_packages)
+add_test(NAME pkg_registry
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSRC=${CMAKE_SOURCE_DIR}
+                 -DWORK=${CMAKE_BINARY_DIR}/pkg-registry -DEXE=${CMAKE_EXECUTABLE_SUFFIX} -P ${CMAKE_SOURCE_DIR}/tests/pkg/registry.cmake)
+set_tests_properties(pkg_registry PROPERTIES ENVIRONMENT "XDG_DATA_HOME=${CMAKE_BINARY_DIR}/test-data;LOCALAPPDATA=${CMAKE_BINARY_DIR}/test-data")
 
 # Every sample script must parse without errors.
 file(GLOB SAMPLE_SCRIPTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/scripts/*.stone)

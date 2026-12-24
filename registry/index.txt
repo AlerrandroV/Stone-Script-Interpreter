@@ -1,0 +1,17 @@
+# Índice oficial de pacotes do mindstone (mindstone pkg).
+# Formato descrito em registry/README.md. Endereços relativos são relativos
+# a este arquivo. Uma versão publicada não muda mais: o SHA-256 garante isso.
+format = 1
+
+[texto 1.0.0]
+description = Repetir, preencher e centralizar texto
+license = MIT
+author = mindstone
+file = main.ss texto/1.0.0/main.ss e11a09a3077df2ef3b403fd7e64a749c4105f1e2cb541b177d48c9a997d3184e
+
+[caixa 1.0.0]
+description = Molduras de texto para janelas e placares
+license = MIT
+author = mindstone
+depends = texto
+file = main.ss caixa/1.0.0/main.ss 9f07344a866622fa67ef6cea74da66c3b85a16e6b13fc03303bfd0d53abb6009

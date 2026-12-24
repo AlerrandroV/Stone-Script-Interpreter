@@ -37,8 +37,15 @@ de execução que aconteceram (cada mensagem uma vez).
 | `mindstone check ARQUIVO` | procura erros de sintaxe |
 | `mindstone edit ARQUIVO` | abre no editor (scripts de `~/scripts`) |
 | `mindstone console` | vai para a aba do console |
+| `mindstone pkg …` | instala pacotes em `packages/` da pasta atual (veja o README principal) |
 | `mindstone version` | mostra a versão |
 | `clear` / `exit` | limpa a tela / reinicia o shell |
+
+Os pacotes instalados em `~/scripts/packages` funcionam nos scripts e no
+console com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
+valem para qualquer pasta. Por causa dos pacotes, o app pede a permissão de
+internet. Os jogos gerados com `mindstone build` usam este app como base, então
+também vêm com essa permissão.
 
 O terminal não é um terminal de verdade (o Android não dá um pseudo-terminal
 ao app): os programas veem a saída como arquivo, então não há cores nem

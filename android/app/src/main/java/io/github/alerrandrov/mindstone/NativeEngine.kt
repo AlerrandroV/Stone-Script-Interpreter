@@ -72,6 +72,14 @@ object NativeEngine {
     /** Returns {output, command (".run", ".clear", ".quit" or ""), argument, next prompt}. */
     @JvmStatic external fun replFeed(handle: Long, line: String): Array<String>
     @JvmStatic external fun replHelp(): String
+
+    /**
+     * `mindstone pkg ARGS`, with packages in projectDir/packages (or
+     * globalDir with -g). Blocks while downloading: call it off the main
+     * thread. Returns {exit status, output, errors}.
+     */
+    @JvmStatic external fun pkg(args: Array<String>, projectDir: String, globalDir: String, indexUrl: String?,
+                                fetcher: HttpFetcher): Array<String>
 }
 
 /** [col] counts UTF-8 bytes from 1, like the terminal tool's messages. */

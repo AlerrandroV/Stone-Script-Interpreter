@@ -1,4 +1,5 @@
 #include "stone/bundle.hpp"
+#include "stone/interpreter.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -467,15 +468,16 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             {cur.disk.parent_path(), cur_rel_dir},
             {main_dir, ""},
             {main_dir / "Stonescript", "Stonescript"},
+            {main_dir / "packages", "packages"},
         };
         for (const auto& p : opts.search_paths) dirs.emplace_back(fs::absolute(p, ec), "");
         for (const std::string& name : script_imports(text)) {
             bool found = false;
             for (const auto& [dir, rel_dir] : dirs) {
-                for (const char* ext : {".ss", ".txt", ".stone"}) {
-                    fs::path cand = dir / (name + ext);
+                for (const std::string& file : import_candidates(name)) {
+                    fs::path cand = dir / file;
                     if (!fs::is_regular_file(cand, ec)) continue;
-                    std::string rel = join(rel_dir, name + ext);
+                    std::string rel = join(rel_dir, file);
                     found = true;
                     if (!bundle.files.count(rel)) {
                         std::string data;

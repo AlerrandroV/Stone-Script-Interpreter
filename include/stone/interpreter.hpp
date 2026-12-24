@@ -14,6 +14,10 @@
 
 namespace stone {
 
+// The files `import name` may load, in order, inside each folder searched:
+// name.ss, name.txt, name.stone, then name/main.ss... (a package).
+std::vector<std::string> import_candidates(const std::string& name);
+
 class Interpreter;
 class Storage;
 

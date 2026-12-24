@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "stone/color.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/parser.hpp"
+#include "stone/packages.hpp"
 #include "stone/repl.hpp"
 #include "stone/runtime.hpp"
 #include "stone/source.hpp"
@@ -67,6 +69,13 @@ jstring to_jstring(JNIEnv* env, const std::string& s) {
     return env->NewString(utf16.data(), static_cast<jsize>(utf16.size()));
 }
 
+// Packages installed with `mindstone pkg -g`: files/packages, beside
+// files/storage.
+std::string global_packages(const std::string& storage_dir) {
+    std::size_t slash = storage_dir.find_last_of('/');
+    return slash == std::string::npos ? "packages" : storage_dir.substr(0, slash) + "/packages";
+}
+
 jint argb(stone::Rgb c) {
     return static_cast<jint>(0xFF000000u | (static_cast<unsigned>(c.r) << 16) | (static_cast<unsigned>(c.g) << 8) | c.b);
 }
@@ -94,6 +103,7 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
         stone::Runtime::Options o;
         o.search_paths.push_back(to_utf8(env, scripts_dir));
         o.storage_dir = to_utf8(env, storage_dir);
+        o.search_paths.push_back(global_packages(o.storage_dir));
         o.os = "Android";
         o.mobile = true;
         e->rt = std::make_unique<stone::Runtime>(o);
@@ -338,8 +348,11 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_replCr
                                                                                      jstring scripts_dir,
                                                                                      jstring storage_dir) {
     stone::Runtime::Options o;
-    o.search_paths.push_back(to_utf8(env, scripts_dir));
+    const std::string scripts = to_utf8(env, scripts_dir);
+    o.search_paths.push_back(scripts);
+    o.search_paths.push_back(scripts + "/packages");
     o.storage_dir = to_utf8(env, storage_dir);
+    o.search_paths.push_back(global_packages(o.storage_dir));
     o.os = "Android";
     o.mobile = true;
     try {
@@ -371,6 +384,66 @@ JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine
 
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_replHelp(JNIEnv* env, jclass) {
     return to_jstring(env, stone::Repl::help());
+}
+
+// `mindstone pkg ARGS` from the IDE's terminal; downloads go through
+// fetcher.fetch(url): ByteArray, which throws on errors. Returns
+// {exit status, output, errors}. Runs on a background thread.
+JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_pkg(JNIEnv* env, jclass,
+                                                                                     jobjectArray args,
+                                                                                     jstring project_dir,
+                                                                                     jstring global_dir,
+                                                                                     jstring index_url,
+                                                                                     jobject fetcher) {
+    std::vector<std::string> list;
+    stone::pkg::Options o;
+    o.project_dir = to_utf8(env, project_dir);
+    if (index_url) o.index_url = to_utf8(env, index_url);
+    const jsize n = env->GetArrayLength(args);
+    for (jsize i = 0; i < n; ++i) {
+        auto a = static_cast<jstring>(env->GetObjectArrayElement(args, i));
+        std::string s = to_utf8(env, a);
+        env->DeleteLocalRef(a);
+        if (s == "-g" || s == "--global") o.packages_dir = to_utf8(env, global_dir);
+        else list.push_back(s);
+    }
+    jclass cls = env->GetObjectClass(fetcher);
+    jmethodID fetch = env->GetMethodID(cls, "fetch", "(Ljava/lang/String;)[B");
+    o.fetch = [env, fetcher, fetch](const std::string& url, std::string& body, std::string& error) {
+        jstring jurl = to_jstring(env, url);
+        auto bytes = static_cast<jbyteArray>(env->CallObjectMethod(fetcher, fetch, jurl));
+        env->DeleteLocalRef(jurl);
+        if (jthrowable ex = env->ExceptionOccurred()) {
+            env->ExceptionClear();
+            jclass tcls = env->GetObjectClass(ex);
+            jmethodID msg = env->GetMethodID(tcls, "toString", "()Ljava/lang/String;");
+            auto text = static_cast<jstring>(env->CallObjectMethod(ex, msg));
+            if (env->ExceptionCheck()) env->ExceptionClear();
+            error = text ? to_utf8(env, text) : "erro ao baixar " + url;
+            return false;
+        }
+        if (!bytes) {
+            error = "erro ao baixar " + url;
+            return false;
+        }
+        const jsize len = env->GetArrayLength(bytes);
+        body.resize(static_cast<std::size_t>(len));
+        if (len > 0) env->GetByteArrayRegion(bytes, 0, len, reinterpret_cast<jbyte*>(&body[0]));
+        env->DeleteLocalRef(bytes);
+        return true;
+    };
+    std::ostringstream out, err;
+    int code;
+    try {
+        code = stone::pkg::run_command(list, o, out, err);
+    } catch (const std::exception& ex) {
+        err << "mindstone pkg: " << ex.what() << "\n";
+        code = 1;
+    }
+    jobjectArray result = env->NewObjectArray(3, env->FindClass("java/lang/String"), nullptr);
+    const std::string parts[3] = {std::to_string(code), out.str(), err.str()};
+    for (int i = 0; i < 3; ++i) env->SetObjectArrayElement(result, i, to_jstring(env, parts[i]));
+    return result;
 }
 
 // Syntax check for the editor: one "line\tcol\tmessage" per error.

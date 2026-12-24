@@ -596,8 +596,12 @@ Regras:
 - `import Caminho/Nome` carrega `Caminho/Nome.txt` a partir da pasta de
   scripts. [M] Fora do jogo, as extensões tentadas são `.ss`, `.txt` e
   `.stone`, nessa ordem. As pastas procuradas são: a pasta do script que faz
-  o import, a pasta do script principal, a subpasta `Stonescript` dela, e as
-  pastas passadas com `-I`. [D]
+  o import, a pasta do script principal, as subpastas `Stonescript` e
+  `packages` dela, as pastas passadas com `-I` e a pasta global de pacotes
+  (`mindstone pkg -g`). [D]
+- Em cada pasta, depois de `Nome.ss`, `.txt` e `.stone`, tenta-se
+  `Nome/main.ss` (e `.txt`, `.stone`): é assim que `import caixa` carrega o
+  pacote `packages/caixa/main.ss`. [D] Veja a seção 15.12.
 - **`import`** devolve **sempre a mesma instância** do arquivo, que é executada
   a cada frame como parte do script que a importou. [M]
 - **`new`** cria uma **instância nova** a cada chamada. O corpo dela executa
@@ -1029,6 +1033,34 @@ por `file://`).
   roda o `main.*` entre eles, ou o primeiro.
 - **iPhone e iPad:** a página traz as metatags de app web (tela cheia ao ser
   adicionada à Tela de Início, ícone gerado com a inicial do nome).
+
+### 15.12 Pacotes (`mindstone pkg`) [D]
+
+- Um **índice** é um arquivo de texto com uma seção por versão:
+  `[nome versão]`, seguida de `description`, `license`, `author`,
+  `homepage`, `depends` (nomes, ou `nome@versão`, separados por vírgula) e
+  dos arquivos. Os arquivos vêm em linhas `file = CAMINHO URL SHA256` ou numa
+  linha `archive = URL SHA256` (um ZIP; a pasta única do topo, como a dos ZIPs
+  do GitHub, é descartada), com `path = PASTA` opcional para usar só uma pasta
+  do ZIP. A primeira linha pode ser `format = 1`. Chaves desconhecidas são
+  ignoradas.
+- URLs relativas são relativas ao índice. Só `https://`, caminhos locais e
+  `file://` são aceitos. O SHA-256 de cada download é conferido; um arquivo
+  diferente cancela a instalação.
+- Nomes de pacote: minúsculas, dígitos, `_` e `-`, começando por letra.
+  Versões: números separados por ponto, com sufixo opcional (`1.0.0-beta`),
+  comparadas parte por parte. Sem versão, vale a mais nova que não tenha
+  sufixo.
+- O pacote vai para `packages/NOME/` (ou para a pasta global com `-g`), com
+  um arquivo `.package` que guarda nome, versão e dependências. Caminhos com
+  `..`, absolutos ou com `\` são recusados.
+- `packages.cfg` na pasta do projeto lista os pacotes pedidos, um
+  `nome@versão` por linha; `mindstone pkg install` sem nomes instala todos.
+- O índice padrão é `registry/index.txt` deste repositório; `--index URL` ou a
+  variável `MINDSTONE_INDEX` trocam o índice.
+- `mindstone build` inclui no jogo os arquivos de pacotes que o script
+  importa, então o jogo pronto não precisa da pasta `packages/`.
+
 ## 16. Estado atual da implementação
 
 | Parte | Estado |
@@ -1043,6 +1075,7 @@ por `file://`).
 | Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows, Android com APK assinado, web) |
 | Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
 | Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
+| Pacotes (seção 15.12) | Implementado (`mindstone pkg` no PC e no terminal do app Android) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do

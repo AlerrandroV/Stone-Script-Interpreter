@@ -160,6 +160,40 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 ./build/mindstone --frames 40 --press 10:down examples/snake.ss
 ```
 
+## Pacotes
+
+`mindstone pkg` instala bibliotecas de StoneScript, como o `pip` ou o
+`luarocks`. Os pacotes ficam num índice no GitHub
+([`registry/`](registry/README.md) deste repositório), e cada arquivo é
+conferido pelo SHA-256.
+
+```sh
+mindstone pkg search            # lista os pacotes
+mindstone pkg info caixa        # versões, dependências e arquivos
+mindstone pkg install caixa     # instala caixa e o que ele usa (texto)
+mindstone pkg list              # o que está instalado
+mindstone pkg update            # atualiza tudo
+mindstone pkg remove caixa
+```
+
+Os pacotes vão para `packages/` na pasta atual, e `packages.cfg` guarda o que
+o projeto usa: quem baixar o projeto roda `mindstone pkg install` e recebe os
+mesmos pacotes. No script:
+
+```
+var caixa = import caixa        // packages/caixa/main.ss
+>`2,1,@caixa.Topo(20)@
+>`2,2,@caixa.Meio("Pontos: 10", 20)@
+>`2,3,@caixa.Base(20)@
+```
+
+Com `-g`, o pacote vai para a pasta global do `mindstone`, que vale para
+todos os projetos. `mindstone build` coloca os pacotes usados dentro do jogo.
+Para baixar, o `mindstone` usa o `curl` do sistema, que vem no Linux, no macOS
+e no Windows 10 ou mais novo. No app Android, o terminal também tem
+`mindstone pkg`. Para publicar um pacote, veja
+[`registry/README.md`](registry/README.md).
+
 ## Distribuir um jogo
 
 `mindstone build` gera um executável com o jogo dentro. Quem recebe só abre

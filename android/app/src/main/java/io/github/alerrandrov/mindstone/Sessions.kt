@@ -94,6 +94,7 @@ object ShellSession {
     val history = mutableListOf<String>()
     var busy = false
         private set
+    private var pkgBusy = false  // a `mindstone pkg` is downloading
     var cwd: File? = null
         private set
     var onPromptChanged: (() -> Unit)? = null
@@ -197,10 +198,16 @@ object ShellSession {
     }
 
     fun prompt(): String {
+        if (pkgBusy) return "… "
+        if (busy) return "> "
         val dir = cwd?.path ?: "?"
-        val h = home?.path
-        val shown = if (h != null && dir.startsWith(h)) "~" + dir.removePrefix(h) else dir
-        return if (busy) "> " else "$shown $ "
+        // The app's files folder is ~, under either of its names
+        // (/data/data/PKG and /data/user/N/PKG are the same folder).
+        val h = home
+        val homes = listOfNotNull(h?.path, h?.let { "/data/data/" + it.parentFile?.name + "/" + it.name })
+        val base = homes.firstOrNull { dir == it || dir.startsWith("$it/") }
+        val shown = if (base != null) "~" + dir.removePrefix(base) else dir
+        return "$shown $ "
     }
 
     private fun send(text: String) {
@@ -216,6 +223,10 @@ object ShellSession {
 
     fun submit(activity: Activity, line: String) {
         ensure(activity)
+        if (pkgBusy) {
+            transcript.append(Transcript.dim("espere o mindstone pkg terminar") + "\n")
+            return
+        }
         if (busy) {
             // A command is running: the line is its input.
             transcript.append(line + "\n")
@@ -243,6 +254,7 @@ object ShellSession {
         process = null
         writer = null
         busy = false
+        pkgBusy = false
         lineOpen = false
         cwd = null
         p?.destroy()
@@ -268,8 +280,39 @@ object ShellSession {
     }
 
     private fun resolve(path: String): File {
-        val f = File(path)
-        return if (f.isAbsolute) f else File(cwd ?: File("."), path)
+        val f = File(expandHome(path))
+        return if (f.isAbsolute) f else File(cwd ?: File("."), f.path)
+    }
+
+    private fun expandHome(path: String): String {
+        val h = home?.path ?: return path
+        return if (path == "~") h else if (path.startsWith("~/")) h + path.substring(1) else path
+    }
+
+    /** `mindstone pkg`: the package manager, run off the main thread. */
+    private fun pkg(activity: Activity, args: List<String>) {
+        val app = activity.applicationContext
+        val dir = cwd ?: ScriptStore(app).dir
+        val list = args.toMutableList()
+        // --index takes a path relative to the shell's folder, or an URL.
+        val i = list.indexOf("--index")
+        if (i >= 0 && i + 1 < list.size && !list[i + 1].contains("://")) list[i + 1] = resolve(list[i + 1]).path
+        pkgBusy = true
+        onPromptChanged?.invoke()
+        thread(name = "mindstone-pkg", isDaemon = true) {
+            val r = try {
+                NativeEngine.pkg(list.toTypedArray(), dir.path, File(app.filesDir, "packages").path, null, HttpFetcher())
+            } catch (e: Throwable) {
+                arrayOf("1", "", "mindstone pkg: ${e.message}\n")
+            }
+            main.post {
+                pkgBusy = false
+                transcript.append(r[1])
+                if (r[2].isNotEmpty()) transcript.append(Transcript.red(r[2].trimEnd()) + "\n")
+                if (r[0] != "0") transcript.append(Transcript.dim("[saiu com ${r[0]}]") + "\n")
+                onPromptChanged?.invoke()
+            }
+        }
     }
 
     private fun mindstone(activity: Activity, args: List<String>) {
@@ -308,6 +351,7 @@ object ShellSession {
                 }
             }
             "console" -> onSwitchToConsole?.invoke()
+            "pkg" -> pkg(activity, args.drop(1))
             else -> out(Transcript.red("comando desconhecido: mindstone ${args[0]} (veja mindstone help)"))
         }
     }
@@ -318,6 +362,8 @@ object ShellSession {
         |  mindstone check ARQUIVO   procura erros de sintaxe
         |  mindstone edit ARQUIVO    abre no editor (scripts da pasta ~/scripts)
         |  mindstone console         vai para o console StoneScript
+        |  mindstone pkg COMANDO     pacotes: search, info, install, update, remove, list
+        |                            (mindstone pkg help explica cada um)
         |  mindstone version         mostra a versão
         |Do terminal:
         |  clear      limpa a tela

@@ -749,6 +749,14 @@ Value Interpreter::eval_call(const Call& c) {
 
 // --------------------------------------------------------------- modules
 
+std::vector<std::string> import_candidates(const std::string& name) {
+    std::vector<std::string> out;
+    for (const char* ext : {".ss", ".txt", ".stone"}) out.push_back(name + ext);
+    // A package: "import cores" loads packages/cores/main.ss.
+    for (const char* ext : {".ss", ".txt", ".stone"}) out.push_back(name + "/main" + ext);
+    return out;
+}
+
 std::shared_ptr<Module> Interpreter::load_bundle_module(const std::string& name, SourceLoc loc) {
     // The same search order as on disk: the importing script's folder, the
     // main script's folder and its Stonescript subfolder.
@@ -756,13 +764,13 @@ std::shared_ptr<Module> Interpreter::load_bundle_module(const std::string& name,
     if (const Module* cur = current_module(); cur && is_bundle_path(cur->path)) dirs.push_back(bundle_dir(cur->path));
     dirs.push_back(main_dir_);
     dirs.push_back(main_dir_ + "Stonescript/");
+    dirs.push_back(main_dir_ + "packages/");
 
-    static const char* const exts[] = {".ss", ".txt", ".stone"};
     std::string key;
     const std::string* text = nullptr;
     for (const auto& dir : dirs) {
-        for (const char* ext : exts) {
-            std::string cand = dir + name + ext;  // dir is "bundle:/..." ending in '/'
+        for (const std::string& file : import_candidates(name)) {
+            std::string cand = dir + file;  // dir is "bundle:/..." ending in '/'
             auto it = options_.files->find(cand.substr(std::string(kBundlePrefix).size()));
             if (it != options_.files->end()) {
                 key = cand;
@@ -804,14 +812,14 @@ std::shared_ptr<Module> Interpreter::load_module(const std::string& name, Source
     if (!main_dir_.empty()) {
         dirs.push_back(main_dir_);
         dirs.push_back(fs::path(main_dir_) / "Stonescript");
+        dirs.push_back(fs::path(main_dir_) / "packages");
     }
     for (const auto& p : options_.search_paths) dirs.push_back(p);
 
-    static const char* const exts[] = {".ss", ".txt", ".stone"};
     fs::path found;
     for (const auto& dir : dirs) {
-        for (const char* ext : exts) {
-            fs::path cand = dir / (name + ext);
+        for (const std::string& file : import_candidates(name)) {
+            fs::path cand = dir / file;
             std::error_code ec;
             if (fs::is_regular_file(cand, ec)) {
                 found = cand;

@@ -54,6 +54,10 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
             setPadding(context.dp(10), 0, context.dp(6), 0)
         }
         promptView.apply {
+            // Long folders are cut at the start, so the input keeps its room.
+            setSingleLine()
+            ellipsize = android.text.TextUtils.TruncateAt.START
+            maxWidth = context.resources.displayMetrics.widthPixels * 2 / 5
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(context.color(R.color.accent))
@@ -134,6 +138,7 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
         if (history.size > 500) history.removeAt(0)
         historyIndex = history.size
         onSubmit?.invoke(line)
+        input.requestFocus()
     }
 
     private fun historyStep(delta: Int) {

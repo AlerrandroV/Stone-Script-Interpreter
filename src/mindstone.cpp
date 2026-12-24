@@ -12,7 +12,9 @@
 
 #include "stone/bundle.hpp"
 #include "stone/console.hpp"
+#include "stone/fetch.hpp"
 #include "stone/lexer.hpp"
+#include "stone/packages.hpp"
 #include "stone/parser.hpp"
 #include "stone/runtime.hpp"
 #include "stone/source.hpp"
@@ -30,6 +32,7 @@ int usage(std::ostream& os, int code) {
           "  mindstone jogo.ss        roda o script no terminal (Esc sai)\n"
           "  mindstone build jogo.ss  gera um executável com o jogo dentro\n"
           "                           (veja mindstone build --help)\n"
+          "  mindstone pkg COMANDO    instala pacotes (veja mindstone pkg help)\n"
           "\n"
           "opções:\n"
           "  --window                 abre o jogo numa janela em vez do terminal\n"
@@ -98,6 +101,32 @@ std::string default_storage_dir() {
     return base.empty() ? base : base + "/storage";
 }
 
+std::string global_packages_dir() {
+    std::string base = data_dir();
+    return base.empty() ? base : base + "/packages";
+}
+
+int pkg_main(int argc, char** argv) {
+    pkg::Options o;
+    o.project_dir = ".";
+    if (const char* idx = std::getenv("MINDSTONE_INDEX"); idx && *idx) o.index_url = idx;
+    o.fetch = fetch_with_curl;
+    std::vector<std::string> args;
+    for (int i = 2; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "-g" || a == "--global") {
+            o.packages_dir = global_packages_dir();
+            if (o.packages_dir.empty()) {
+                std::cerr << "mindstone pkg: não sei onde fica a pasta de dados (defina HOME)\n";
+                return 2;
+            }
+        } else {
+            args.push_back(a);
+        }
+    }
+    return pkg::run_command(args, o, std::cout, std::cerr);
+}
+
 int build_main(int argc, char** argv) {
     BuildOptions b;
     for (int i = 2; i < argc; ++i) {
@@ -137,6 +166,7 @@ int build_main(int argc, char** argv) {
     }
     if (b.script.empty()) return build_usage(std::cerr, 2);
     if (std::string base = data_dir(); !base.empty()) b.default_key = base + "/android-key.pem";
+    if (std::string g = global_packages_dir(); !g.empty()) b.search_paths.push_back(g);
     return build_game(b, argv[0], std::cout, std::cerr);
 }
 
@@ -215,6 +245,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!bundled && argc >= 2 && std::strcmp(argv[1], "build") == 0) return build_main(argc, argv);
+    if (!bundled && argc >= 2 && std::strcmp(argv[1], "pkg") == 0) return pkg_main(argc, argv);
 
     Runtime::Options opts;
     opts.storage_dir = default_storage_dir();
@@ -327,8 +358,12 @@ int main(int argc, char** argv) {
         return play(rt, window, frames, presses, screenshot, bundled);
     }
 
+    // Packages installed with -g, after the script's own packages/ folder.
+    if (std::string g = global_packages_dir(); !g.empty()) opts.search_paths.push_back(g);
+
     if (path.empty()) {
         if (mode != "run" || frames >= 0) return usage(std::cerr, 2);
+        opts.search_paths.insert(opts.search_paths.begin(), "packages");  // the console's folder is the current one
         return run_console(opts);
     }
 

@@ -440,6 +440,7 @@ class AppTest {
     /** Types a line in the visible console or terminal and sends it. */
     private fun typeLine(line: String) {
         val input = find(By.clazz(EditText::class.java), "linha de comando")
+        input.click()
         input.text = line
         device.pressEnter()
     }
@@ -478,8 +479,40 @@ class AppTest {
         typeLine("mindstone check quebrado.ss")
         find(By.textContains("quebrado.ss:1:"), "mindstone check com erro")
         typeLine("mkdir -p sub && cd sub")
-        find(By.textContains("/sub $"), "cd muda o prompt")
+        find(By.textContains("~/scripts/sub $"), "cd muda o prompt")
         shot("17-terminal")
+    }
+
+    @Test
+    fun packagesInstallFromAnIndexAndImport() {
+        // A local index, like registry/ in the repository.
+        val reg = File(context.filesDir, "registro-teste").apply { deleteRecursively() }
+        val texto = "func Repetir(s, n)\n  var r = \"\"\n  for i = 1 .. n\n    r = r + s\n  return r\n"
+        val caixa = "var texto = import texto\nfunc Topo(n)\n  return \"+\" + texto.Repetir(\"-\", n - 2) + \"+\"\n"
+        File(reg, "texto").mkdirs()
+        File(reg, "caixa").mkdirs()
+        File(reg, "texto/main.ss").writeText(texto)
+        File(reg, "caixa/main.ss").writeText(caixa)
+        fun sha(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        File(reg, "index.txt").writeText(
+            "format = 1\n[texto 1.0.0]\nfile = main.ss texto/main.ss ${sha(texto)}\n" +
+                "[caixa 1.0.0]\ndescription = Molduras\ndepends = texto\nfile = main.ss caixa/main.ss ${sha(caixa)}\n"
+        )
+        launch(ToolsActivity::class.java)
+        tab("Terminal")
+        typeLine("mindstone pkg --index ~/registro-teste/index.txt search")
+        find(By.textContains("caixa 1.0.0  Molduras"), "pkg search")
+        typeLine("mindstone pkg --index ~/registro-teste/index.txt install caixa")
+        find(By.textContains("instalado texto 1.0.0"), "pkg install com dependência")
+        typeLine("cat packages.cfg")
+        find(By.textContains("caixa@1.0.0"), "packages.cfg")
+        shot("19-pacotes")
+        tab("Console")
+        typeLine("var caixa = import caixa")
+        typeLine("caixa.Topo(8)")
+        find(By.textContains("\"+------+\""), "pacote importado no console")
+        reg.deleteRecursively()
     }
 
     @Test
