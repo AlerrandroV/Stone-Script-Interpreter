@@ -186,7 +186,7 @@ class ToolsTest : UiTest() {
         find(By.textContains("console reiniciado no projeto B"), "aviso do console")
         typeLine(".clear")
         typeLine("\"valor \" + segredo")
-        find(By.textContains("valor "), "resposta do console")
+        find(By.textContains("valor segredo"), "variável desconhecida no console")  // an unknown name is text
         assertFalse(device.hasObject(By.textContains("5150")))
     }
 
