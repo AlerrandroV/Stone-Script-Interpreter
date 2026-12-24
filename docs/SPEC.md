@@ -654,11 +654,6 @@ chamada das funções nativas que já existem:
 
 - Namespaces específicos do jogo: `music`, `ambient`, `te`, `event`, `item`,
   `BigNumber`, e as funções de `key` (`key.Bind`, `key.GetKeyAct`…).
-- Interface de usuário: `ui` (painéis, textos, botões, animações, canvas).
-  Ela é uma árvore de componentes a partir de `ui.root`, desenhada na ordem em
-  que os componentes foram adicionados. [M] O interpretador já tem as duas
-  coisas de que ela depende: propriedades graváveis em objetos do host
-  (`button.text = …`) e funções passadas como valor (`button.SetPressed(f)`).
 - Estado de combate do jogo (`hp`, `foe`, `item`, `harvest`, `pickup`…) e os
   efeitos dos comandos `equip`, `activate`, `brew`, `play`. Isso só faz sentido
   com um host que simule o jogo.
@@ -676,6 +671,7 @@ Implementada conforme o manual, com estas decisões:
 | `int` | `Parse` | Erro se o texto não for um inteiro de 32 bits. [M] |
 | `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
 | `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo. [M] Só guarda números, texto, booleanos e `null`. [D] |
+| `file` | `Read`, `Exists` | Extensão do mindstone: lê arquivos de texto nas pastas do `import` (seção 10). `Read` devolve `null` se o arquivo não existe. O caminho é relativo, com `/`; absolutos, `..`, `\` e `:` são recusados. [D] |
 | global | `Type` | Ver seção 5. |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 
@@ -755,6 +751,8 @@ frame seguinte; um script normalmente as define no topo.
 | `config.title` | nome do arquivo | qualquer texto; vira o título da janela do terminal |
 | `config.background` | `""` | uma cor, ou `""` para o fundo padrão do terminal |
 | `config.border` | `true` | desenha uma moldura em volta da tela, se couber |
+| `config.fit` | `false` | `true` faz `width` e `height` seguirem o tamanho do terminal, da janela ou da página. Não implementado no Android |
+| `config.zoom` | 1 | 1 a 4; com `fit`, o tamanho das letras na janela e na página |
 
 Um valor fora da faixa é erro de execução. `screen.w` e `screen.h` acompanham
 `config.width` e `config.height`.
@@ -814,6 +812,7 @@ lidos como tecla segurada.
 | `time`, `totaltime` | frames desde o início |
 | `time.year` … `time.second`, `utc.*` | relógio do sistema |
 | `time.FormatDigital`, `time.FormatCasual` | frames formatados como tempo (30 frames = 1 s) |
+| `time` guardado numa variável, argumento ou lista | o número daquele frame, não o objeto: depois de `var t = time`, `time - t` cresce. O mesmo vale para `key` [D] |
 | `rng`, `rngf` | aleatórios; `--seed` fixa a sequência |
 | `loc.begin` | verdadeiro só no primeiro frame |
 | `loc.Leave()` | encerra o programa |
@@ -978,6 +977,9 @@ scripts, com o caminho relativo à pasta do script principal.
   as pastas `-I`. O arquivo entra no pacote com o caminho relativo à pasta
   onde foi achado (as pastas `-I` contam como a raiz), então a busca dentro
   do pacote acha o mesmo arquivo. Um nome não encontrado só gera aviso.
+- **Arquivos de texto:** `--add CAMINHO` leva um arquivo ou uma pasta, com o
+  caminho que `file.Read` usa, achado nas mesmas pastas. Arquivos ocultos
+  ficam de fora.
 - **Ao abrir:** o runtime lê o fim do próprio executável (ou, num app de
   macOS, o arquivo `Contents/Resources/game.msb`, no mesmo formato sem o
   runtime na frente). Se a assinatura estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
@@ -1117,6 +1119,38 @@ por `file://`).
 - `mindstone build` inclui no jogo os arquivos de pacotes que o script
   importa, então o jogo pronto não precisa da pasta `packages/`.
 
+### 15.13 Interface (`ui`)
+
+A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
+`AddStyle`, `anchor`/`dock`) [M] e acrescenta `Scroll`, `Table`, `List`,
+`Tabs`, `Input` e `Stage`. [D] Cada membro está em
+[`manual/referencia-ui.md`](manual/referencia-ui.md). Decisões: [D]
+
+- **Ordem:** a cada frame, a entrada vai para a `ui` e as funções de aviso são
+  chamadas antes do script; depois do script, a árvore é desenhada acima do
+  `draw` e abaixo dos prints.
+- **Avisos:** uma função que declara menos parâmetros recebe só os primeiros.
+  Um erro nela é um erro de execução comum.
+- **Marcas de texto:** além de `[color=#rrggbb]`, valem `[bg=#cor]`,
+  `[link=destino]` e `[raw=N]` (os N caracteres seguintes são literais).
+- **Toque:** arrastar mais que uma célula rola em vez de clicar.
+- **Foco:** um campo ou palco clicado recebe o teclado; Esc o solta. `keyboard`
+  e `key` do script de fora continuam recebendo tudo: use `ui.typing`.
+- **Palcos:** `ui.AddStage(código)` roda outro script num runtime próprio, com
+  `storage` em memória e as mesmas pastas de `import` e `file`. Ele começa
+  quando aparece pela primeira vez e só anda enquanto está visível. No máximo
+  3 níveis.
+
+### 15.14 Página (`web`) [D]
+
+- `web.available` é `true` só no runtime web. Fora dele, as funções devolvem
+  `false`.
+- `web.path` é o que vem depois do `#` no endereço. Atribuir cria uma entrada no
+  histórico; Voltar e Avançar mudam o valor.
+- `web.Open(url)` abre outra aba. Só `http`, `https` e `mailto`; o resto é erro
+  de execução.
+- `web.Copy(texto)` copia para a área de transferência.
+
 ## 16. Estado atual da implementação
 
 | Parte | Estado |
@@ -1133,7 +1167,9 @@ por `file://`).
 | Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
 | Lua embutido (seção 14.1) | Implementado (terminal, janela, Android e web) |
 | Pacotes (seção 15.12) | Implementado (`mindstone pkg` no PC e no terminal do app Android) |
-| `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
+| `ui` (seção 15.13) | Implementada, com componentes a mais |
+| `web`, `file` (seções 15.14 e 14) | Implementados |
+| Namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do
 site complementar. Todos passam, exceto um exemplo do manual oficial que tem um

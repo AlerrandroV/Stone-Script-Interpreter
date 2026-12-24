@@ -11,3 +11,4 @@ android/build/
 *.keystore
 *.base64.txt
 node_modules/
+site/packages/

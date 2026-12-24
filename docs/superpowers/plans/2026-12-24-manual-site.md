@@ -26,9 +26,9 @@ dois e lê `docs/manual/*.md`, empacotados por `mindstone build` numa página.
 
 ## Tarefas
 
-- [ ] 1. `ui`: `include/stone/ui.hpp`, `src/ui.cpp`, `tests/test_ui.cpp`
-- [ ] 2. `file`, `web`, `config.fit`/`zoom`, `build --add`; terminal, janela e web
-- [ ] 3. `registry/markdown/1.0.0/main.ss` e `tests/test_markdown.cpp`
-- [ ] 4. `site/main.ss` e `site/arte/*.ss`
-- [ ] 5. `docs/manual/*.md` e `tests/test_docs.cpp` (cobertura e links)
-- [ ] 6. `.github/workflows/site.yml`, teste no Chromium, `CLAUDE.md`, README, SPEC
+- [x] 1. `ui`: `include/stone/ui.hpp`, `src/ui.cpp`, `tests/test_ui.cpp`
+- [x] 2. `file`, `web`, `config.fit`/`zoom`, `build --add`; terminal, janela e web
+- [x] 3. `registry/markdown/1.0.0/main.ss` e `tests/test_markdown.cpp`
+- [x] 4. `site/main.ss` e `site/arte/*.ss`
+- [x] 5. `docs/manual/*.md` e `tests/test_docs.cpp` (cobertura e links)
+- [x] 6. `.github/workflows/site.yml`, teste no Chromium, `CLAUDE.md`, README, SPEC
