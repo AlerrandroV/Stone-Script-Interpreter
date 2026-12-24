@@ -55,9 +55,9 @@ class CodeEditor(context: Context) : EditText(context) {
         typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.RIGHT
     }
-    private val gutterBg = Paint().apply { color = context.color(R.color.gutter) }
-    private val numberColor = context.color(R.color.text_dim)
-    private val errorColor = context.color(R.color.error)
+    private val gutterBg = Paint().apply { color = context.themeColor(com.google.android.material.R.attr.colorSurfaceContainerLow) }
+    private val numberColor = context.themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
+    private val errorColor = context.themeColor(androidx.appcompat.R.attr.colorError)
     private var gutterWidth = 0f
     private var gutterDigits = 0
 
@@ -111,7 +111,7 @@ class CodeEditor(context: Context) : EditText(context) {
         isHorizontalScrollBarEnabled = true
         isVerticalScrollBarEnabled = true
         background = null
-        setTextColor(context.color(R.color.text))
+        setTextColor(context.themeColor(com.google.android.material.R.attr.colorOnSurface))
         setHighlightColor(context.color(R.color.selection))
         gutterText.textSize = textSize * 0.85f
         setPadding(0, context.dp(8), context.dp(12), context.dp(48))

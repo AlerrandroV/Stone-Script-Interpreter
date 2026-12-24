@@ -37,7 +37,7 @@ class GameView(context: Context) : View(context) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
     private val fillPaint = Paint()
     private val errorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.color(R.color.error)
+        color = context.color(R.color.game_error)
         textSize = context.dp(15).toFloat()
         typeface = Typeface.DEFAULT_BOLD
     }

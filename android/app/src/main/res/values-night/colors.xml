@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixed Material 3 palette, generated from the seed #4FC3F7 (tonal spot).
+     Android 12+ replaces the md_ colors with the wallpaper's. -->
+<resources>
+    <color name="md_primary">#A4CCE4</color>
+    <color name="md_on_primary">#1A4558</color>
+    <color name="md_primary_container">#2F576B</color>
+    <color name="md_on_primary_container">#C3E8FF</color>
+    <color name="md_secondary">#B5C9D7</color>
+    <color name="md_on_secondary">#30434E</color>
+    <color name="md_secondary_container">#2B3E49</color>
+    <color name="md_on_secondary_container">#AEC2CF</color>
+    <color name="md_tertiary">#D7DEFF</color>
+    <color name="md_on_tertiary">#434F75</color>
+    <color name="md_tertiary_container">#C4D0FE</color>
+    <color name="md_on_tertiary_container">#3A466C</color>
+    <color name="md_error">#FA746F</color>
+    <color name="md_on_error">#490006</color>
+    <color name="md_error_container">#871F21</color>
+    <color name="md_on_error_container">#FF9993</color>
+    <color name="md_background">#0B0F11</color>
+    <color name="md_on_background">#DFE6ED</color>
+    <color name="md_surface">#0B0F11</color>
+    <color name="md_on_surface">#DFE6ED</color>
+    <color name="md_surface_variant">#1F272C</color>
+    <color name="md_on_surface_variant">#A4ACB2</color>
+    <color name="md_outline">#6E777C</color>
+    <color name="md_outline_variant">#41494E</color>
+    <color name="md_inverse_surface">#F7F9FD</color>
+    <color name="md_inverse_on_surface">#525558</color>
+    <color name="md_inverse_primary">#3C6479</color>
+    <color name="md_surface_dim">#0B0F11</color>
+    <color name="md_surface_bright">#252D32</color>
+    <color name="md_surface_container_lowest">#000000</color>
+    <color name="md_surface_container_low">#0F1417</color>
+    <color name="md_surface_container">#141A1E</color>
+    <color name="md_surface_container_high">#1A2024</color>
+    <color name="md_surface_container_highest">#1F272C</color>
+
+    <color name="ok">#7CD992</color>
+    <color name="selection">#40508CC8</color>
+
+    <color name="syn_keyword">#C792EA</color>
+    <color name="syn_command">#82AAFF</color>
+    <color name="syn_string">#C3E88D</color>
+    <color name="syn_number">#F78C6C</color>
+    <color name="syn_comment">#6A737D</color>
+    <color name="syn_operator">#FFCB6B</color>
+    <color name="syn_print">#B8C0D8</color>
+    <color name="syn_interp">#89DDFF</color>
+    <color name="syn_color">#F07178</color>
+    <color name="syn_ascii">#A6ACCD</color>
+</resources>

@@ -100,8 +100,9 @@ android {
     }
 }
 
-// Only the UI tests use libraries; the app itself has no dependencies.
+// The app's only library: Material 3, for the IDE screens.
 dependencies {
+    implementation("com.google.android.material:material:1.14.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

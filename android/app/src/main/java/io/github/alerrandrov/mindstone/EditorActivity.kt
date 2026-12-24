@@ -1,7 +1,5 @@
 package io.github.alerrandrov.mindstone
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -13,13 +11,14 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** Edits one script, checks it while typing, and runs it. */
-class EditorActivity : Activity() {
+class EditorActivity : IdeActivity() {
     private lateinit var store: ScriptStore
     private lateinit var editor: CodeEditor
     private lateinit var status: TextView
-    private lateinit var toolbar: android.widget.Toolbar
+    private lateinit var toolbar: com.google.android.material.appbar.MaterialToolbar
     private lateinit var name: String
     private var dirty = false
     private var diagnostics: List<Diagnostic> = emptyList()
@@ -38,7 +37,7 @@ class EditorActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(color(R.color.background))
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
         }
         toolbar = makeToolbar(name)
         toolbar.menu.add(0, MENU_UNDO, 0, R.string.action_undo).setIcon(R.drawable.ic_undo)
@@ -53,7 +52,7 @@ class EditorActivity : Activity() {
         toolbar.menu.add(0, MENU_CONSOLE, 6, R.string.action_console)
         toolbar.menu.add(0, MENU_TERMINAL, 7, R.string.action_terminal)
         toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
-        toolbar.setNavigationIcon(android.R.drawable.ic_menu_revert)
+        toolbar.setNavigationIcon(R.drawable.ic_back)
         toolbar.setNavigationContentDescription(R.string.back)
         toolbar.setNavigationOnClickListener { finish() }
         root.addView(toolbar)
@@ -66,7 +65,7 @@ class EditorActivity : Activity() {
         status = TextView(this).apply {
             textSize = 13f
             setPadding(dp(12), dp(6), dp(12), dp(6))
-            setBackgroundColor(color(R.color.bar))
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
             setSingleLine()
             setOnClickListener { onStatusClick() }
         }
@@ -175,7 +174,7 @@ class EditorActivity : Activity() {
             status.setTextColor(color(R.color.ok))
             status.text = getString(R.string.status_ok, cursorLine, cursorCol)
         } else {
-            status.setTextColor(color(R.color.error))
+            status.setTextColor(themeColor(androidx.appcompat.R.attr.colorError))
             status.text = if (diagnostics.size > 1) {
                 getString(R.string.status_error_more, first.line, first.message, diagnostics.size - 1)
             } else {
@@ -198,7 +197,7 @@ class EditorActivity : Activity() {
             return
         }
         val items = diagnostics.map { getString(R.string.status_error, it.line, it.message) }.toTypedArray()
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.action_errors)
             .setItems(items) { _, which -> diagnostics[which].let { editor.goTo(it.line, it.col) } }
             .show()
@@ -210,7 +209,7 @@ class EditorActivity : Activity() {
         row.addView(barButton("⇥") { editor.insertAtCursor("  ") })
         for (symbol in SYMBOLS) row.addView(barButton(symbol) { editor.insertAtCursor(symbol) })
         return HorizontalScrollView(this).apply {
-            setBackgroundColor(color(R.color.bar))
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
             isHorizontalScrollBarEnabled = false
             addView(row)
         }

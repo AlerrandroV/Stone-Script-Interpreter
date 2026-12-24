@@ -1,7 +1,7 @@
 package io.github.alerrandrov.mindstone
 
-import android.app.Activity
-import android.app.AlertDialog
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -19,9 +19,10 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** The script list: create, import, open, run, rename, export, delete. */
-class MainActivity : Activity() {
+class MainActivity : IdeActivity() {
     private lateinit var store: ScriptStore
     private lateinit var adapter: ScriptAdapter
     private var exportName: String? = null
@@ -39,7 +40,7 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(color(R.color.background))
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
         }
         val toolbar = makeToolbar(getString(R.string.app_name))
         toolbar.menu.add(0, MENU_NEW, 0, R.string.action_new).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
@@ -60,7 +61,7 @@ class MainActivity : Activity() {
         list.adapter = adapter
         val empty = TextView(this).apply {
             setText(R.string.empty_list)
-            setTextColor(color(R.color.text_dim))
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
             gravity = Gravity.CENTER
             setPadding(dp(32), dp(32), dp(32), dp(32))
         }
@@ -95,10 +96,7 @@ class MainActivity : Activity() {
                 store.create(base, ScriptStore.luaTemplate(base), "lua")
                 openEditor("$base.lua")
             }
-            MENU_IMPORT -> startActivityForResult(
-                Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
-                REQUEST_IMPORT,
-            )
+            MENU_IMPORT -> pickImport.launch(arrayOf("*/*"))
             MENU_ABOUT -> showAbout()
             MENU_CONSOLE -> ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE)
             MENU_TERMINAL -> ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL)
@@ -120,7 +118,7 @@ class MainActivity : Activity() {
             getString(R.string.action_share),
             getString(R.string.action_delete),
         )
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(name)
             .setItems(labels) { _, which ->
                 when (which) {
@@ -139,11 +137,7 @@ class MainActivity : Activity() {
                     }
                     3 -> {
                         exportName = name
-                        startActivityForResult(
-                            Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("text/plain").putExtra(Intent.EXTRA_TITLE, name),
-                            REQUEST_EXPORT,
-                        )
+                        pickExport.launch(name)
                     }
                     4 -> {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -151,7 +145,7 @@ class MainActivity : Activity() {
                             .putExtra(Intent.EXTRA_TEXT, store.read(name))
                         startActivity(Intent.createChooser(send, getString(R.string.action_share)))
                     }
-                    5 -> AlertDialog.Builder(this)
+                    5 -> MaterialAlertDialogBuilder(this)
                         .setMessage(getString(R.string.confirm_delete, name))
                         .setPositiveButton(R.string.action_delete) { _, _ ->
                             store.delete(name)
@@ -175,7 +169,7 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setMessage(R.string.name_rules)
             .setView(box)
@@ -200,26 +194,28 @@ class MainActivity : Activity() {
 
     private fun showAbout() {
         val version = packageManager.getPackageInfo(packageName, 0).versionName
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.app_name)
             .setMessage(getString(R.string.about_text, version))
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
 
-    @Deprecated("Framework Activity API")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        val uri = data?.data
-        if (resultCode != RESULT_OK || uri == null) return
+    private val pickImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) reportingErrors { importFrom(uri) }
+    }
+
+    private val pickExport = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val name = exportName
+        if (uri != null && name != null) reportingErrors {
+            contentResolver.openOutputStream(uri)?.use { it.write(store.read(name).toByteArray()) }
+            Toast.makeText(this, R.string.exported, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun reportingErrors(work: () -> Unit) {
         try {
-            when (requestCode) {
-                REQUEST_IMPORT -> importFrom(uri)
-                REQUEST_EXPORT -> exportName?.let { name ->
-                    contentResolver.openOutputStream(uri)?.use { it.write(store.read(name).toByteArray()) }
-                    Toast.makeText(this, R.string.exported, Toast.LENGTH_SHORT).show()
-                }
-            }
+            work()
         } catch (e: Exception) {
             Toast.makeText(this, getString(R.string.io_error, e.message ?: ""), Toast.LENGTH_LONG).show()
         }
@@ -256,12 +252,12 @@ class MainActivity : Activity() {
                 setPadding(dp(20), dp(12), dp(20), dp(12))
                 addView(TextView(context).apply {
                     textSize = 17f
-                    setTextColor(color(R.color.text))
+                    setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface))
                     typeface = android.graphics.Typeface.MONOSPACE
                 })
                 addView(TextView(context).apply {
                     textSize = 13f
-                    setTextColor(color(R.color.text_dim))
+                    setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
                 })
             }
             val f = files[position]
@@ -280,7 +276,5 @@ class MainActivity : Activity() {
         private const val MENU_CONSOLE = 4
         private const val MENU_TERMINAL = 5
         private const val MENU_NEW_LUA = 6
-        private const val REQUEST_IMPORT = 10
-        private const val REQUEST_EXPORT = 11
     }
 }

@@ -1,26 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Fixed Material 3 palette, generated from the seed #4FC3F7 (tonal spot).
+     Android 12+ replaces the md_ colors with the wallpaper's. -->
 <resources>
-    <color name="background">#16161E</color>
-    <color name="bar">#1F1F2B</color>
-    <color name="gutter">#1B1B25</color>
-    <color name="text">#E6E6F0</color>
-    <color name="text_dim">#8A8AA0</color>
-    <color name="accent">#4FC3F7</color>
-    <color name="selection">#40508CC8</color>
-    <color name="error">#FF6B6B</color>
-    <color name="ok">#7CD992</color>
-    <color name="game_background">#000000</color>
+    <color name="md_primary">#2C6580</color>
+    <color name="md_on_primary">#F4FAFF</color>
+    <color name="md_primary_container">#A8DFFE</color>
+    <color name="md_on_primary_container">#0F516B</color>
+    <color name="md_secondary">#4E626D</color>
+    <color name="md_on_secondary">#F4FAFF</color>
+    <color name="md_secondary_container">#D1E5F3</color>
+    <color name="md_on_secondary_container">#415460</color>
+    <color name="md_tertiary">#525E85</color>
+    <color name="md_on_tertiary">#FAF8FF</color>
+    <color name="md_tertiary_container">#C4D0FE</color>
+    <color name="md_on_tertiary_container">#3A466C</color>
+    <color name="md_error">#A83836</color>
+    <color name="md_on_error">#FFF7F6</color>
+    <color name="md_error_container">#FA746F</color>
+    <color name="md_on_error_container">#6E0A12</color>
+    <color name="md_background">#F7F9FD</color>
+    <color name="md_on_background">#2C3338</color>
+    <color name="md_surface">#F7F9FD</color>
+    <color name="md_on_surface">#2C3338</color>
+    <color name="md_surface_variant">#DCE4EA</color>
+    <color name="md_on_surface_variant">#586066</color>
+    <color name="md_outline">#747C81</color>
+    <color name="md_outline_variant">#ABB3B9</color>
+    <color name="md_inverse_surface">#0B0F11</color>
+    <color name="md_inverse_on_surface">#9A9DA0</color>
+    <color name="md_inverse_primary">#A8DFFE</color>
+    <color name="md_surface_dim">#D3DBE1</color>
+    <color name="md_surface_bright">#F7F9FD</color>
+    <color name="md_surface_container_lowest">#FFFFFF</color>
+    <color name="md_surface_container_low">#F0F4F8</color>
+    <color name="md_surface_container">#E9EFF3</color>
+    <color name="md_surface_container_high">#E3E9EE</color>
+    <color name="md_surface_container_highest">#DCE4EA</color>
 
-    <color name="syn_keyword">#C792EA</color>
-    <color name="syn_command">#82AAFF</color>
-    <color name="syn_string">#C3E88D</color>
-    <color name="syn_number">#F78C6C</color>
-    <color name="syn_comment">#6A737D</color>
-    <color name="syn_operator">#FFCB6B</color>
-    <color name="syn_print">#B8C0D8</color>
-    <color name="syn_interp">#89DDFF</color>
-    <color name="syn_color">#F07178</color>
-    <color name="syn_ascii">#A6ACCD</color>
+    <color name="ok">#2E6B34</color>
+    <color name="selection">#4D4FA8D8</color>
+
+    <color name="syn_keyword">#7B1FA2</color>
+    <color name="syn_command">#1A4FB8</color>
+    <color name="syn_string">#33691E</color>
+    <color name="syn_number">#A63600</color>
+    <color name="syn_comment">#566069</color>
+    <color name="syn_operator">#7A5200</color>
+    <color name="syn_print">#3D4663</color>
+    <color name="syn_interp">#00606F</color>
+    <color name="syn_color">#B3202F</color>
+    <color name="syn_ascii">#4A5178</color>
+
+    <!-- The game screen looks the same in light and dark. -->
+    <color name="game_background">#000000</color>
+    <color name="game_error">#FF6B6B</color>
 
     <color name="ic_launcher_background">#1E1E2E</color>
 </resources>

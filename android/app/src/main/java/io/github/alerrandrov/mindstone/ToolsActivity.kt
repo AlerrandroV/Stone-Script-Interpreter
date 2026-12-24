@@ -1,6 +1,5 @@
 package io.github.alerrandrov.mindstone
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -16,7 +15,7 @@ import android.widget.TextView
  * shell plus `mindstone`), in two tabs. Both sessions live as long as the
  * app, so leaving this screen keeps them.
  */
-class ToolsActivity : Activity() {
+class ToolsActivity : IdeActivity() {
     private lateinit var console: TermPanel
     private lateinit var terminal: TermPanel
     private lateinit var tabs: List<TextView>
@@ -26,15 +25,15 @@ class ToolsActivity : Activity() {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(color(R.color.background))
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
         }
         val toolbar = makeToolbar(getString(R.string.tools_title))
-        toolbar.setNavigationIcon(android.R.drawable.ic_menu_revert)
+        toolbar.setNavigationIcon(R.drawable.ic_back)
         toolbar.setNavigationContentDescription(R.string.back)
         toolbar.setNavigationOnClickListener { finish() }
         root.addView(toolbar)
 
-        val tabBar = LinearLayout(this).apply { setBackgroundColor(color(R.color.bar)) }
+        val tabBar = LinearLayout(this).apply { setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer)) }
         tabs = listOf(R.string.tab_console, R.string.tab_terminal).mapIndexed { i, label ->
             barButton(getString(label)) { show(i) }.also {
                 tabBar.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -102,7 +101,7 @@ class ToolsActivity : Activity() {
         current = tab
         console.visibility = if (tab == TAB_CONSOLE) android.view.View.VISIBLE else android.view.View.GONE
         terminal.visibility = if (tab == TAB_TERMINAL) android.view.View.VISIBLE else android.view.View.GONE
-        tabs.forEachIndexed { i, t -> t.setTextColor(color(if (i == tab) R.color.accent else R.color.text_dim)) }
+        tabs.forEachIndexed { i, t -> t.setTextColor(themeColor(if (i == tab) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant)) }
         val panel = if (tab == TAB_CONSOLE) console else terminal
         panel.input.requestFocus()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)

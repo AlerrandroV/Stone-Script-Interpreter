@@ -9,12 +9,16 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.TextView
-import android.widget.Toolbar
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.color.MaterialColors
 import kotlin.math.roundToInt
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
 fun Context.color(id: Int): Int = getColor(id)
+
+/** A color of the theme, such as colorSurface: follows light, dark and the wallpaper. */
+fun Context.themeColor(attr: Int): Int = MaterialColors.getColor(this, attr, "MindStone")
 
 /**
  * Draws behind the system bars on Android 11+ and pads [root] so nothing
@@ -42,10 +46,9 @@ fun Activity.drawBehindSystemBars() {
     }
 }
 
-fun Activity.makeToolbar(title: String): Toolbar = Toolbar(this).apply {
+fun Activity.makeToolbar(title: String): MaterialToolbar = MaterialToolbar(this).apply {
     this.title = title
-    setTitleTextColor(color(R.color.text))
-    setBackgroundColor(color(R.color.bar))
+    setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
 }
 
 /** A flat text button used in bars. */
@@ -53,7 +56,7 @@ fun Context.barButton(label: String, onClick: () -> Unit): TextView = TextView(t
     text = label
     typeface = Typeface.MONOSPACE
     setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-    setTextColor(color(R.color.text))
+    setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface))
     gravity = Gravity.CENTER
     minWidth = dp(44)
     setPadding(dp(10), dp(8), dp(10), dp(8))
