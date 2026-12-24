@@ -675,7 +675,7 @@ Implementada conforme o manual, com estas decisões:
 | `string` | `Break`, `Capitalize`, `Equals`, `Format`, `IndexOf`, `Join`, `Size`, `Split`, `Sub`, `ToLower`, `ToUpper` | Posições e tamanhos contam glifos (code points UTF-8), não bytes. [M] `Format` aceita `{0}`, `{1}`…; especificadores como `{0:N2}` são ignorados. `ToLower`/`ToUpper`/`Capitalize` só mudam letras ASCII. [D] |
 | `int` | `Parse` | Erro se o texto não for um inteiro de 32 bits. [M] |
 | `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
-| `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo. [M] Só guarda números, texto, booleanos e `null`. [D] |
+| `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo, com o nome tirado do caminho do script. [M] No IDE Android, o caminho conta a partir da pasta do projeto: mover ou renomear o projeto não perde os dados. Só guarda números, texto, booleanos e `null`. [D] |
 | global | `Type` | Ver seção 5. |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 

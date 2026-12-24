@@ -212,6 +212,20 @@ ScriptInstance* Interpreter::current_instance() const {
     return frames_.empty() ? nullptr : frames_.back().instance;
 }
 
+std::string Interpreter::storage_key(const std::string& module_path) const {
+    if (options_.storage_base.empty() || module_path.empty() || is_bundle_path(module_path)) return module_path;
+    // Canonical on both sides: the same folder may have two names (Android's
+    // /data/data/PKG and /data/user/0/PKG).
+    std::error_code ec;
+    const fs::path base = fs::weakly_canonical(options_.storage_base, ec);
+    if (ec) return module_path;
+    const fs::path file = fs::weakly_canonical(module_path, ec);
+    if (ec) return module_path;
+    const fs::path rel = file.lexically_relative(base);
+    if (rel.empty() || rel == "." || *rel.begin() == "..") return module_path;
+    return rel.generic_string();
+}
+
 std::vector<std::string> Interpreter::search_dirs() const {
     std::vector<std::string> dirs;
     if (options_.files) {

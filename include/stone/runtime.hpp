@@ -119,6 +119,7 @@ public:
         RuntimeConfig config;
         std::vector<std::string> search_paths;
         std::string storage_dir;
+        std::string storage_base;  // see Interpreter::Options::storage_base
         std::uint32_t seed = 0;
         bool console = false;  // prints go to console_out instead of the screen
         std::ostream* console_out = nullptr;  // nullptr: stdout

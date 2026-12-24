@@ -74,6 +74,9 @@ public:
     struct Options {
         std::vector<std::string> search_paths;  // extra folders for import/new
         std::string storage_dir;                // empty: storage is kept in memory only
+        // Scripts under this folder name their storage files by the path
+        // inside it, so the folder can be renamed. Empty: by the full path.
+        std::string storage_base;
         std::uint32_t seed = 0;                 // 0: random seed
         // Scripts packed into a game executable (mindstone build), by path
         // relative to the main script's folder. When set, import and new
@@ -123,6 +126,8 @@ public:
     const Options& options() const { return options_; }
     // The module whose code is running (for storage isolation and errors).
     const Module* current_module() const;
+    // The name of a module's storage: see Options::storage_base.
+    std::string storage_key(const std::string& module_path) const;
     // The script instance whose code is running; null outside of a run.
     ScriptInstance* current_instance() const;
     // The main script's folder ("bundle:/..." inside a packaged game).

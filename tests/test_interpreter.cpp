@@ -31,11 +31,12 @@ struct Result {
 };
 
 Result run(const std::string& src, int frames = 1, const std::string& path = "t.ss",
-           const std::string& storage = "") {
+           const std::string& storage = "", const std::string& storage_base = "") {
     TestHost host;
     Interpreter::Options opts;
     opts.seed = 1;
     opts.storage_dir = storage;
+    opts.storage_base = storage_base;
     Interpreter in(host, opts);
     register_stdlib(in);
     in.set_dynamic_global("totaltime", [] { return Value::integer(42); });
@@ -291,6 +292,47 @@ void storage() {
     CHECK(error_contains(run("storage.Set(\"a\", [1])", 1, main, store), "storage can only hold"));
 }
 
+// With a base folder, save files are named by the path inside it, so the
+// folder can move or be renamed and the scripts still find their values.
+void storage_base() {
+    TempDir dir;
+    const fs::path project = dir.path / "Ação 2", store = dir.path / "saves";
+    fs::create_directories(project / "sub");
+    std::ofstream(project / "sub" / "m.ss") << "storage.Set(\"n\", 2)\nfunc N()\n  return storage.Get(\"n\")\n";
+    const std::string src = "var m = import sub/m\nstorage.Incr(\"n\")\n>@storage.Get(\"n\")@ @m.N()@";
+    Result r = run(src, 1, (project / "main.ss").string(), store.string(), project.string());
+    CHECK_EQ(r.joined(), std::string("1 2"));
+    CHECK(fs::exists(store / "main.ss.txt"));
+    CHECK(fs::exists(store / "sub_m.ss.txt"));
+
+    const fs::path renamed = dir.path / "Outro";
+    fs::rename(project, renamed);
+    r = run(src, 1, (renamed / "main.ss").string(), store.string(), renamed.string());
+    CHECK_EQ(r.joined(), std::string("2 2"));
+
+    // The same folder by another name (Android has /data/data and /data/user/0).
+    std::error_code ec;
+    fs::create_directory_symlink(renamed, dir.path / "atalho", ec);
+    if (!ec) {
+        r = run(src, 1, (dir.path / "atalho" / "main.ss").string(), store.string(), renamed.string());
+        CHECK_EQ(r.joined(), std::string("3 2"));
+    }
+
+    // Outside the base (also a sibling whose name starts the same), and with
+    // no base, the name is the full path as before.
+    auto names = [&](const fs::path& script, const std::string& base) {
+        TempDir out;
+        run("storage.Set(\"n\", 1)", 1, script.string(), out.path.string(), base);
+        std::string list;
+        for (const auto& e : fs::directory_iterator(out.path)) list += e.path().filename().string() + ";";
+        return list;
+    };
+    const fs::path other = dir.path / "Outro2" / "main.ss";
+    CHECK_EQ(names(other, renamed.string()), names(other, ""));
+    CHECK(names(other, "").find("Outro2_main.ss.txt") != std::string::npos);
+    CHECK_EQ(names("bundle:/main.ss", renamed.string()), std::string("bundle__main.ss.txt;"));
+}
+
 void stdlib() {
     CHECK_EQ(show("math.Abs(-2)"), std::string("2"));
     CHECK_EQ(show("math.Abs(-2.5)"), std::string("2.5"));
@@ -344,6 +386,7 @@ int main() {
     imports();
     error_file_names();
     storage();
+    storage_base();
     stdlib();
     return finish("interpreter");
 }

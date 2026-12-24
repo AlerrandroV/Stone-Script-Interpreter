@@ -375,7 +375,7 @@ void register_color(Interpreter& in) {
 
 std::string storage_scope(Interpreter& in) {
     const Module* m = in.current_module();
-    return m ? m->path : "<none>";
+    return m ? in.storage_key(m->path) : "<none>";
 }
 
 void check_storable(Interpreter& in, const Value& v, SourceLoc loc) {

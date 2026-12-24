@@ -70,11 +70,18 @@ jstring to_jstring(JNIEnv* env, const std::string& s) {
     return env->NewString(utf16.data(), static_cast<jsize>(utf16.size()));
 }
 
-// Packages installed with `mindstone pkg -g`: files/packages, beside
-// files/storage.
-std::string global_packages(const std::string& storage_dir) {
-    std::size_t slash = storage_dir.find_last_of('/');
-    return slash == std::string::npos ? "packages" : storage_dir.substr(0, slash) + "/packages";
+// Where the scripts of a project find modules and keep their storage.
+// storage_base may be null: see Interpreter::Options::storage_base.
+stone::Runtime::Options project_options(JNIEnv* env, jstring project_dir, jstring storage_dir, jstring storage_base,
+                                        jstring global_packages) {
+    stone::Runtime::Options o;
+    const std::string project = to_utf8(env, project_dir);
+    o.search_paths = {project, project + "/packages", to_utf8(env, global_packages)};
+    o.storage_dir = to_utf8(env, storage_dir);
+    if (storage_base) o.storage_base = to_utf8(env, storage_base);
+    o.os = "Android";
+    o.mobile = true;
+    return o;
 }
 
 jint argb(stone::Rgb c) {
@@ -97,17 +104,14 @@ enum ConfigKey { kFps = 0, kWidth = 1, kHeight = 2, kVertical = 3, kBorder = 4 }
 extern "C" {
 
 JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create(JNIEnv* env, jclass, jstring path,
-                                                                                   jstring scripts_dir,
-                                                                                   jstring storage_dir) {
+                                                                                   jstring project_dir,
+                                                                                   jstring storage_dir,
+                                                                                   jstring storage_base,
+                                                                                   jstring global_packages) {
     auto* e = new Engine;
     try {
-        stone::Runtime::Options o;
-        o.search_paths.push_back(to_utf8(env, scripts_dir));
-        o.storage_dir = to_utf8(env, storage_dir);
-        o.search_paths.push_back(global_packages(o.storage_dir));
-        o.os = "Android";
-        o.mobile = true;
-        e->rt = std::make_unique<stone::Runtime>(o);
+        e->rt = std::make_unique<stone::Runtime>(
+            project_options(env, project_dir, storage_dir, storage_base, global_packages));
         e->rt->keys().set_precise(true);  // touch and gamepads report releases
         const std::string file = to_utf8(env, path);
         stone::Diagnostics diags(file.substr(file.find_last_of('/') + 1));
@@ -346,18 +350,13 @@ JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_erro
 
 // The StoneScript console (stone::Repl) for the IDE.
 JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_replCreate(JNIEnv* env, jclass,
-                                                                                     jstring scripts_dir,
-                                                                                     jstring storage_dir) {
-    stone::Runtime::Options o;
-    const std::string scripts = to_utf8(env, scripts_dir);
-    o.search_paths.push_back(scripts);
-    o.search_paths.push_back(scripts + "/packages");
-    o.storage_dir = to_utf8(env, storage_dir);
-    o.search_paths.push_back(global_packages(o.storage_dir));
-    o.os = "Android";
-    o.mobile = true;
+                                                                                     jstring project_dir,
+                                                                                     jstring storage_dir,
+                                                                                     jstring storage_base,
+                                                                                     jstring global_packages) {
     try {
-        return reinterpret_cast<jlong>(new stone::Repl(o));
+        return reinterpret_cast<jlong>(
+            new stone::Repl(project_options(env, project_dir, storage_dir, storage_base, global_packages)));
     } catch (const std::exception&) {
         return 0;
     }

@@ -25,7 +25,7 @@ object ConsoleSession {
     fun ensure(context: Context) {
         if (handle != 0L) return
         val store = ScriptStore(context)
-        handle = NativeEngine.replCreate(store.dir.path, store.storageDir.path)
+        handle = NativeEngine.replCreate(store.dir.path, store.storageDir.path, null, store.globalPackages.path)
         transcript.append(Transcript.dim("mindstone — console StoneScript. Digite .help para ajuda.\n"))
     }
 

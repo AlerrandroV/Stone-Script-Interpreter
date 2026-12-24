@@ -33,7 +33,13 @@ object NativeEngine {
     const val AXIS_L2 = 4
     const val AXIS_R2 = 5
 
-    @JvmStatic external fun create(path: String, scriptsDir: String, storageDir: String): Long
+    /**
+     * Loads a script of the project in [projectDir]. With [storageBase], the
+     * scripts under it name their saves by the path inside it, so the project
+     * can be renamed; without it, by the full path.
+     */
+    @JvmStatic external fun create(path: String, projectDir: String, storageDir: String, storageBase: String?,
+                                   globalPackages: String): Long
     /** A game made with `mindstone build`: the bytes of assets/game.msb. */
     @JvmStatic external fun createBundle(data: ByteArray, storageDir: String): Long
     @JvmStatic external fun destroy(handle: Long)
@@ -69,7 +75,8 @@ object NativeEngine {
     @JvmStatic external fun errors(handle: Long): String
 
     // The StoneScript console (stone::Repl).
-    @JvmStatic external fun replCreate(scriptsDir: String, storageDir: String): Long
+    @JvmStatic external fun replCreate(projectDir: String, storageDir: String, storageBase: String?,
+                                       globalPackages: String): Long
     @JvmStatic external fun replDestroy(handle: Long)
     /** Returns {output, command (".run", ".clear", ".quit" or ""), argument, next prompt}. */
     @JvmStatic external fun replFeed(handle: Long, line: String): Array<String>

@@ -10,6 +10,7 @@ import java.io.File
 class ScriptStore(private val context: Context) {
     val dir: File = File(context.filesDir, "scripts").apply { mkdirs() }
     val storageDir: File = File(context.filesDir, "storage").apply { mkdirs() }
+    val globalPackages = File(context.filesDir, "packages")
 
     fun list(): List<File> =
         dir.listFiles { f -> f.isFile && f.extension.lowercase() in EXTENSIONS }

@@ -49,14 +49,16 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
             // From the terminal or the console: any file, imports from its folder.
             val file = java.io.File(path)
             runName = file.name
-            handle = NativeEngine.create(file.path, file.parent ?: store.dir.path, store.storageDir.path)
+            handle = NativeEngine.create(file.path, file.parent ?: store.dir.path, store.storageDir.path, null,
+                store.globalPackages.path)
         } else {
             val name = intent.getStringExtra(EXTRA_NAME) ?: run {
                 finish()
                 return
             }
             runName = name
-            handle = NativeEngine.create(store.file(name).path, store.dir.path, store.storageDir.path)
+            handle = NativeEngine.create(store.file(name).path, store.dir.path, store.storageDir.path, null,
+                store.globalPackages.path)
         }
         val loadErrors = parseDiagnostics(NativeEngine.loadErrors(handle))
         if (loadErrors.isNotEmpty()) {

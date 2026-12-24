@@ -199,6 +199,7 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     Interpreter::Options io;
     io.search_paths = options_.search_paths;
     io.storage_dir = options_.storage_dir;
+    io.storage_base = options_.storage_base;
     io.seed = options_.seed;
     io.files = options_.files;
     interp_ = std::make_unique<Interpreter>(*this, io);
