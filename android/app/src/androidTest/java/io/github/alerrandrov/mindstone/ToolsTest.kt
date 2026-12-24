@@ -226,4 +226,14 @@ class ToolsTest : UiTest() {
         find(By.text("nota.txt"), "aba do arquivo")
         waitFor("texto no editor") { editor().text.contains("uma nota") }
     }
+
+    @Test
+    fun packagesNeedAProject() {
+        open(null)
+        tab("Terminal")
+        prompt("~/projects")
+        typeLine("mindstone pkg install caixa")
+        find(By.textContains("entre na pasta de um projeto"), "explicação do pkg fora de um projeto")
+        assertFalse(File(store.root, "packages").exists())
+    }
 }

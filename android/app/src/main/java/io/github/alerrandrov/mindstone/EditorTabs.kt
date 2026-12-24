@@ -186,6 +186,23 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
         return true
     }
 
+    /** What is only on the screen: file to text. */
+    fun unsaved(): Map<String, String> = tabs.filter { it.dirty }.associate { it.rel to it.editor.text.toString() }
+
+    /** Puts back what [unsaved] gave to the screen that this one replaces. */
+    fun restoreUnsaved(texts: Map<String, String>) {
+        val active = activeFile
+        for ((rel, text) in texts) {
+            open(rel)
+            val tab = tabs.find { it.rel == rel } ?: continue
+            tab.editor.load(text)
+            tab.dirty = true
+        }
+        retitle()
+        active?.let { open(it) }
+        check()
+    }
+
     /** A file or folder has a new path. */
     fun renamed(oldRel: String, newRel: String) {
         for (tab in tabs) {

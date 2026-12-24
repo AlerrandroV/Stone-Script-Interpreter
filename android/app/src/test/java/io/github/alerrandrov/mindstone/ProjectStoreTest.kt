@@ -225,4 +225,15 @@ class ProjectStoreTest {
         }
         assertEquals(2, store.list().size)
     }
+
+    @Test
+    fun aProjectThatCannotBeWrittenLeavesNothing() {
+        // A name this long fits as a folder, but main.ss cannot be made in a path over the limit.
+        var deep = tmp.root
+        while (deep.path.length < 4096 - 255) deep = File(deep, "d".repeat(200))
+        while (deep.path.length < 4096 - 20) deep = File(deep, "e".repeat(minOf(5, 4096 - 20 - deep.path.length).coerceAtLeast(1)))
+        val store = ProjectStore(deep)
+        assertThrows(ProjectException::class.java) { store.create("Jogo", "x") }
+        assertEquals(0, store.list().size)
+    }
 }

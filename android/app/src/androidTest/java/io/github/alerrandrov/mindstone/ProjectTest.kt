@@ -3,6 +3,7 @@ package io.github.alerrandrov.mindstone
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.widget.EditText
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -210,5 +211,53 @@ class ProjectTest : UiTest() {
         SystemClock.sleep(300)
         assertTrue(device.hasObject(By.text("main.ss")))
         assertFalse(device.hasObject(By.text("main.ss •")))
+    }
+
+    /** Nothing can be written in the folder, as when the phone is full. */
+    private fun whileFull(p: Project, work: () -> Unit) {
+        assertTrue(p.dir.setWritable(false))
+        try {
+            work()
+        } finally {
+            p.dir.setWritable(true)
+        }
+    }
+
+    @Test
+    fun leavingWithTextThatCannotBeSavedAsksFirst() {
+        val p = project("P", "main.ss" to "var a = 1\n")
+        open(p, "main.ss")
+        type("var a = 22\n", "main.ss")
+        whileFull(p) {
+            waitFor("pergunta antes de sair") {
+                device.pressBack()  // the first one may only hide the keyboard
+                device.wait(Until.hasObject(By.textContains("perder as mudanças")), 2_000)
+            }
+            shot("24-sair-sem-salvar")
+            find(By.res("android:id/button2"), "Cancelar").click()
+            assertEditorHas("var a = 22")
+        }
+        menu("Salvar")
+        waitFor("salvou") { p.read("main.ss") == "var a = 22\n" }
+    }
+
+    @Test
+    fun changingTheThemeKeepsTextThatCannotBeSaved() {
+        val p = project("P", "main.ss" to "var a = 1\n", "b.ss" to "var b = 1\n")
+        openTwoTabs(p, "main.ss", "b.ss")
+        type("var b = 22\n", "b.ss")
+        try {
+            whileFull(p) {
+                instrumentation.runOnMainSync { AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES) }
+                SystemClock.sleep(1500)
+                find(By.text("b.ss •"), "aba ainda por salvar")
+                assertEditorHas("var b = 22")
+                assertEquals("var b = 1\n", p.read("b.ss"))
+            }
+        } finally {
+            instrumentation.runOnMainSync { AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM) }
+        }
+        // There is room again: the next change of theme saves it.
+        waitFor("salvou") { p.read("b.ss") == "var b = 22\n" }
     }
 }

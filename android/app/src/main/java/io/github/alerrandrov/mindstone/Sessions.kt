@@ -71,6 +71,18 @@ object ConsoleSession {
         }
     }
 
+    /**
+     * The project's folder is about to be deleted, or has been renamed: what
+     * runs here must not write to a new project with the same name.
+     */
+    fun leave(project: Project) {
+        if (handle == 0L || project.dir != this.project?.dir) return
+        NativeEngine.replDestroy(handle)
+        handle = 0L
+        this.project = null
+        prompt = "» "
+    }
+
     /** Forgets everything: variables, history and text. */
     fun reset() {
         if (handle != 0L) NativeEngine.replDestroy(handle)
@@ -280,17 +292,27 @@ object ShellSession {
         send(line + "\n" + MARKER_CMD)
     }
 
-    /** Closes the shell and forgets its folder, history and text. */
-    fun reset() {
+    /** See [ConsoleSession.leave]. The shell itself stays in the folder, whatever its name becomes, so it closes. */
+    fun leave(project: Project) {
+        val inside = cwd?.canonicalFile?.startsWith(project.dir.canonicalFile) == true
+        if (inside || project.dir == this.project?.dir) close()
+    }
+
+    private fun close() {
         val p = process
         process = null
         writer = null
         busy = false
-        pkgBusy = false
         lineOpen = false
         cwd = null
         project = null
         p?.destroy()
+    }
+
+    /** Closes the shell and forgets its folder, history and text. */
+    fun reset() {
+        close()
+        pkgBusy = false
         history.clear()
         transcript.clear()
     }
@@ -327,6 +349,12 @@ object ShellSession {
         val app = activity.applicationContext
         val dir = cwd ?: folder(app)
         val list = args.toMutableList()
+        // Beside the projects, a package would look like one of them and no script would find it.
+        val changes = args.any { it in listOf("install", "add", "update", "upgrade") }
+        if (changes && "-g" !in args && dir.canonicalFile == ProjectStore.open(app).root.canonicalFile) {
+            transcript.append(Transcript.red("entre na pasta de um projeto (cd NOME) ou use -g, para todos os projetos") + "\n")
+            return
+        }
         // --index takes a path relative to the shell's folder, or an URL.
         val i = list.indexOf("--index")
         if (i >= 0 && i + 1 < list.size && !list[i + 1].contains("://")) list[i + 1] = resolve(list[i + 1]).path

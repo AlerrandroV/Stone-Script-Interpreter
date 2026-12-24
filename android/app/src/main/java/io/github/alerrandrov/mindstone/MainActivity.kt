@@ -149,12 +149,19 @@ class MainActivity : IdeActivity() {
 
     private fun rename(project: Project) =
         askName(getString(R.string.action_rename), project.name, getString(R.string.project_name)) { name ->
-            ScreenMemory.renamed(this, project.name, store.rename(project, name).name)
+            val renamed = store.rename(project, name)
+            if (renamed.name != project.name) {
+                ConsoleSession.leave(project)
+                ShellSession.leave(project)
+            }
+            ScreenMemory.renamed(this, project.name, renamed.name)
             refresh()
         }
 
     private fun delete(project: Project) =
         confirm(getString(R.string.confirm_delete_project, project.name), getString(R.string.action_delete)) {
+            ConsoleSession.leave(project)
+            ShellSession.leave(project)
             inBackground({ store.delete(project) }) {
                 ScreenMemory.deleted(this, project.name)
                 refresh()

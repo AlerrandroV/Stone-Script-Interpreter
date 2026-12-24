@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 
 /** The projects of the app, in files/projects; [files] is the app's private folder. */
@@ -27,8 +28,13 @@ class ProjectStore(val files: File) {
     /** A project with [mainText] in main.ss. */
     fun create(name: String, mainText: String): Project {
         val p = reserve(name)
-        File(p.dir, Project.DEFAULT_MAIN).writeText(mainText)
-        p.setMain(Project.DEFAULT_MAIN)
+        try {
+            File(p.dir, Project.DEFAULT_MAIN).writeText(mainText)
+            p.setMain(Project.DEFAULT_MAIN)
+        } catch (e: Exception) {
+            delete(p)
+            throw if (e is IOException) ProjectException("Não foi possível criar o projeto: ${e.message}") else e
+        }
         return p
     }
 

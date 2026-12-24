@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /** The first screen: the projects. */
 @RunWith(AndroidJUnit4::class)
@@ -159,5 +160,50 @@ class ProjectListTest : UiTest() {
         find(By.textContains("Nenhum projeto"), "lista continua vazia")
         assertEquals(emptyList<Project>(), store.list())
         file.delete()
+    }
+
+    /** Android reads zips with its own code: see ProjectZipTest for the same on a PC. */
+    @Test
+    fun importsAZipWithWindowsAccents() {
+        withoutExamples()
+        openList()
+        val file = File(context.cacheDir, "windows.zip")
+        java.util.zip.ZipOutputStream(file.outputStream(), java.nio.charset.Charset.forName("IBM850")).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("Ação 2/main.ss"))
+            z.write(">`1,1,oi\n".toByteArray())
+            z.closeEntry()
+        }
+        import(file)
+        find(By.text("Ação 2"), "projeto com acento no nome")
+        assertEquals(">`1,1,oi\n", store.get("Ação 2")!!.read("main.ss"))
+        file.delete()
+    }
+
+    /** The terminal and the console must not stay in the folder that had this name before. */
+    @Test
+    fun aReusedNameIsAnotherProjectInTheTools() {
+        withoutExamples()
+        project("Cripta", "velho.txt" to "x")
+        launch(ToolsActivity::class.java, "project" to "Cripta")
+        find(By.textContains("console StoneScript"), "console")
+        find(By.clazz(EditText::class.java), "linha de comando").text = "var segredo = 5150"
+        device.pressEnter()
+        find(By.text(Pattern.compile("terminal", Pattern.CASE_INSENSITIVE)), "aba Terminal").click()
+        find(By.textContains("/Cripta $"), "terminal no projeto")
+        openList()
+        hold("Cripta", "Renomear")
+        answerName("Cripta antiga")
+        find(By.text("Cripta antiga"), "nome novo na lista")
+        val new = project("Cripta")
+        launch(ToolsActivity::class.java, "project" to "Cripta")
+        find(By.clazz(EditText::class.java), "linha de comando").text = "\"valor \" + segredo"
+        device.pressEnter()
+        find(By.textContains("valor segredo"), "console novo, sem a variável")
+        find(By.text(Pattern.compile("terminal", Pattern.CASE_INSENSITIVE)), "aba Terminal").click()
+        find(By.textContains("/Cripta $"), "terminal no projeto novo")
+        find(By.clazz(EditText::class.java), "linha de comando").text = "echo oi > feito.txt"
+        device.pressEnter()
+        waitFor("o arquivo foi para o projeto novo") { new.file("feito.txt").isFile }
+        assertFalse(store.get("Cripta antiga")!!.file("feito.txt").exists())
     }
 }

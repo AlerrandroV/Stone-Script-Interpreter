@@ -18,8 +18,15 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import kotlin.math.min
 import com.google.android.material.appbar.MaterialToolbar
+
+/** Text that could not be saved, kept while the screen is made again (light and dark). */
+class UnsavedText : ViewModel() {
+    var texts: Map<String, String> = emptyMap()
+}
 
 /** A project: its files in tabs, checked while typing, and the game to run. */
 class ProjectActivity : IdeActivity() {
@@ -33,6 +40,7 @@ class ProjectActivity : IdeActivity() {
     private lateinit var symbols: View
     private lateinit var readOnlyNote: View
     private lateinit var empty: View
+    private lateinit var unsaved: UnsavedText
     private var opened = false
     private var compact = false
 
@@ -109,6 +117,10 @@ class ProjectActivity : IdeActivity() {
         drawerLayout.addView(root)
         val width = min(dp(320), resources.displayMetrics.widthPixels - dp(56))
         drawerLayout.addView(drawer.view, DrawerLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, GravityCompat.START))
+        // Added first, so an open drawer closes before this is asked.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = leave()
+        })
         val closeDrawer = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() = drawerLayout.closeDrawer(GravityCompat.START)
         }
@@ -138,6 +150,8 @@ class ProjectActivity : IdeActivity() {
         fitSystemBars(frame, withIme = true)
 
         tabs.restore()
+        unsaved = ViewModelProvider(this)[UnsavedText::class.java]
+        tabs.restoreUnsaved(unsaved.texts)
         if (savedInstanceState == null) openRequested()
         opened = true
     }
@@ -172,7 +186,14 @@ class ProjectActivity : IdeActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (opened && project.dir.isDirectory) tabs.saveAll()
+        if (!opened || !project.dir.isDirectory) return
+        tabs.saveAll()
+        unsaved.texts = tabs.unsaved()
+    }
+
+    private fun leave() {
+        if (!project.dir.isDirectory || tabs.saveAll()) return finish()
+        confirm(getString(R.string.leave_unsaved), getString(R.string.action_leave)) { finish() }
     }
 
     // Physical keyboard shortcuts.

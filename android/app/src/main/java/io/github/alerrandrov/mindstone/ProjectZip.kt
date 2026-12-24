@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -38,7 +39,7 @@ object ProjectZip {
             val content = File(tmp, "content").apply { mkdirs() }
             val archive = File(tmp, "archive.zip")
             archive.outputStream().use { copyLimited(input, it, MAX_BYTES) }
-            extract(archive, content)
+            extractAnyNames(archive, content)
             val top = content.listFiles().orEmpty()
             if (top.isEmpty()) throw ProjectException("O zip está vazio")
             // One folder at the top is the project; loose files are, too.
@@ -54,11 +55,29 @@ object ProjectZip {
         }
     }
 
-    private fun extract(archive: File, content: File) = ZipFile(archive).use { zip ->
+    /**
+     * Names are in UTF-8, or in the old code page of the PC that made the
+     * zip: Windows writes accents that way and does not say so.
+     */
+    private fun extractAnyNames(archive: File, content: File) {
+        try {
+            return extract(archive, content, Charsets.UTF_8)
+        } catch (e: IOException) {
+            // Tried again below; a broken zip fails there too.
+        } catch (e: IllegalArgumentException) {
+        }
+        deleteTree(content)
+        content.mkdirs()
+        val windows = if (Charset.isSupported("IBM850")) Charset.forName("IBM850") else Charsets.ISO_8859_1
+        extract(archive, content, windows)
+    }
+
+    private fun extract(archive: File, content: File, names: Charset) = ZipFile(archive, names).use { zip ->
         var files = 0
         var bytes = 0L
         for (entry in zip.entries()) {
             if (++files > MAX_FILES) throw ProjectException("O zip tem mais de $MAX_FILES arquivos")
+            if ('\uFFFD' in entry.name) throw IOException("nome de arquivo ilegível")
             val path = safePath(entry.name) ?: continue
             val target = File(content, path)
             if (entry.isDirectory) {

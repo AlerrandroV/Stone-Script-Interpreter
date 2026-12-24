@@ -222,4 +222,13 @@ class ProjectFilesTest {
         p.file("packages/x").mkdirs()
         assertEquals(listOf("a", "b", "b/c"), p.folders())
     }
+
+    @Test
+    fun oddPathsAreExplained() {
+        for (rel in listOf("/x.ss", "/sons/x.ss", "./y.ss", "", "a//b.ss", "../z.ss", ".", "..")) {
+            refuses { p.createFile(rel, "") }
+            refuses { p.createFolder(rel) }
+        }
+        assertEquals(listOf("main.ss", "project.cfg"), p.dir.list()!!.sorted())
+    }
 }

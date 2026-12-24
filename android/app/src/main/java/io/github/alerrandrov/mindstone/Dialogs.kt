@@ -18,8 +18,8 @@ import kotlin.concurrent.thread
 fun Activity.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
 /**
- * Asks for a name. [onOk] does the work: when it throws a
- * [ProjectException], the dialog shows why and stays open.
+ * Asks for a name. [onOk] does the work: when it fails, the dialog shows
+ * why and stays open.
  */
 fun Activity.askName(title: String, initial: String, hint: String, onOk: (String) -> Unit) {
     val field = TextInputLayout(this).apply { this.hint = hint }
@@ -48,6 +48,8 @@ fun Activity.askName(title: String, initial: String, hint: String, onOk: (String
                 dialog.dismiss()
             } catch (e: ProjectException) {
                 field.error = e.message
+            } catch (e: IOException) {
+                field.error = getString(R.string.io_error, e.message.orEmpty())
             }
         }
     }

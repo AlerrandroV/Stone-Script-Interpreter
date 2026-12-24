@@ -180,4 +180,22 @@ class ProjectZipTest {
         val p = import(zip("main.ss" to "", "fundo 1.png" to "z", "arte/x.ss" to ""))
         assertEquals("arte/fundo 1.png", p.move("fundo 1.png", "arte"))
     }
+
+    /** "Compactar" on a Brazilian Windows writes accents in code page 850, without saying so. */
+    @Test
+    fun importsAccentsFromWindows() {
+        val zip = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out, java.nio.charset.Charset.forName("IBM850")).use { z ->
+                for ((name, text) in listOf("main.ss" to "um", "sons/canção.ss" to "dois")) {
+                    z.putNextEntry(ZipEntry("Ação 2/$name"))
+                    z.write(text.toByteArray())
+                    z.closeEntry()
+                }
+            }
+        }.toByteArray()
+        val p = import(zip)
+        assertEquals("Ação 2", p.name)
+        assertEquals("um", p.read("main.ss"))
+        assertEquals("dois", p.read("sons/canção.ss"))
+    }
 }

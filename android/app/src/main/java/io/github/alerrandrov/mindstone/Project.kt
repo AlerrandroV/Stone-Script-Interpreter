@@ -49,7 +49,7 @@ class Project(val dir: File, val saves: File) {
         val line = "main = $rel"
         val at = lines.indexOfFirst { MAIN_LINE.matches(it) }
         val updated = if (at < 0) lines + line else lines.toMutableList().also { it[at] = line }
-        config.writeText(updated.joinToString("\n", postfix = "\n"))
+        put(config, updated.joinToString("\n", postfix = "\n"))
     }
 
     fun fileCount(): Int = ownFiles().count()
@@ -180,8 +180,10 @@ class Project(val dir: File, val saves: File) {
     private fun newPlace(rel: String, replacing: String? = null): File {
         val name = rel.substringAfterLast('/')
         val parent = parentOf(rel)
+        val parts = rel.split('/')
+        if (".." in parts) throw ProjectException("O caminho sai da pasta do projeto")
+        if ("." in parts || "" in parts) throw ProjectException("Escreva só o nome, ou pasta/nome")
         if (replacing == null || replacing.substringAfterLast('/') != name) checkName(name)
-        if (rel.split('/').any { it == ".." }) throw ProjectException("O caminho sai da pasta do projeto")
         checkWritable(rel)
         if (!file(parent).isDirectory) throw ProjectException("A pasta \"$parent\" não existe")
         val there = sibling(parent, name)
