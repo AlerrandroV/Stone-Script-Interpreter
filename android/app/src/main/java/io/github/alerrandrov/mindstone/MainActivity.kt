@@ -98,8 +98,8 @@ class MainActivity : IdeActivity() {
             }
             MENU_IMPORT -> pickImport.launch(arrayOf("*/*"))
             MENU_ABOUT -> showAbout()
-            MENU_CONSOLE -> ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE)
-            MENU_TERMINAL -> ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL)
+            MENU_CONSOLE -> ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE, null)
+            MENU_TERMINAL -> ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL, null)
             else -> return false
         }
         return true

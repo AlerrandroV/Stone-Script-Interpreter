@@ -164,7 +164,7 @@ class ProjectActivity : IdeActivity() {
     }
 
     private fun openTools(tab: Int) {
-        if (tabs.saveAll()) ToolsActivity.open(this, tab)
+        if (tabs.saveAll()) ToolsActivity.open(this, tab, project.name)
     }
 
     private fun shareText() {

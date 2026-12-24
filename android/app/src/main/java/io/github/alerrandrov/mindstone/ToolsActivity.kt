@@ -72,8 +72,10 @@ class ToolsActivity : IdeActivity() {
         setContentView(root)
         fitSystemBars(root, withIme = true)
 
-        ConsoleSession.ensure(this)
-        ShellSession.ensure(this)
+        val project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore(filesDir).get(it) }
+        toolbar.subtitle = project?.name
+        ConsoleSession.ensure(this, project)
+        ShellSession.ensure(this, project)
         console.bind(ConsoleSession.transcript, ConsoleSession.history)
         terminal.bind(ShellSession.transcript, ShellSession.history)
         console.setPrompt(ConsoleSession.prompt)
@@ -112,10 +114,14 @@ class ToolsActivity : IdeActivity() {
         const val TAB_CONSOLE = 0
         const val TAB_TERMINAL = 1
         private const val EXTRA_TAB = "tab"
+        private const val EXTRA_PROJECT = "project"
         private const val STATE_TAB = "tab"
 
-        fun open(context: Context, tab: Int) {
-            context.startActivity(Intent(context, ToolsActivity::class.java).putExtra(EXTRA_TAB, tab))
+        /** Opens in the project's folder; without one, where the projects are. */
+        fun open(context: Context, tab: Int, project: String?) {
+            context.startActivity(
+                Intent(context, ToolsActivity::class.java).putExtra(EXTRA_TAB, tab).putExtra(EXTRA_PROJECT, project)
+            )
         }
     }
 }

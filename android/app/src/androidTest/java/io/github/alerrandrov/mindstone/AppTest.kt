@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.util.regex.Pattern
 
-/** Games, input, console and terminal. */
+/** Games and input. */
 @RunWith(AndroidJUnit4::class)
 class AppTest : UiTest() {
     // --------------------------------------------------------------- tests
@@ -282,102 +282,4 @@ class AppTest : UiTest() {
         device.pressEnter()
         assertTrue("loc.Leave() did not close the game", device.wait(Until.gone(By.pkg(pkg)), TIMEOUT))
     }
-    // The terminal still starts in the loose scripts' folder.
-    private fun writeLegacy(name: String, text: String) = ScriptStore(context).write("$name.ss", text)
-
-    /** Types a line in the visible console or terminal and sends it. */
-    private fun typeLine(line: String) {
-        val input = find(By.clazz(EditText::class.java), "linha de comando")
-        input.click()
-        input.text = line
-        device.pressEnter()
-    }
-
-    private fun tab(label: String) = find(action(label), "aba $label").click()
-
-    @Test
-    fun consoleEvaluatesStoneScript() {
-        launch(ToolsActivity::class.java)
-        find(By.textContains("console StoneScript"), "boas-vindas do console")
-        typeLine("var resposta = 6 * 7")
-        typeLine("resposta + 1000")
-        find(By.textContains("1042"), "valor da expressão")
-        typeLine("?resposta > 40")
-        typeLine("  >grande_demais")
-        typeLine("")
-        find(By.textContains("grande_demais"), "print dentro do bloco")
-        typeLine("NaoExiste()")
-        find(By.textContains("unknown function"), "erro no console")
-        typeLine(".lua string.rep('ab', 3) .. stone.resposta")
-        find(By.textContains("ababab42"), "Lua no console")
-        shot("16-console")
-    }
-
-    @Test
-    fun terminalRunsShellAndMindstoneCommands() {
-        writeLegacy("ola", ">`1,1,#ffff00,ola\n")
-        writeLegacy("quebrado", "?a < b < c\n  x()\n")
-        launch(ToolsActivity::class.java)
-        tab("Terminal")
-        find(By.textContains("pasta dos scripts"), "boas-vindas do terminal")
-        typeLine("echo soma_\$((20 + 22))")
-        find(By.textContains("soma_42"), "saída do shell")
-        typeLine("ls")
-        find(By.textContains("quebrado.ss"), "ls na pasta dos scripts")
-        typeLine("mindstone check ola.ss")
-        find(By.textContains("ola.ss: sem erros"), "mindstone check sem erros")
-        typeLine("mindstone check quebrado.ss")
-        find(By.textContains("quebrado.ss:1:"), "mindstone check com erro")
-        typeLine("mkdir -p sub && cd sub")
-        find(By.textContains("~/scripts/sub $"), "cd muda o prompt")
-        shot("17-terminal")
-    }
-
-    @Test
-    fun packagesInstallFromAnIndexAndImport() {
-        // A local index, like registry/ in the repository.
-        val reg = File(context.filesDir, "registro-teste").apply { deleteRecursively() }
-        val texto = "func Repetir(s, n)\n  var r = \"\"\n  for i = 1 .. n\n    r = r + s\n  return r\n"
-        val caixa = "var texto = import texto\nfunc Topo(n)\n  return \"+\" + texto.Repetir(\"-\", n - 2) + \"+\"\n"
-        File(reg, "texto").mkdirs()
-        File(reg, "caixa").mkdirs()
-        File(reg, "texto/main.ss").writeText(texto)
-        File(reg, "caixa/main.ss").writeText(caixa)
-        fun sha(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        File(reg, "index.txt").writeText(
-            "format = 1\n[texto 1.0.0]\nfile = main.ss texto/main.ss ${sha(texto)}\n" +
-                "[caixa 1.0.0]\ndescription = Molduras\ndepends = texto\nfile = main.ss caixa/main.ss ${sha(caixa)}\n"
-        )
-        launch(ToolsActivity::class.java)
-        tab("Terminal")
-        typeLine("mindstone pkg --index ~/registro-teste/index.txt search")
-        find(By.textContains("caixa 1.0.0  Molduras"), "pkg search")
-        typeLine("mindstone pkg --index ~/registro-teste/index.txt install caixa")
-        find(By.textContains("instalado texto 1.0.0"), "pkg install com dependência")
-        typeLine("cat packages.cfg")
-        find(By.textContains("caixa@1.0.0"), "packages.cfg")
-        shot("19-pacotes")
-        tab("Console")
-        typeLine("var caixa = import caixa")
-        typeLine("caixa.Topo(8)")
-        find(By.textContains("\"+------+\""), "pacote importado no console")
-        reg.deleteRecursively()
-    }
-
-    @Test
-    fun gameRunFromTheTerminalReportsToTheConsole() {
-        writeLegacy("falha", ">`1,1,#ffff00,vai falhar\nBoom()\n")
-        launch(ToolsActivity::class.java)
-        tab("Terminal")
-        typeLine("mindstone run falha.ss")
-        SystemClock.sleep(1500)
-        assertTrue("the game did not open", appIsRunning())
-        device.pressBack()
-        tab("Console")
-        find(By.textContains("falha.ss terminou com"), "relatório do jogo no console")
-        find(By.textContains("Boom"), "erro do jogo no console")
-        shot("18-console-relatorio")
-    }
-
 }

@@ -131,8 +131,8 @@ class EditorActivity : IdeActivity() {
             }
             MENU_RUN -> run()
             MENU_ERRORS -> showErrors()
-            MENU_CONSOLE -> { save(); ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE) }
-            MENU_TERMINAL -> { save(); ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL) }
+            MENU_CONSOLE -> { save(); ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE, null) }
+            MENU_TERMINAL -> { save(); ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL, null) }
             MENU_SHARE -> {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_SUBJECT, name)
