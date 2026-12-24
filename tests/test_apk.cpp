@@ -285,7 +285,7 @@ void test_renamed_scripts_keep_their_storage() {
     CHECK_EQ(in.storage_key("bundle:/outro.ss"), std::string("bundle:/outro.ss"));
 
     // The build takes the names from project.cfg.
-    const auto dir = std::filesystem::temp_directory_path() / "mindstone-test-saves";
+    const auto dir = make_temp_dir("mindstone-test-saves");
     std::filesystem::remove_all(dir);
     write(dir / "novo.ss", "");
     write(dir / "project.cfg", "main = novo.ss\nsave.novo.ss = main.ss\n");
@@ -301,7 +301,7 @@ void test_renamed_scripts_keep_their_storage() {
 #ifndef _WIN32
 // Without room on the disk nothing half written may pass for good.
 void test_full_disk() {
-    const auto dir = std::filesystem::temp_directory_path() / "mindstone-test-full";
+    const auto dir = make_temp_dir("mindstone-test-full");
     std::filesystem::remove_all(dir);
     write(dir / "main.ss", "");
     BuildOptions o;

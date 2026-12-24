@@ -40,4 +40,30 @@ bool commit(const std::string& dir, const std::vector<std::string>& paths, const
 // The versions, newest first: those older than `after`, or from the last one if it is empty.
 bool log(const std::string& dir, const std::string& after, int limit, std::vector<Version>& out, std::string& error);
 
+struct Line {
+    char kind;               // '+' came in, '-' went out, ' ' is the same, '@' starts another part of the file
+    int old_line, new_line;  // from 1; -1 on the side that does not have it
+    std::string text;
+};
+
+struct Diff {
+    bool binary = false;  // not text, or over 1 MB: no lines
+    bool cut = false;     // only the first kMaxLines lines
+    std::vector<Line> lines;
+};
+constexpr int kMaxLines = 5000;
+
+// What changed in a file: in the folder since the last version, or in `version` since the one before it.
+bool diff(const std::string& dir, const std::string& version, const std::string& path, Diff& out, std::string& error);
+
+// The files that `version` changed.
+bool version_changes(const std::string& dir, const std::string& version, std::vector<Change>& out, std::string& error);
+
+// Undoes the change in a file; a new one is deleted.
+bool discard(const std::string& dir, const std::string& path, std::string& error);
+
+// Makes the files as they were in `version`; the history does not change.
+// Files that are in no version stay, so save the changes before.
+bool checkout(const std::string& dir, const std::string& version, std::string& error);
+
 }  // namespace stone::git

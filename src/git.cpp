@@ -27,7 +27,7 @@ using Index = Owned<git_index, git_index_free>;
 using Tree = Owned<git_tree, git_tree_free>;
 using Commit = Owned<git_commit, git_commit_free>;
 using Ref = Owned<git_reference, git_reference_free>;
-using Diff_ = Owned<git_diff, git_diff_free>;
+using DiffList = Owned<git_diff, git_diff_free>;
 using Entry = Owned<git_tree_entry, git_tree_entry_free>;
 using Walk = Owned<git_revwalk, git_revwalk_free>;
 using Signature = Owned<git_signature, git_signature_free>;
@@ -62,6 +62,15 @@ fs::path local(const std::string& dir, const std::string& path) { return fs::u8p
 bool is_file(const fs::path& p) {
     std::error_code ec;
     return fs::is_regular_file(fs::symlink_status(p, ec));
+}
+
+// The same for a file of the project, which must not be on the other side of a link.
+bool is_file(const std::string& dir, const std::string& path) {
+    std::error_code ec;
+    for (std::size_t i = path.find('/'); i != std::string::npos; i = path.find('/', i + 1)) {
+        if (fs::is_symlink(fs::symlink_status(local(dir, path.substr(0, i)), ec))) return false;
+    }
+    return is_file(local(dir, path));
 }
 
 // Opens the repository in dir/.git. One that sends git elsewhere is refused:
@@ -143,7 +152,7 @@ bool folder_changes(const std::string& dir, git_repository* repo, std::map<std::
     git_diff_options_init(&options, GIT_DIFF_OPTIONS_VERSION);
     options.flags = GIT_DIFF_INCLUDE_UNTRACKED | GIT_DIFF_RECURSE_UNTRACKED_DIRS | GIT_DIFF_UPDATE_INDEX |
                     GIT_DIFF_IGNORE_SUBMODULES;
-    Diff_ diff;
+    DiffList diff;
     if (git_diff_tree_to_workdir_with_index(diff.out(), repo, last, &options)) {
         return failed(error, "Não foi possível comparar os arquivos");
     }
@@ -151,13 +160,43 @@ bool folder_changes(const std::string& dir, git_repository* repo, std::map<std::
         const git_diff_delta* d = git_diff_get_delta(diff, i);
         const std::string path = d->new_file.path ? d->new_file.path : d->old_file.path;
         Entry entry;
-        const bool before = last && !git_tree_entry_bypath(entry.out(), last, path.c_str());
-        const bool now = is_file(local(dir, path));
+        const bool before = last && !git_tree_entry_bypath(entry.out(), last, path.c_str()) &&
+                            git_tree_entry_type(entry) != GIT_OBJECT_TREE;
+        const bool now = is_file(dir, path);
         std::error_code ec;
         if (before) out[path] = now ? 'M' : 'D';
         else if (now) out[path] = 'N';
         else if (!path.empty() && fs::is_directory(fs::symlink_status(local(dir, path), ec)))
             out[path.back() == '/' ? path : path + "/"] = 'N';
+    }
+    return true;
+}
+
+// The files of a version, and of the one before it (null for the first).
+bool version_trees(git_repository* repo, const std::string& version, Tree& before, Tree& after, std::string& error) {
+    git_oid id;
+    Commit c, parent;
+    if (git_oid_fromstr(&id, version.c_str()) || git_commit_lookup(c.out(), repo, &id) || git_commit_tree(after.out(), c) ||
+        (git_commit_parentcount(c) > 0 && (git_commit_parent(parent.out(), c, 0) || git_commit_tree(before.out(), parent)))) {
+        return failed(error, "Não foi possível ler essa versão");
+    }
+    return true;
+}
+
+// Links standing where a version has a file or folder go away before a
+// checkout: libgit2 would write to, or delete, what is on their other side.
+bool remove_links(const std::string& dir, git_tree* tree, std::string& error) {
+    if (!tree) return true;
+    struct Walker {
+        static int visit(const char* folder, const git_tree_entry* entry, void* dir) {
+            const fs::path p = local(*static_cast<const std::string*>(dir), std::string(folder) + git_tree_entry_name(entry));
+            std::error_code ec;
+            if (!fs::is_symlink(fs::symlink_status(p, ec))) return 0;
+            return fs::remove(p, ec) ? 0 : GIT_EUSER;
+        }
+    };
+    if (git_tree_walk(tree, GIT_TREEWALK_PRE, Walker::visit, const_cast<std::string*>(&dir))) {
+        return fail(error, "Não foi possível tirar um atalho (ln -s) que está no lugar de um arquivo");
     }
     return true;
 }
@@ -266,6 +305,128 @@ bool log(const std::string& dir, const std::string& after, int limit, std::vecto
         out.push_back({id, who->name, who->email, message, who->when.time, who->when.offset});
     }
     if (rc && rc != GIT_ITEROVER) return failed(error, what);
+    return true;
+}
+
+bool diff(const std::string& dir, const std::string& version, const std::string& path, Diff& out, std::string& error) {
+    out = Diff{};
+    Repo repo;
+    if (!open(dir, repo, error)) return false;
+    git_diff_options options;
+    git_diff_options_init(&options, GIT_DIFF_OPTIONS_VERSION);
+    options.flags = GIT_DIFF_INCLUDE_UNTRACKED | GIT_DIFF_RECURSE_UNTRACKED_DIRS | GIT_DIFF_SHOW_UNTRACKED_CONTENT |
+                    GIT_DIFF_DISABLE_PATHSPEC_MATCH | GIT_DIFF_IGNORE_SUBMODULES;
+    options.max_size = 1024 * 1024;
+    char* only = const_cast<char*>(path.c_str());
+    options.pathspec = {&only, 1};
+    const std::string what = "Não foi possível comparar os arquivos";
+    DiffList list;
+    if (version.empty()) {
+        // Through a link, it would show a file from elsewhere.
+        std::map<std::string, char> found;
+        if (!folder_changes(dir, repo, found, error)) return false;
+        if (!found.count(path)) return true;
+        Tree last;
+        if (!head_tree(repo, last, error)) return false;
+        if (found[path] == 'D') {
+            Tree none;
+            if (git_diff_tree_to_tree(list.out(), repo, last, none, &options)) return failed(error, what);
+        } else if (git_diff_tree_to_workdir(list.out(), repo, last, &options)) {
+            return failed(error, what);
+        }
+    } else {
+        Tree before, after;
+        if (!version_trees(repo, version, before, after, error)) return false;
+        if (git_diff_tree_to_tree(list.out(), repo, before, after, &options)) return failed(error, what);
+    }
+    struct Hooks {
+        static int binary(const git_diff_delta*, const git_diff_binary*, void* p) {
+            static_cast<Diff*>(p)->binary = true;
+            return 0;
+        }
+        static int add(Diff& d, Line line) {
+            if (d.lines.size() >= static_cast<std::size_t>(kMaxLines)) {
+                d.cut = true;
+                return GIT_EUSER;
+            }
+            while (!line.text.empty() && (line.text.back() == '\n' || line.text.back() == '\r')) line.text.pop_back();
+            d.lines.push_back(std::move(line));
+            return 0;
+        }
+        static int hunk(const git_diff_delta*, const git_diff_hunk* h, void* p) {
+            return add(*static_cast<Diff*>(p), {'@', -1, -1, std::string(h->header, h->header_len)});
+        }
+        static int line(const git_diff_delta*, const git_diff_hunk*, const git_diff_line* l, void* p) {
+            if (l->origin != '+' && l->origin != '-' && l->origin != ' ') return 0;  // about the end of the file
+            return add(*static_cast<Diff*>(p),
+                       {l->origin, l->old_lineno, l->new_lineno, std::string(l->content, l->content_len)});
+        }
+    };
+    const int rc = git_diff_foreach(list, nullptr, Hooks::binary, Hooks::hunk, Hooks::line, &out);
+    if (rc && !out.cut) return failed(error, what);
+    return true;
+}
+
+bool version_changes(const std::string& dir, const std::string& version, std::vector<Change>& out, std::string& error) {
+    out.clear();
+    Repo repo;
+    Tree before, after;
+    DiffList list;
+    if (!open(dir, repo, error) || !version_trees(repo, version, before, after, error)) return false;
+    if (git_diff_tree_to_tree(list.out(), repo, before, after, nullptr)) {
+        return failed(error, "Não foi possível ler essa versão");
+    }
+    for (std::size_t i = 0; i < git_diff_num_deltas(list); ++i) {
+        const git_diff_delta* d = git_diff_get_delta(list, i);
+        const char kind = d->status == GIT_DELTA_ADDED ? 'N' : d->status == GIT_DELTA_DELETED ? 'D' : 'M';
+        out.push_back({kind, kind == 'D' ? d->old_file.path : d->new_file.path});
+    }
+    return true;
+}
+
+bool discard(const std::string& dir, const std::string& path, std::string& error) {
+    Repo repo;
+    std::map<std::string, char> found;
+    if (!open(dir, repo, error) || !prepare_to_write(dir, repo, error) || !folder_changes(dir, repo, found, error)) return false;
+    const auto change = found.find(path);
+    if (change == found.end() || path.back() == '/') return fail(error, "Não há mudança em \"" + path + "\"");
+    const std::string what = "Não foi possível desfazer \"" + path + "\"";
+    if (change->second == 'N') {
+        std::error_code ec;
+        if (!fs::remove(local(dir, path), ec)) return fail(error, what + ": " + ec.message());
+        return true;
+    }
+    Tree last;
+    if (!head_tree(repo, last, error)) return false;
+    std::error_code ec;
+    for (std::size_t i = 0; i != std::string::npos;) {
+        i = path.find('/', i + 1);
+        const fs::path p = local(dir, path.substr(0, i));
+        if (fs::is_symlink(fs::symlink_status(p, ec)) && !fs::remove(p, ec)) return fail(error, what + ": " + ec.message());
+    }
+    char* only = const_cast<char*>(path.c_str());
+    git_checkout_options options;
+    git_checkout_options_init(&options, GIT_CHECKOUT_OPTIONS_VERSION);
+    options.checkout_strategy = GIT_CHECKOUT_FORCE | GIT_CHECKOUT_DISABLE_PATHSPEC_MATCH;
+    options.paths = {&only, 1};
+    if (git_checkout_tree(repo, reinterpret_cast<git_object*>(last.p), &options)) return failed(error, what);
+    return true;
+}
+
+bool checkout(const std::string& dir, const std::string& version, std::string& error) {
+    Repo repo;
+    Tree before, tree, last;
+    if (!open(dir, repo, error) || !prepare_to_write(dir, repo, error) ||
+        !version_trees(repo, version, before, tree, error) || !head_tree(repo, last, error) ||
+        !remove_links(dir, last, error) || !remove_links(dir, tree, error)) {
+        return false;
+    }
+    git_checkout_options options;
+    git_checkout_options_init(&options, GIT_CHECKOUT_OPTIONS_VERSION);
+    options.checkout_strategy = GIT_CHECKOUT_FORCE;
+    if (git_checkout_tree(repo, reinterpret_cast<git_object*>(tree.p), &options)) {
+        return failed(error, "Não foi possível voltar para essa versão");
+    }
     return true;
 }
 
