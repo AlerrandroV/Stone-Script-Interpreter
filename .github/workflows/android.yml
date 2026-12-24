@@ -66,6 +66,10 @@ jobs:
             ./gradlew --no-daemon assembleDebug
           fi
 
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest
+
       - name: Check the signature and collect the APKs
         id: apk
         env:

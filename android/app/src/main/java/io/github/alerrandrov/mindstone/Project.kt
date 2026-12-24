@@ -1,6 +1,9 @@
 package io.github.alerrandrov.mindstone
 
 import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 
 /**
  * A game: the folder [dir] with its scripts, modules and packages. What the
@@ -52,6 +55,173 @@ class Project(val dir: File, val saves: File) {
 
     fun lastModified(): Long = ownFiles().maxOfOrNull { it.lastModified() } ?: dir.lastModified()
 
+    /** What the editor makes of a file. */
+    enum class Kind { STONE, LUA, TEXT, OTHER }
+
+    /** OTHER is what the editor does not open: over 1 MB, or not text in UTF-8. */
+    fun kind(rel: String): Kind {
+        val f = file(rel)
+        if (f.length() > MAX_TEXT || !isUtf8(f)) return Kind.OTHER
+        return if (isLua(f.name)) Kind.LUA else if (isStone(f.name)) Kind.STONE else Kind.TEXT
+    }
+
+    data class Node(val rel: String, val name: String, val isDir: Boolean, val children: List<Node>)
+
+    /** The files and folders, folders first; hidden files are left out. */
+    fun tree(): List<Node> = nodes(dir, "")
+
+    private fun nodes(folder: File, prefix: String): List<Node> =
+        folder.listFiles().orEmpty().filter { !it.name.startsWith(".") }
+            .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }, { it.name }))
+            .map { f ->
+                val rel = prefix + f.name
+                Node(rel, f.name, f.isDirectory, if (f.isDirectory) nodes(f, "$rel/") else emptyList())
+            }
+
+    /** Installed packages: reinstalling them would undo any change. */
+    fun isReadOnly(rel: String) = rel == PACKAGES || rel.startsWith("$PACKAGES/")
+
+    fun read(rel: String): String = file(rel).readText()
+
+    /** Replaces a file's text through a temporary file, so a failure never leaves half of it. */
+    fun write(rel: String, text: String) {
+        checkWritable(rel)
+        val target = file(rel)
+        if (!target.isFile) throw ProjectException("O arquivo \"$rel\" não existe mais")
+        put(target, text)
+    }
+
+    fun createFile(rel: String, text: String): String {
+        val f = newPlace(rel)
+        put(f, text)
+        return rel
+    }
+
+    fun createFolder(rel: String): String {
+        if (!newPlace(rel).mkdir()) throw ProjectException("Não foi possível criar a pasta \"$rel\"")
+        return rel
+    }
+
+    /** Changes the name of a file or folder; returns its new path. */
+    fun rename(rel: String, newName: String): String {
+        if (newName == rel.substringAfterLast('/')) return rel
+        checkName(newName)
+        return relocate(rel, join(parentOf(rel), newName))
+    }
+
+    /** Moves a file or folder into [targetDir] ("" is the project's folder); returns its new path. */
+    fun move(rel: String, targetDir: String): String {
+        if (targetDir == rel || targetDir.startsWith("$rel/")) {
+            throw ProjectException("Uma pasta não pode ir para dentro dela mesma")
+        }
+        val to = join(targetDir, rel.substringAfterLast('/'))
+        return if (to == rel) rel else relocate(rel, to)
+    }
+
+    /** Copies a file beside it, as name_2.ext; returns the copy's path. */
+    fun duplicate(rel: String): String {
+        checkWritable(rel)
+        val name = rel.substringAfterLast('/')
+        val dot = name.lastIndexOf('.')
+        val base = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        var n = 2
+        while (sibling(parentOf(rel), "${base}_$n$ext") != null) n++
+        val to = join(parentOf(rel), "${base}_$n$ext")
+        val target = newPlace(to)
+        failing("Não foi possível duplicar \"$rel\"") { file(rel).copyTo(target) }
+        return to
+    }
+
+    fun delete(rel: String) {
+        checkWritable(rel)
+        if (rel.isEmpty()) throw ProjectException("A pasta do projeto não pode ser apagada aqui")
+        val f = file(rel)
+        val scripts = filesUnder(rel)
+        if (!f.deleteRecursively()) throw ProjectException("Não foi possível apagar \"$rel\"")
+        scripts.forEach { saveOf(it).delete() }
+    }
+
+    private fun relocate(from: String, to: String): String {
+        checkWritable(from)
+        val target = newPlace(to, replacing = from)
+        val wasMain = main()
+        val scripts = filesUnder(from)
+        moveFile(file(from), target)
+        for (old in scripts) {
+            val save = saveOf(old)
+            if (save.isFile) save.renameTo(saveOf(to + old.removePrefix(from)))
+        }
+        if (wasMain != null && wasMain in scripts) setMain(to + wasMain.removePrefix(from))
+        return to
+    }
+
+    /** Checks that a file or folder can be made at [rel]; [replacing] is the item that is moving there. */
+    private fun newPlace(rel: String, replacing: String? = null): File {
+        val name = rel.substringAfterLast('/')
+        val parent = parentOf(rel)
+        checkName(name)
+        if (rel.split('/').any { it == ".." }) throw ProjectException("O caminho sai da pasta do projeto")
+        checkWritable(rel)
+        if (!file(parent).isDirectory) throw ProjectException("A pasta \"$parent\" não existe")
+        val there = sibling(parent, name)
+        if (there != null && join(parent, there) != replacing) throw ProjectException("Já existe \"$there\" nessa pasta")
+        return file(rel)
+    }
+
+    /** An item of the folder with this name, whatever the case. */
+    private fun sibling(parent: String, name: String): String? =
+        file(parent).list().orEmpty().find { it.equals(name, ignoreCase = true) }
+
+    private fun filesUnder(rel: String): List<String> =
+        file(rel).walkTopDown().filter { it.isFile }.map { it.toRelativeString(dir) }.toList()
+
+    /** Where the engine keeps what a script stores: Storage::file_for, in C++. */
+    private fun saveOf(rel: String): File {
+        val name = rel.toByteArray().joinToString("") { b ->
+            val c = b.toInt().toChar()
+            if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '-' || c == '.') c.toString() else "_"
+        }
+        return File(saves, "$name.txt")
+    }
+
+    private fun checkName(name: String) {
+        if (!Names.isValidFile(name)) {
+            throw ProjectException("Use letras sem acento, números, ponto, - e _ (até 60 caracteres)")
+        }
+    }
+
+    private fun checkWritable(rel: String) {
+        if (isReadOnly(rel)) throw ProjectException("Os pacotes instalados são só para leitura; use mindstone pkg no terminal")
+    }
+
+    private fun put(target: File, text: String) = failing("Não foi possível salvar \"${target.name}\"") {
+        val tmp = File(target.parentFile, ".${target.name}.tmp")
+        try {
+            tmp.writeText(text)
+            if (!tmp.renameTo(target)) throw IOException("a pasta não aceitou o arquivo")
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    private fun <T> failing(message: String, work: () -> T): T = try {
+        work()
+    } catch (e: IOException) {
+        throw ProjectException("$message: ${e.message}")
+    }
+
+    private fun parentOf(rel: String) = rel.substringBeforeLast('/', "")
+
+    private fun join(folder: String, name: String) = if (folder.isEmpty()) name else "$folder/$name"
+
+    private fun isUtf8(f: File): Boolean = try {
+        val text = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(f.readBytes()))
+        text.indexOf('\u0000') < 0
+    } catch (e: CharacterCodingException) {
+        false
+    }
+
     private fun configLines() = if (config.isFile) config.readLines() else emptyList()
 
     /** The project's files, without installed packages and hidden files. */
@@ -64,6 +234,7 @@ class Project(val dir: File, val saves: File) {
         const val CONFIG = "project.cfg"
         const val PACKAGES = "packages"
         const val DEFAULT_MAIN = "main.ss"
+        private const val MAX_TEXT = 1_048_576L
         private val MAIN_LINE = Regex("\\s*main\\s*=\\s*(.*?)\\s*")
         private val STONE = setOf("ss", "txt", "stone")
 
