@@ -1,5 +1,6 @@
 #include "stone/bundle.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -91,6 +92,7 @@ bool decode_payload(const std::string& p, Bundle& out, std::string& error) {
                 std::string key = line.substr(0, eq), val = line.substr(eq + 1);
                 if (key == "name") out.name = val;
                 if (key == "main") out.main = val;
+                if (key == "mode") out.mode = val;
             }
         } else {
             out.files[parts[0]] = std::move(parts[1]);
@@ -164,7 +166,7 @@ std::string encode_bundle(const Bundle& b) {
         put_u32(p, static_cast<std::uint32_t>(data.size()));
         p += data;
     };
-    entry(kManifest, "name=" + b.name + "\nmain=" + b.main + "\n");
+    entry(kManifest, "name=" + b.name + "\nmain=" + b.main + "\nmode=" + b.mode + "\n");
     for (const auto& [name, data] : b.files) entry(name, data);
     std::uint64_t size = p.size();
     put_u64(p, size);
@@ -203,6 +205,15 @@ bool read_bundle_from_file(const std::string& path, Bundle& out, std::string& er
         return false;
     }
     return decode_payload(payload, out, error);
+}
+
+std::string app_bundle_game_path(const std::string& executable) {
+    if (executable.empty()) return "";
+    std::error_code ec;
+    const fs::path dir = fs::path(executable).parent_path();
+    if (dir.filename() != "MacOS" || dir.parent_path().filename() != "Contents") return "";
+    const fs::path game = dir.parent_path() / "Resources" / "game.msb";
+    return fs::is_regular_file(game, ec) ? game.string() : "";
 }
 
 std::string strip_bundle(const std::string& bytes) {
@@ -275,6 +286,95 @@ std::string describe_executable(const std::string& b) {
     return "";
 }
 
+namespace {
+
+std::string xml_escape(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        switch (c) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            default: out += c;
+        }
+    }
+    return out;
+}
+
+bool write_file(const fs::path& path, const std::string& data, bool executable) {
+    {
+        std::ofstream o(path, std::ios::binary | std::ios::trunc);
+        o << data;
+        if (!o) return false;
+    }
+    std::error_code ec;
+    fs::permissions(path,
+                    executable ? fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec |
+                                     fs::perms::others_read | fs::perms::others_exec
+                               : fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read |
+                                     fs::perms::others_read,
+                    ec);
+    return true;
+}
+
+// Nome.app/Contents/{Info.plist, MacOS/<program>, Resources/game.msb}. The
+// program is the runtime unchanged, so its code signature stays valid; the
+// game goes to Resources, where the runtime looks for it.
+int write_mac_app(const Bundle& bundle, const std::string& runtime, const std::string& platform,
+                  const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path, std::ostream& out,
+                  std::ostream& err) {
+    fs::path app = opts.output.empty() ? main_dir / main_path.stem() : fs::path(opts.output);
+    if (app.extension() != ".app") app += ".app";
+    const std::string id = bundle.storage_id();
+    std::string program = app.stem().string();
+    if (program.empty()) program = id;
+
+    std::error_code ec;
+    const fs::path tmp = app.string() + ".tmp";
+    fs::remove_all(tmp, ec);
+    const fs::path contents = tmp / "Contents";
+    fs::create_directories(contents / "MacOS", ec);
+    fs::create_directories(contents / "Resources", ec);
+    const std::string plist =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+        "<plist version=\"1.0\">\n<dict>\n"
+        "  <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>\n"
+        "  <key>CFBundleExecutable</key><string>" + xml_escape(program) + "</string>\n"
+        "  <key>CFBundleIdentifier</key><string>io.github.mindstone.game." + xml_escape(id) + "</string>\n"
+        "  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n"
+        "  <key>CFBundleName</key><string>" + xml_escape(bundle.name) + "</string>\n"
+        "  <key>CFBundleDisplayName</key><string>" + xml_escape(bundle.name) + "</string>\n"
+        "  <key>CFBundlePackageType</key><string>APPL</string>\n"
+        "  <key>CFBundleShortVersionString</key><string>1.0</string>\n"
+        "  <key>CFBundleVersion</key><string>1</string>\n"
+        "  <key>LSApplicationCategoryType</key><string>public.app-category.games</string>\n"
+        "  <key>LSMinimumSystemVersion</key><string>11.0</string>\n"
+        "  <key>NSHighResolutionCapable</key><true/>\n"
+        "</dict>\n</plist>\n";
+    if (ec || !write_file(contents / "Info.plist", plist, false) ||
+        !write_file(contents / "MacOS" / program, runtime, true) ||
+        !write_file(contents / "Resources" / "game.msb", encode_bundle(bundle), false) ||
+        !write_file(contents / "PkgInfo", "APPL????", false)) {
+        fs::remove_all(tmp, ec);
+        err << "mindstone build: não foi possível escrever " << app.string() << "\n";
+        return 1;
+    }
+    fs::remove_all(app, ec);
+    fs::rename(tmp, app, ec);
+    if (ec) {
+        fs::remove_all(tmp, ec);
+        err << "mindstone build: não foi possível escrever " << app.string() << "\n";
+        return 1;
+    }
+    out << "App \"" << bundle.name << "\" para " << platform << ": " << app.string() << "\n";
+    for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
+    return 0;
+}
+
+} // namespace
+
 int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err) {
     std::error_code ec;
     fs::path main_path = fs::absolute(opts.script, ec);
@@ -287,6 +387,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
     Bundle bundle;
     bundle.name = opts.name.empty() ? main_path.stem().string() : opts.name;
     bundle.main = main_path.filename().string();
+    bundle.mode = opts.terminal ? "terminal" : "window";
     const fs::path main_dir = main_path.parent_path();
 
     // Walk the imports from the main script, resolving each name the way the
@@ -363,6 +464,14 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         err << "mindstone build: " << runtime_path << " não parece um executável do mindstone\n";
         return 1;
     }
+    if (!opts.terminal) {
+        // Spelled backwards here, so this file does not put the tag into every binary.
+        std::string window_tag = "1v-emitnur-wodniw-enotsdnim";
+        std::reverse(window_tag.begin(), window_tag.end());
+        if (runtime.find(window_tag) == std::string::npos) {
+            err << "aviso: " << runtime_path << " foi compilado sem a janela; o jogo vai abrir no terminal\n";
+        }
+    }
     if (runtime.find(kBundleRuntimeTag) == std::string::npos) {
         err << "mindstone build: " << runtime_path
             << " é um mindstone antigo, que não roda jogos empacotados.\n"
@@ -370,6 +479,10 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             << platform << ".\n";
         return 1;
     }
+
+    // A macOS game that opens a window becomes an app: Finder opens it with
+    // a double click, with no terminal.
+    if (opts.app || (platform.rfind("macOS", 0) == 0 && !opts.terminal)) return write_mac_app(bundle, runtime, platform, opts, main_dir, main_path, out, err);
 
     const bool windows = platform.rfind("Windows", 0) == 0;
     std::string output = opts.output;
@@ -398,7 +511,8 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
                                 fs::perms::others_read | fs::perms::others_exec,
                     ec);
 
-    out << "Jogo \"" << bundle.name << "\" para " << platform << ": " << output << "\n";
+    out << "Jogo \"" << bundle.name << "\" para " << platform << " (" << (opts.terminal ? "terminal" : "janela")
+        << "): " << output << "\n";
     for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
     return 0;
 }

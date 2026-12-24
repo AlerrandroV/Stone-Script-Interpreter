@@ -6,6 +6,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "stone/runtime.hpp"
 #include "stone/source.hpp"
 #include "stone/terminal_runner.hpp"
+#include "stone/window_runner.hpp"
 
 using namespace stone;
 
@@ -30,6 +32,8 @@ int usage(std::ostream& os, int code) {
           "                           (veja mindstone build --help)\n"
           "\n"
           "opções:\n"
+          "  --window                 abre o jogo numa janela em vez do terminal\n"
+          "  --screenshot ARQ         com --window e --frames: salva o último frame (BMP)\n"
           "  --check                  só verifica a sintaxe\n"
           "  --frames N               roda N frames sem terminal e imprime a tela final\n"
           "  --press F:AÇÃO           com --frames: aperta AÇÃO no frame F (ex.: 3:left)\n"
@@ -56,6 +60,8 @@ int build_usage(std::ostream& os, int code) {
           "opções:\n"
           "  -o ARQUIVO               onde salvar (padrão: o nome do script, na mesma pasta)\n"
           "  --name NOME              nome do jogo e da pasta do storage (padrão: o do script)\n"
+          "  --terminal               o jogo abre no terminal (padrão: numa janela)\n"
+          "  --app                    gera Nome.app (o padrão para macOS, exceto com --terminal)\n"
           "  --runtime ARQUIVO        mindstone de outro sistema, para gerar o jogo para ele\n"
           "                           (padrão: este mindstone, para este sistema)\n"
           "  -I PASTA                 pasta extra onde procurar import/new\n"
@@ -97,6 +103,8 @@ int build_main(int argc, char** argv) {
         if (a == "-o") b.output = need("um arquivo");
         else if (a == "--name") b.name = need("um nome");
         else if (a == "--runtime") b.runtime = need("um arquivo");
+        else if (a == "--terminal") b.terminal = true;
+        else if (a == "--app") b.app = true;
         else if (a == "-I") b.search_paths.push_back(need("uma pasta"));
         else if (!a.empty() && a[0] == '-') {
             std::cerr << "mindstone build: opção desconhecida '" << a << "'\n";
@@ -135,6 +143,31 @@ bool parse_number(const char* s, long& out) {
     return end && *end == '\0' && end != s;
 }
 
+// Runs a loaded game in a window, in the terminal or headless (--frames).
+int play(Runtime& rt, bool window, long frames, const std::vector<Runtime::Press>& presses,
+         const std::string& screenshot, bool bundled) {
+    if (window) {
+        WindowOptions wo;
+        wo.frames = frames;
+        wo.screenshot = screenshot;
+        std::string error;
+        int code = run_in_window(rt, wo, error);
+        if (code >= 0) return code;
+        // No display (an SSH session, a server): a packaged game falls back
+        // to the terminal; asking for --window explicitly is an error.
+        if (!bundled || frames >= 0) {
+            std::cerr << "mindstone: não foi possível abrir a janela: " << error << "\n";
+            return 1;
+        }
+    }
+    if (!screenshot.empty()) {
+        std::cerr << "mindstone: --screenshot precisa de --window\n";
+        return 2;
+    }
+    if (frames >= 0) return rt.run_headless(frames, presses, std::cout, std::cerr);
+    return run_in_terminal(rt);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -144,7 +177,14 @@ int main(int argc, char** argv) {
     bool bundled = false;
     {
         std::string error;
-        bundled = read_bundle_from_file(self_executable_path(argv[0]), bundle, error);
+        const std::string self = self_executable_path(argv[0]);
+        bundled = read_bundle_from_file(self, bundle, error);
+        // In a macOS app the game sits next to the program, in
+        // Contents/Resources, so the program keeps its code signature.
+        if (!bundled && error.empty()) {
+            const std::string app_game = app_bundle_game_path(self);
+            if (!app_game.empty()) bundled = read_bundle_from_file(app_game, bundle, error);
+        }
         if (!error.empty()) {
             std::cerr << argv[0] << ": " << error << "\n";
             return 1;
@@ -164,6 +204,8 @@ int main(int argc, char** argv) {
     std::string path;
     long frames = -1;
     std::vector<Runtime::Press> presses;
+    std::optional<bool> window_flag;  // --window / --terminal
+    std::string screenshot;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -187,11 +229,12 @@ int main(int argc, char** argv) {
             // The game's own options; the script and its folders are fixed.
             bool allowed = a == "--help" || a == "-h" || a == "--version" || a == "--frames" || a == "--press" ||
                            a == "--width" || a == "--height" || a == "--fps" || a == "--seed" ||
-                           a == "--storage" || a == "--no-storage";
+                           a == "--storage" || a == "--no-storage" || a == "--window" || a == "--terminal" ||
+                           a == "--screenshot";
             if (a == "--help" || a == "-h") {
                 std::cout << bundle.name << ": jogo feito com mindstone " << kVersion
-                          << "\n\nopções: --frames N, --press F:AÇÃO, --seed N, --width N, --height N, --fps N,\n"
-                             "        --storage PASTA, --no-storage, --version\n";
+                          << "\n\nopções: --window, --terminal, --frames N, --press F:AÇÃO, --seed N,\n"
+                             "        --width N, --height N, --fps N, --storage PASTA, --no-storage, --version\n";
                 return 0;
             }
             if (!allowed) {
@@ -201,10 +244,14 @@ int main(int argc, char** argv) {
         }
         if (a == "--help" || a == "-h") return usage(std::cout, 0);
         if (a == "--version") {
-            std::cout << "mindstone " << kVersion << "\n";
+            std::cout << "mindstone " << kVersion << (window_runtime_built() ? " (terminal e janela)" : " (terminal)")
+                      << "\n";
             return 0;
         }
         if (a == "--check" || a == "--ast" || a == "--tokens") mode = a.substr(2);
+        else if (a == "--window") window_flag = true;
+        else if (a == "--terminal") window_flag = false;
+        else if (a == "--screenshot") screenshot = need("um arquivo");
         else if (a == "--frames") frames = number("um número de frames");
         else if (a == "--width") opts.config.width = static_cast<int>(number("um número"));
         else if (a == "--height") opts.config.height = static_cast<int>(number("um número"));
@@ -239,6 +286,10 @@ int main(int argc, char** argv) {
         }
     }
 
+    // A packaged game opens in a window unless it was built for the terminal;
+    // with --frames (tests) it runs headless unless --window is given.
+    const bool window = window_flag.value_or(bundled && bundle.mode != "terminal" && frames < 0);
+
     if (bundled) {
         opts.files = std::make_shared<const std::map<std::string, std::string>>(bundle.files);
         Runtime rt(opts);
@@ -249,8 +300,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (rt.config().title.empty() || rt.config().title == bundle.main) rt.config().title = bundle.name;
-        if (frames >= 0) return rt.run_headless(frames, presses, std::cout, std::cerr);
-        return run_in_terminal(rt);
+        return play(rt, window, frames, presses, screenshot, bundled);
     }
 
     if (path.empty()) {
@@ -282,6 +332,5 @@ int main(int argc, char** argv) {
         diags.print(std::cerr);
         return 1;
     }
-    if (frames >= 0) return rt.run_headless(frames, presses, std::cout, std::cerr);
-    return run_in_terminal(rt);
+    return play(rt, window, frames, presses, screenshot, false);
 }

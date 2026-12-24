@@ -106,6 +106,7 @@ ctest --test-dir build
 ./build/mindstone                     # abre o console
 ./build/mindstone examples/snake.ss   # roda um jogo no terminal (Esc sai)
 ./build/mindstone examples/cripta.ss  # tiro em primeira pessoa (terminal 120x37)
+./build/mindstone --window examples/cripta.ss  # o mesmo jogo numa janela
 ./build/mindstone --check jogo.ss     # só verifica a sintaxe
 ./build/mindstone --help              # todas as opções
 ```
@@ -162,7 +163,10 @@ F:AÇÃO`, uma tecla é apertada no frame F. Serve para testes automáticos:
 ## Distribuir um jogo
 
 `mindstone build` gera um executável com o jogo dentro. Quem recebe só abre
-o arquivo; não precisa instalar o `mindstone` nem ter os scripts.
+o arquivo; não precisa instalar o `mindstone` nem ter os scripts. O jogo abre
+numa **janela** própria (com teclado, mouse, toque e controle), ou no terminal
+se não houver display; com `--terminal`, abre sempre no terminal. Para macOS,
+o build gera um app (`Nome.app`) que abre com dois cliques no Finder.
 
 ```sh
 ./build/mindstone build examples/cripta.ss              # gera examples/cripta
@@ -186,9 +190,30 @@ CI):
 ./build/mindstone build jogo.ss --runtime mindstone-macos-arm64/bin/mindstone -o jogo-mac
 ```
 
-Por enquanto o jogo roda no terminal, como o `mindstone`. Os runtimes do
-Release 0.1.0 são anteriores ao build e são recusados; use os da próxima
-versão ou dos artifacts do CI.
+Os runtimes do Release 0.1.0 são anteriores ao build e são recusados; use os
+da próxima versão ou dos artifacts do CI.
+
+O app de macOS não é assinado com um Developer ID. Se o macOS recusar um app
+baixado da internet, abra com o botão direito → Abrir, ou rode
+`xattr -dr com.apple.quarantine Nome.app`. Para distribuir sem esse aviso,
+assine e notarize o app com a sua conta da Apple (`codesign` e `notarytool`).
+
+### Janela
+
+A janela usa o SDL3, baixado e compilado junto pelo CMake (precisa de
+internet na primeira configuração). No Linux, instale antes os cabeçalhos
+que o SDL usa:
+
+```sh
+sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+  libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+  libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libdecor-0-dev
+```
+
+O binário não depende dessas bibliotecas para rodar: o SDL as carrega só
+quando uma janela é aberta. Para compilar sem a janela, use
+`cmake -DMINDSTONE_WINDOW=OFF`. A fonte é um recorte da GNU Unifont (licença
+OFL 1.1, veja [`third_party/unifont`](third_party/unifont/README.md)).
 
 ## App para Android
 
@@ -218,5 +243,6 @@ em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-de
 - [x] Parser
 - [x] Interpretador e biblioteca padrão
 - [x] Runtime de terminal e console (`mindstone`)
+- [x] Runtime com janela (SDL3) e `mindstone build` com app de macOS
 - [ ] `ui` e namespaces específicos do jogo
 - [x] App para Android (`android/`)

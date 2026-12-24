@@ -53,9 +53,37 @@ add_library(stone_cli STATIC
   src/terminal_posix.cpp
   src/terminal_windows.cpp
   src/terminal_runner.cpp
+  src/window_runner.cpp
 )
 target_link_libraries(stone_cli PUBLIC stone_core)
 target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
+
+# The window runtime: SDL3, built from source and linked statically, so the
+# binary stays a single file. SDL opens X11/Wayland, the GPU and gamepads
+# only when a window is asked for, so terminal use needs none of them.
+option(MINDSTONE_WINDOW "Build the window runtime (downloads and builds SDL3)" ON)
+if(MINDSTONE_WINDOW)
+  include(FetchContent)
+  if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+  endif()
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+  set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
+  set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
+  set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
+  # Offline builds: -DFETCHCONTENT_SOURCE_DIR_SDL3=/path/to/SDL
+  FetchContent_Declare(SDL3
+    URL https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.4.20.tar.gz
+    URL_HASH SHA256=5cb56d4223a41283f3c2baf6f1263fba171692409ae405a50417a7c8e7e28deb)
+  FetchContent_MakeAvailable(SDL3)
+  target_link_libraries(stone_cli PRIVATE SDL3::SDL3-static)
+  target_compile_definitions(stone_cli PUBLIC MINDSTONE_HAVE_WINDOW)
+  message(STATUS "mindstone: window runtime with SDL3")
+endif()
 
 # The console uses GNU readline for history and line editing when available.
 find_path(READLINE_INCLUDE_DIR readline/readline.h)
@@ -121,10 +149,33 @@ endforeach()
 # mindstone build: pack a game with imports, then run the executable from
 # another folder, where only the packed copies of the scripts can be found.
 add_test(NAME bundle_build
-         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste" -o ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX})
+         COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste" --terminal
+                 -o ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX})
 set_tests_properties(bundle_build PROPERTIES FIXTURES_SETUP bundle PASS_REGULAR_EXPRESSION "lib/Ajudante.ss")
 add_test(NAME bundle_run COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} --no-storage --frames 3)
 set_tests_properties(bundle_run PROPERTIES FIXTURES_REQUIRED bundle WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
                      PASS_REGULAR_EXPRESSION "ok 42 ajudante 3")
 add_test(NAME bundle_rejects_script_args COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} outro.ss)
 set_tests_properties(bundle_rejects_script_args PROPERTIES FIXTURES_REQUIRED bundle WILL_FAIL TRUE)
+
+# The macOS app layout (any runtime with --app): the game goes in
+# Contents/Resources and the program next to it finds it.
+if(NOT WIN32)
+  add_test(NAME bundle_app_build
+           COMMAND mindstone build ${CMAKE_SOURCE_DIR}/tests/bundle/main.ss --name "Teste App" --app
+                   -o ${CMAKE_BINARY_DIR}/bundle_app.app)
+  set_tests_properties(bundle_app_build PROPERTIES FIXTURES_SETUP bundle_app PASS_REGULAR_EXPRESSION "App \"Teste App\"")
+  add_test(NAME bundle_app_run COMMAND ${CMAKE_BINARY_DIR}/bundle_app.app/Contents/MacOS/bundle_app --no-storage --frames 3)
+  set_tests_properties(bundle_app_run PROPERTIES FIXTURES_REQUIRED bundle_app PASS_REGULAR_EXPRESSION "ok 42 ajudante 3")
+endif()
+
+# The window runtime, drawn without a display or GPU by SDL's offscreen
+# driver and software renderer.
+if(MINDSTONE_WINDOW)
+  add_test(NAME window_cripta
+           COMMAND mindstone --window --no-storage --seed 3 --frames 30 --screenshot ${CMAKE_BINARY_DIR}/window_cripta.bmp
+                   ${CMAKE_SOURCE_DIR}/examples/cripta.ss)
+  set_tests_properties(window_cripta PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_shot)
+  add_test(NAME window_screenshot COMMAND ${CMAKE_COMMAND} -E sha256sum ${CMAKE_BINARY_DIR}/window_cripta.bmp)
+  set_tests_properties(window_screenshot PROPERTIES FIXTURES_REQUIRED window_shot)
+endif()

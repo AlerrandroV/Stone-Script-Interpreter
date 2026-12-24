@@ -21,6 +21,7 @@ namespace stone {
 struct Bundle {
     std::string name;  // shown as the game's title and used for its storage folder
     std::string main;  // path of the main script inside `files`
+    std::string mode = "window";  // "window" or "terminal": how the game opens
     std::map<std::string, std::string> files;  // path relative to the main script's folder -> text
 
     // A name safe for a folder: letters, digits, '-', '_' and '.'.
@@ -47,6 +48,10 @@ extern const char kBundleRuntimeTag[];
 // The running program's own executable, or "" if it cannot be found.
 std::string self_executable_path(const char* argv0);
 
+// For a program in an app bundle (X.app/Contents/MacOS/prog): the path of
+// X.app/Contents/Resources/game.msb if it exists, else "".
+std::string app_bundle_game_path(const std::string& executable);
+
 // "Linux x86-64", "macOS arm64", "Windows x86-64"... from the file's header,
 // or "" if it does not look like an executable.
 std::string describe_executable(const std::string& bytes);
@@ -58,6 +63,8 @@ struct BuildOptions {
     std::string output;                     // default: the script's name next to it
     std::string name;                       // default: the script's file name without extension
     std::string runtime;                    // default: this mindstone
+    bool terminal = false;                  // the game runs in the terminal instead of a window
+    bool app = false;                       // make a .app even for a runtime that is not macOS
     std::vector<std::string> search_paths;  // -I folders
 };
 int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, std::ostream& err);

@@ -37,7 +37,13 @@ jobs:
 
       - name: Install dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
+        # Headers for SDL3 (window runtime); SDL loads these libraries at run
+        # time only if they are there, so the binary does not depend on them.
+        run: >
+          sudo apt-get update && sudo apt-get install -y libreadline-dev
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
+          libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev
+          libudev-dev libdbus-1-dev libdecor-0-dev
 
       - name: Configure
         run: >
@@ -128,7 +134,7 @@ jobs:
             apt-get update
             apt-get install -y --no-install-recommends cmake g++ make libreadline-dev
             cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local \
-              -DMINDSTONE_STATIC_RUNTIME=ON
+              -DMINDSTONE_STATIC_RUNTIME=ON -DMINDSTONE_WINDOW=OFF
             cmake --build build -j "$(nproc)"
             ctest --test-dir build --output-on-failure
             DESTDIR=/src/stage cmake --install build
@@ -147,7 +153,13 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
+        # Headers for SDL3 (window runtime); SDL loads these libraries at run
+        # time only if they are there, so the binary does not depend on them.
+        run: >
+          sudo apt-get update && sudo apt-get install -y libreadline-dev
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
+          libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev
+          libudev-dev libdbus-1-dev libdecor-0-dev
 
       - name: Configure
         run: >

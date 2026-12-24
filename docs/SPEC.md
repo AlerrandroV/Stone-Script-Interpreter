@@ -907,7 +907,8 @@ pacote = "MSPK", versão (u32 = 1), quantidade (u32), e para cada entrada:
 ```
 
 Os números são little endian. A entrada `.mindstone` guarda `name=` (nome do
-jogo) e `main=` (script principal), uma por linha. As outras entradas são os
+jogo), `main=` (script principal) e `mode=` (`window` ou `terminal`, como o
+jogo abre; ausente = `window`), uma por linha. As outras entradas são os
 scripts, com o caminho relativo à pasta do script principal.
 
 - **O que entra:** o script principal e, recursivamente, todo script citado
@@ -917,11 +918,12 @@ scripts, com o caminho relativo à pasta do script principal.
   as pastas `-I`. O arquivo entra no pacote com o caminho relativo à pasta
   onde foi achado (as pastas `-I` contam como a raiz), então a busca dentro
   do pacote acha o mesmo arquivo. Um nome não encontrado só gera aviso.
-- **Ao abrir:** o runtime lê o fim do próprio executável. Se a assinatura
-  estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
+- **Ao abrir:** o runtime lê o fim do próprio executável (ou, num app de
+  macOS, o arquivo `Contents/Resources/game.msb`, no mesmo formato sem o
+  runtime na frente). Se a assinatura estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
   dentro do pacote. O jogo aceita só opções de execução (`--frames`,
   `--press`, `--seed`, `--width`, `--height`, `--fps`, `--storage`,
-  `--no-storage`). O `storage` fica em
+  `--no-storage`, `--window`, `--terminal`, `--screenshot`). O `storage` fica em
   `$XDG_DATA_HOME/mindstone/games/NOME/` (ou
   `~/.local/share/mindstone/games/NOME/`); no Windows, em
   `%LOCALAPPDATA%\mindstone\games\NOME\`.
@@ -929,7 +931,38 @@ scripts, com o caminho relativo à pasta do script principal.
   `mindstone` de outro sistema e gera o jogo para ele. Para Windows, o
   arquivo gerado sempre termina em `.exe`. O runtime precisa
   conter o texto `mindstone-bundle-runtime-v1`; os anteriores a esta função
-  são recusados, porque abririam o console em vez do jogo.
+  são recusados, porque abririam o console em vez do jogo. Um runtime sem
+  o texto `mindstone-window-runtime-v1` (compilado com `MINDSTONE_WINDOW=OFF`)
+  só gera aviso: o jogo abre no terminal.
+- **App de macOS:** para um runtime de macOS (ou com `--app`), sem
+  `--terminal`, o build gera `Nome.app/Contents/` com `Info.plist`,
+  `MacOS/Nome` (o runtime sem mudança, então a assinatura de código dele
+  continua válida) e `Resources/game.msb` (o pacote).
+
+### 15.10 Janela
+
+Com `--window`, e por padrão nos jogos empacotados, o runtime abre uma janela
+(SDL3) em vez de usar o terminal. A grade de caracteres é a mesma; muda só
+onde ela aparece:
+
+- **Desenho:** cada célula tem 8×16 pixels de uma fonte bitmap embutida (um
+  recorte da GNU Unifont, licença OFL 1.1: latim, grego, cirílico, desenho de
+  caixas, blocos, formas, setas, braile e símbolos). Caracteres fora dela
+  aparecem como um retângulo vazado. A grade é ampliada por um fator inteiro
+  sempre que cabe, centralizada, com a moldura e a linha de erro como no
+  terminal. `config.background` pinta o fundo.
+- **Entrada:** teclado com os eventos reais de soltar tecla, mouse (o botão
+  esquerdo também é o dedo 0), toques na tela (dedos nos slots livres) e até
+  4 controles pelo banco de mapeamentos do SDL, com os nomes da seção 15.6.
+  Gatilhos valem também como botões `l2`/`r2`. O analógico esquerdo e o
+  direcional acionam as ações de `key`, como no Android. Perder o foco solta
+  tudo.
+- **Sair:** fechar a janela, Esc, o botão home do controle ou `loc.Leave()`.
+- **Sem display:** se a janela não abre (SSH, servidor), um jogo empacotado
+  roda no terminal; com `--window` explícito, é um erro.
+- **Testes:** `--window --frames N --screenshot ARQ.bmp` roda N frames o mais
+  rápido possível e salva o último como imagem. Com
+  `SDL_VIDEODRIVER=offscreen` não precisa de display nem de GPU.
 
 ---
 
@@ -944,7 +977,8 @@ scripts, com o caminho relativo à pasta do script principal.
 | Teclado e controle (seção 15.6) | Implementado (controle só no Android) |
 | Toque na tela (seção 15.7) | Implementado no Android |
 | Mouse (seção 15.8) | Implementado no terminal e no Android |
-| Jogos empacotados (seção 15.9) | Implementado no terminal (Linux, macOS e Windows) |
+| Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows) |
+| Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
 
 O parser foi testado contra todos os exemplos de código do manual oficial e do
