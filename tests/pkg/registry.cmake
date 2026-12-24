@@ -27,7 +27,7 @@ if(NOT rc EQUAL 0 OR NOT out MATCHES "\\|     ok     \\|")
   message(FATAL_ERROR "o jogo com pacotes não rodou como esperado:\n${out}${err}")
 endif()
 # And mindstone build puts the packages in the bundle.
-execute_process(COMMAND ${MINDSTONE} build jogo.ss --runtime ${MINDSTONE} -o jogo-pronto${EXE}
+execute_process(COMMAND ${MINDSTONE} build jogo.ss --terminal --runtime ${MINDSTONE} -o jogo-pronto${EXE}
                 WORKING_DIRECTORY ${WORK} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT rc EQUAL 0 OR NOT out MATCHES "packages/caixa/main.ss" OR NOT out MATCHES "packages/texto/main.ss")
   message(FATAL_ERROR "mindstone build não incluiu os pacotes:\n${out}${err}")
