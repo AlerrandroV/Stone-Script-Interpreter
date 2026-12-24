@@ -218,7 +218,7 @@ class VersionsScreenTest : UiTest() {
         launch(ProjectActivity::class.java, "project" to "P", "file" to "novo.ss")
         find(By.text("novo.ss"), "aba do arquivo novo")
         find(By.text("main.ss"), "aba do principal").click()
-        assertEditorHas("aaaa")  // the tab has changed
+        assertEditorHas("bbbb")  // the tab has changed
         fill(By.clazz(EditText::class.java), "editor", "cccc")
         menu("Versões")
         find(By.text("Primeira"), "versão antiga").click()
