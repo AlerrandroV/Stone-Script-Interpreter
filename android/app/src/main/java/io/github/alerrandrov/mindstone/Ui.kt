@@ -20,6 +20,10 @@ fun Context.color(id: Int): Int = getColor(id)
 /** A color of the theme, such as colorSurface: follows light, dark and the wallpaper. */
 fun Context.themeColor(attr: Int): Int = MaterialColors.getColor(this, attr, "MindStone")
 
+/** A drawable of the theme, such as selectableItemBackground. */
+fun Context.themeResource(attr: Int): Int =
+    TypedValue().also { theme.resolveAttribute(attr, it, true) }.resourceId
+
 /**
  * Draws behind the system bars on Android 11+ and pads [root] so nothing
  * hides under them (Android 15+ always draws edge to edge). With [withIme],
@@ -62,8 +66,6 @@ fun Context.barButton(label: String, onClick: () -> Unit): TextView = TextView(t
     setPadding(dp(10), dp(8), dp(10), dp(8))
     isClickable = true
     isFocusable = false
-    val outValue = TypedValue()
-    context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
-    setBackgroundResource(outValue.resourceId)
+    setBackgroundResource(context.themeResource(android.R.attr.selectableItemBackground))
     setOnClickListener { onClick() }
 }

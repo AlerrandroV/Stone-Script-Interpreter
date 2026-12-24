@@ -2,6 +2,7 @@ package io.github.alerrandrov.mindstone
 
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 
@@ -118,16 +119,35 @@ class Project(val dir: File, val saves: File) {
         return if (to == rel) rel else relocate(rel, to)
     }
 
-    /** Copies a file beside it, as name_2.ext; returns the copy's path. */
-    fun duplicate(rel: String): String {
-        checkWritable(rel)
-        val name = rel.substringAfterLast('/')
+    /** [name], or name_2.ext, name_3.ext… if the folder has it already. */
+    fun freeName(folder: String, name: String): String {
         val dot = name.lastIndexOf('.')
         val base = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot) else ""
+        var free = name
         var n = 2
-        while (sibling(parentOf(rel), "${base}_$n$ext") != null) n++
-        val to = join(parentOf(rel), "${base}_$n$ext")
+        while (sibling(folder, free) != null) free = "${base}_${n++}$ext"
+        return free
+    }
+
+    /** Copies what another app gave into [folder]; returns the new file's path. */
+    fun importFile(folder: String, name: String, input: InputStream): String {
+        val rel = join(folder, freeName(folder, Names.sanitizeFile(name)))
+        put(newPlace(rel)) { tmp -> tmp.outputStream().use { input.copyTo(it) } }
+        return rel
+    }
+
+    /** The folders where files can go, besides the project's own (""). */
+    fun folders(): List<String> {
+        fun of(nodes: List<Node>): List<String> =
+            nodes.filter { it.isDir && !isReadOnly(it.rel) }.flatMap { listOf(it.rel) + of(it.children) }
+        return of(tree())
+    }
+
+    /** Copies a file beside it, as name_2.ext; returns the copy's path. */
+    fun duplicate(rel: String): String {
+        checkWritable(rel)
+        val to = join(parentOf(rel), freeName(parentOf(rel), rel.substringAfterLast('/')))
         val target = newPlace(to)
         failing("Não foi possível duplicar \"$rel\"") { file(rel).copyTo(target) }
         return to
@@ -196,10 +216,12 @@ class Project(val dir: File, val saves: File) {
         if (isReadOnly(rel)) throw ProjectException("Os pacotes instalados são só para leitura; use mindstone pkg no terminal")
     }
 
-    private fun put(target: File, text: String) = failing("Não foi possível salvar \"${target.name}\"") {
+    private fun put(target: File, text: String) = put(target) { it.writeText(text) }
+
+    private fun put(target: File, write: (File) -> Unit) = failing("Não foi possível salvar \"${target.name}\"") {
         val tmp = File(target.parentFile, ".${target.name}.tmp")
         try {
-            tmp.writeText(text)
+            write(tmp)
             if (!tmp.renameTo(target)) throw IOException("a pasta não aceitou o arquivo")
         } finally {
             tmp.delete()

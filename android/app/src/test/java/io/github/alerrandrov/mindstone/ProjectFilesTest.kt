@@ -201,4 +201,25 @@ class ProjectFilesTest {
             dir.setWritable(true)
         }
     }
+
+    @Test
+    fun importedFilesNeverReplaceOthers() {
+        val p = ProjectStore(tmp.root).create("Import", "meu")
+        assertEquals("main_2.ss", p.importFile("", "main.ss", "novo".byteInputStream()))
+        assertEquals("meu", p.read("main.ss"))
+        assertEquals("novo", p.read("main_2.ss"))
+        p.createFolder("arte")
+        assertEquals("arte/fundo_1.png", p.importFile("arte", "fundo 1.png", ByteArray(3).inputStream()))
+        assertEquals(3L, p.file("arte/fundo_1.png").length())
+    }
+
+    @Test
+    fun listsTheFoldersThatTakeFiles() {
+        val p = ProjectStore(tmp.root).create("Pastas", "")
+        p.createFolder("b")
+        p.createFolder("b/c")
+        p.createFolder("a")
+        p.file("packages/x").mkdirs()
+        assertEquals(listOf("a", "b", "b/c"), p.folders())
+    }
 }

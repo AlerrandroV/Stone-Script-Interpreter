@@ -1,6 +1,10 @@
 package io.github.alerrandrov.mindstone
 
 import android.app.Activity
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.OpenableColumns
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -8,6 +12,8 @@ import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import java.io.IOException
+import kotlin.concurrent.thread
 
 fun Activity.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
@@ -55,6 +61,43 @@ fun Activity.confirm(message: String, action: String, onYes: () -> Unit) {
         .setNegativeButton(android.R.string.cancel, null)
         .show()
 }
+
+/** Shows why something could not be done, instead of closing the app. */
+fun Activity.reporting(work: () -> Unit) {
+    try {
+        work()
+    } catch (e: ProjectException) {
+        toast(e.message.orEmpty())
+    } catch (e: IOException) {
+        toast(getString(R.string.io_error, e.message.orEmpty()))
+    }
+}
+
+/** Does slow work off the main thread, with a "please wait" if it takes long; then [done], if the screen is still there. */
+fun <T> Activity.inBackground(work: () -> T, done: (T) -> Unit) {
+    val main = Handler(Looper.getMainLooper())
+    val wait = MaterialAlertDialogBuilder(this).setMessage(R.string.please_wait).setCancelable(false).create()
+    val showWait = Runnable { if (!isFinishing && !isDestroyed) wait.show() }
+    main.postDelayed(showWait, 400)
+    thread(name = "mindstone-files") {
+        val result = runCatching(work)
+        main.post {
+            main.removeCallbacks(showWait)
+            if (isDestroyed) return@post
+            wait.dismiss()
+            reporting {
+                result.exceptionOrNull()?.let { throw if (it is Error || it is ProjectException) it else IOException(it.message, it) }
+                done(result.getOrThrow())
+            }
+        }
+    }
+}
+
+/** The name another app gives a document. */
+fun Activity.displayName(uri: Uri, fallback: String): String =
+    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    } ?: fallback
 
 fun Activity.choose(title: String, items: List<String>, onChoice: (Int) -> Unit) {
     MaterialAlertDialogBuilder(this)

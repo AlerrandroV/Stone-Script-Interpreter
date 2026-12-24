@@ -93,28 +93,5 @@ class ScriptStore(private val context: Context) {
             val cleaned = baseName(fileName).replace(Regex("[^A-Za-z0-9_]"), "_").trim('_')
             return cleaned.ifEmpty { "script" }.take(60)
         }
-
-        const val TEMPLATE = "// Novo script\n" +
-            "config.title = \"Meu jogo\"\n" +
-            "config.width = 40\n" +
-            "config.height = 20\n" +
-            "\n" +
-            ">`2,2,#cyan,Olá, mundo!\n" +
-            ">`2,4,Frame @time@\n"
-
-        /** A new Lua module, used from StoneScript with lua.Import("name"). */
-        fun luaTemplate(base: String) = "-- Módulo Lua. Num script StoneScript:\n" +
-            "--   var $base = lua.Import(\"$base\")\n" +
-            "--   >`2,2,@$base.saudacao(\"Ana\")@\n" +
-            "local M = {}\n" +
-            "\n" +
-            "function M.saudacao(nome)\n" +
-            "  return \"Olá, \" .. nome .. \"!\"\n" +
-            "end\n" +
-            "\n" +
-            "-- stone.x lê e muda as variáveis do script que chamou;\n" +
-            "-- stone.F(1) chama as funções dele.\n" +
-            "\n" +
-            "return M\n"
     }
 }

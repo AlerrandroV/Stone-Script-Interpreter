@@ -14,12 +14,19 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.view.inputmethod.InputMethodManager
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import kotlin.math.min
 import com.google.android.material.appbar.MaterialToolbar
 
 /** A project: its files in tabs, checked while typing, and the game to run. */
 class ProjectActivity : IdeActivity() {
     private lateinit var project: Project
     private lateinit var tabs: EditorTabs
+    private lateinit var drawer: FileDrawer
+    private lateinit var drawerLayout: DrawerLayout
     private lateinit var toolbar: MaterialToolbar
     private lateinit var status: TextView
     private lateinit var symbols: View
@@ -54,9 +61,9 @@ class ProjectActivity : IdeActivity() {
             add(0, MENU_TERMINAL, 8, R.string.action_terminal)
         }
         toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
-        toolbar.setNavigationIcon(R.drawable.ic_back)
-        toolbar.setNavigationContentDescription(R.string.back)
-        toolbar.setNavigationOnClickListener { finish() }
+        toolbar.setNavigationIcon(R.drawable.ic_menu)
+        toolbar.setNavigationContentDescription(R.string.files)
+        toolbar.setNavigationOnClickListener { drawerLayout.openDrawer(GravityCompat.START) }
         root.addView(toolbar)
 
         tabs = EditorTabs(this, project)
@@ -89,8 +96,40 @@ class ProjectActivity : IdeActivity() {
             setOnClickListener { onStatusClick() }
         }
         root.addView(status)
-        setContentView(root)
-        fitSystemBars(root, withIme = true)
+
+        drawer = FileDrawer(this, project, tabs)
+        drawer.onOpened = { drawerLayout.closeDrawer(GravityCompat.START) }
+        drawerLayout = DrawerLayout(this)
+        drawerLayout.addView(root)
+        val width = min(dp(320), resources.displayMetrics.widthPixels - dp(56))
+        drawerLayout.addView(drawer.view, DrawerLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, GravityCompat.START))
+        val closeDrawer = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = drawerLayout.closeDrawer(GravityCompat.START)
+        }
+        onBackPressedDispatcher.addCallback(this, closeDrawer)
+        drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(view: View) {
+                closeDrawer.isEnabled = true
+                currentFocus?.let {
+                    (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0)
+                }
+            }
+
+            override fun onDrawerClosed(view: View) {
+                closeDrawer.isEnabled = false
+            }
+
+            // Shows what the terminal did meanwhile, before the drawer is seen.
+            override fun onDrawerStateChanged(state: Int) {
+                if (state != DrawerLayout.STATE_IDLE && !drawerLayout.isDrawerVisible(GravityCompat.START)) drawer.refresh()
+            }
+        })
+        // The drawer layout ignores padding, so what makes room for the system bars goes around it.
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
+        frame.addView(drawerLayout)
+        setContentView(frame)
+        fitSystemBars(frame, withIme = true)
 
         tabs.restore()
         if (savedInstanceState == null) openRequested()
@@ -120,7 +159,9 @@ class ProjectActivity : IdeActivity() {
         super.onResume()
         if (!opened) return
         // Renamed or deleted from the terminal.
-        if (!project.dir.isDirectory) finish() else tabs.reloadChanged()
+        if (!project.dir.isDirectory) return finish()
+        tabs.reloadChanged()
+        drawer.refresh()
     }
 
     override fun onPause() {

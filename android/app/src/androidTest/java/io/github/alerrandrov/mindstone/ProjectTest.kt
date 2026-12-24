@@ -116,8 +116,10 @@ class ProjectTest : UiTest() {
     fun tabsComeBackAfterReopening() {
         val p = project("P", "b.ss" to "var b = 1\n", "c.lua" to "return 1\n")
         openTwoTabs(p, "main.ss", "c.lua")
-        find(By.desc("Voltar"), "voltar").click()
-        device.wait(Until.gone(By.text("c.lua")), TIMEOUT)
+        waitFor("saiu do projeto") {
+            device.pressBack()  // the first one may only hide the keyboard
+            device.wait(Until.gone(By.text("c.lua")), 2_000)
+        }
         openProject(p)
         find(By.text("main.ss"), "aba main.ss de volta")
         find(By.text("c.lua"), "aba c.lua de volta")

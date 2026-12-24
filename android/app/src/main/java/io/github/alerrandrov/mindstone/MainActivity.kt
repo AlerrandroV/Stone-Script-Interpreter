@@ -89,11 +89,11 @@ class MainActivity : IdeActivity() {
     private fun onMenu(id: Int): Boolean {
         when (id) {
             MENU_NEW -> askName(getString(R.string.dialog_new_title), store.uniqueBase("jogo")) { base ->
-                store.create(base, ScriptStore.TEMPLATE)
+                store.create(base, Templates.GAME)
                 openEditor("$base.ss")
             }
             MENU_NEW_LUA -> askName(getString(R.string.dialog_new_lua_title), store.uniqueBase("modulo")) { base ->
-                store.create(base, ScriptStore.luaTemplate(base), "lua")
+                store.create(base, Templates.lua("$base.lua"), "lua")
                 openEditor("$base.lua")
             }
             MENU_IMPORT -> pickImport.launch(arrayOf("*/*"))
