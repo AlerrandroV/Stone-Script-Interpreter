@@ -160,9 +160,9 @@ class ToolsTest : UiTest() {
         open(project("A"))
         tab("Terminal")
         prompt("/A")
-        open(project("Bê's"))
+        open(project("Bê dois"))
         tab("Terminal")
-        prompt("/Bê's")
+        prompt("/Bê dois")
     }
 
     @Test

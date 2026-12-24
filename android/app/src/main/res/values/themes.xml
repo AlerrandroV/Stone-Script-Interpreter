@@ -35,6 +35,12 @@
         <item name="colorSurfaceContainer">@color/md_surface_container</item>
         <item name="colorSurfaceContainerHigh">@color/md_surface_container_high</item>
         <item name="colorSurfaceContainerHighest">@color/md_surface_container_highest</item>
+        <item name="actionOverflowButtonStyle">@style/Widget.MindStone.Overflow</item>
+    </style>
+
+    <!-- The library's "more options" button is 40dp wide, too narrow for a finger. -->
+    <style name="Widget.MindStone.Overflow" parent="Widget.AppCompat.ActionButton.Overflow">
+        <item name="android:minWidth">48dp</item>
     </style>
 
     <!-- The running game: no Material, black in light and dark. -->

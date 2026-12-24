@@ -25,7 +25,7 @@ class DrawerTest : UiTest() {
     private fun pick(label: String) = find(By.text(label), "opção $label").click()
 
     private fun answerName(name: String) {
-        find(By.clazz(EditText::class.java).focused(true), "campo de nome").text = name
+        fill(By.clazz(EditText::class.java).focused(true), "campo de nome", name)
         find(By.res("android:id/button1"), "botão OK").click()
         assertTrue("$name não foi aceito", device.wait(Until.gone(By.res("android:id/button1")), TIMEOUT))
     }

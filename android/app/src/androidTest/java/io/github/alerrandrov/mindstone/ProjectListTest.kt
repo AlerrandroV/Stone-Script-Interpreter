@@ -35,7 +35,7 @@ class ProjectListTest : UiTest() {
     }
 
     private fun answerName(name: String) {
-        find(By.clazz(EditText::class.java).focused(true), "campo de nome").text = name
+        fill(By.clazz(EditText::class.java).focused(true), "campo de nome", name)
         find(By.res("android:id/button1"), "botão OK").click()
     }
 

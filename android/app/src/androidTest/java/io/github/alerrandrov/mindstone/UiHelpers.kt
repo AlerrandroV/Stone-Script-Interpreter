@@ -1,5 +1,6 @@
 package io.github.alerrandrov.mindstone
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -14,8 +15,11 @@ import android.view.MotionEvent
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -42,8 +46,23 @@ abstract class UiTest {
     protected val shots = File(context.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
     protected val prefix = "api${Build.VERSION.SDK_INT}"
 
+    /**
+     * Screens left by the test before could still be starting (a change of
+     * theme makes them again) and use the data that is being cleared.
+     */
+    private fun closeScreens() {
+        instrumentation.runOnMainSync {
+            val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+            for (stage in Stage.values().filter { it != Stage.DESTROYED }) {
+                monitor.getActivitiesInStage(stage).toList().forEach { it.finish() }
+            }
+        }
+        instrumentation.waitForIdleSync()
+    }
+
     @Before
     fun resetAppData() {
+        closeScreens()
         for (dir in listOf("scripts", "projects", "saves", "storage", "packages")) File(context.filesDir, dir).deleteRecursively()
         for (name in listOf("tabs", "folders")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         ProjectStore.reset()
@@ -104,6 +123,28 @@ abstract class UiTest {
             fail("not found on screen: $what")
             throw AssertionError()
         }
+
+    /** Types in a field; the screen may be drawn again between finding it and typing. */
+    protected fun fill(selector: BySelector, what: String, text: String) {
+        repeat(3) {
+            try {
+                find(selector, what).text = text
+                return
+            } catch (e: StaleObjectException) {
+                device.waitForIdle()
+            }
+        }
+        find(selector, what).text = text
+    }
+
+    /** The screen in front. */
+    protected fun frontActivity(): Activity? {
+        var found: Activity? = null
+        instrumentation.runOnMainSync {
+            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()
+        }
+        return found
+    }
 
     protected fun shot(name: String) {
         device.waitForIdle()

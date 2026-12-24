@@ -1,10 +1,15 @@
 package io.github.alerrandrov.mindstone
 
+import android.os.Build
 import android.widget.EditText
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
+import com.google.android.material.color.MaterialColors
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -95,6 +100,25 @@ class LookTest : UiTest() {
         prepare()
         night(true)
         assertEquals(emptyList<String>(), visitAll("escuro"))
+    }
+
+    /** Dark icons on light bars, light ones on dark bars. */
+    @Test
+    fun theClockIsReadableInLightAndDark() {
+        for (dark in listOf(false, true)) {
+            night(dark)
+            launch(MainActivity::class.java)
+            waitFor("lista") { frontActivity() is MainActivity }
+            instrumentation.runOnMainSync {
+                val window = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).first().window
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                assertEquals("status bar icons, dark=$dark", !dark, bars.isAppearanceLightStatusBars)
+                if (Build.VERSION.SDK_INT < 35) {
+                    @Suppress("DEPRECATION")
+                    assertEquals("status bar, dark=$dark", !dark, MaterialColors.isColorLight(window.statusBarColor))
+                }
+            }
+        }
     }
 
     /** Text already in the terminal must follow the theme. */

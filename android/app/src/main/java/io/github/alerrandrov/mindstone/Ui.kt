@@ -63,7 +63,9 @@ class CompactColumn(context: Context, private val onCompact: (Boolean) -> Unit) 
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val now = MeasureSpec.getSize(heightMeasureSpec) < context.dp(280)
+        // The keyboard's height may be in the padding (see fitSystemBars).
+        val room = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom
+        val now = room < context.dp(280)
         if (now != compact) {
             compact = now
             onCompact(now)  // before measuring the children, so it counts in this pass
