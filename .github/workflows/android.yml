@@ -108,7 +108,7 @@ jobs:
 
   # Runs the UI tests (android/app/src/androidTest) on emulators: the
   # oldest supported Android, the first one with the Android 11+ inset code,
-  # and the target version. Then installs a game made with mindstone build. Screenshots, logcat and the test report are
+  # and the target version. Then installs two games made with mindstone build. Screenshots, logcat and the test report are
   # kept as artifacts even when a test fails.
   emulator:
     name: emulator (API ${{ matrix.api }})
@@ -141,16 +141,20 @@ jobs:
 
       # `mindstone build` turns the debug app into a game (tests/bundle),
       # signed by mindstone itself; Android's own apksigner must accept it.
-      # The emulator installs and runs it after the UI tests.
-      - name: Build a game APK with mindstone build
+      # Two of them, because apps that share a provider name cannot be
+      # installed together. The emulator runs both after the UI tests.
+      - name: Build two game APKs with mindstone build
         run: |
           cmake -S . -B build-host -DMINDSTONE_WINDOW=OFF
           cmake --build build-host -j4 --target mindstone
-          build-host/mindstone build tests/bundle/main.ss --name "Teste Android" \
-            --runtime android/app/build/outputs/apk/debug/app-debug.apk -o game.apk
+          runtime=android/app/build/outputs/apk/debug/app-debug.apk
+          build-host/mindstone build tests/bundle/main.ss --name "Teste Android" --runtime $runtime -o game.apk
+          build-host/mindstone build tests/bundle/main.ss --name "Outro jogo" --runtime $runtime -o game2.apk
           build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)"
-          "${build_tools}apksigner" verify --verbose --min-sdk-version 24 game.apk
-          "${build_tools}aapt2" dump badging game.apk | head -n 5
+          for apk in game.apk game2.apk; do
+            "${build_tools}apksigner" verify --verbose --min-sdk-version 24 $apk
+            "${build_tools}aapt2" dump badging $apk | head -n 5
+          done
 
       # The runner's cmdline-tools are older than its SDK and warn "SDK XML
       # versions up to 3" on every sdkmanager call the emulator action makes.
@@ -184,7 +188,7 @@ jobs:
           working-directory: android
           # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
           # on the emulator after the tests.
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game.apk io.github.mindstone.game.teste_android ../game-apk || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android ../game2.apk io.github.mindstone.game.outro_jogo || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
 
       - name: Run the UI tests (second attempt, emulator did not start)
         if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') == ''
@@ -199,7 +203,7 @@ jobs:
           working-directory: android
           # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
           # on the emulator after the tests.
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game.apk io.github.mindstone.game.teste_android ../game-apk || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android ../game2.apk io.github.mindstone.game.outro_jogo || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
 
       - name: Fail if the UI tests failed
         if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') != ''

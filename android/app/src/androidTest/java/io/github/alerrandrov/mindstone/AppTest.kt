@@ -35,24 +35,6 @@ class AppTest : UiTest() {
     // --------------------------------------------------------------- tests
 
     @Test
-    fun listShowsExamplesAndCreatesAScript() {
-        launch(MainActivity::class.java)
-        find(By.text("hello.ss"), "exemplo hello.ss")
-        find(By.text("snake.ss"), "exemplo snake.ss")
-        shot("01-lista")
-
-        find(action("Novo"), "botão Novo").click()
-        find(By.text("Novo script"), "diálogo de novo script")
-        shot("02-novo-script")
-        find(By.res("android:id/button1"), "botão OK").click()
-
-        find(By.textStartsWith("✓"), "editor sem erros")
-        val editor = find(By.clazz(EditText::class.java), "editor")
-        assertTrue("template missing: ${editor.text}", editor.text.contains("Olá, mundo"))
-        shot("03-editor-novo")
-    }
-
-    @Test
     fun editorReportsErrorsAndUndoes() {
         writeScript("teste", "var x = 1\n>`0,0,@x@\n")
         launch(ProjectActivity::class.java, "project" to "Teste", "file" to "teste.ss")

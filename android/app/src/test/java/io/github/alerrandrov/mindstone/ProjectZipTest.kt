@@ -71,6 +71,17 @@ class ProjectZipTest {
         assertFalse(File(import(export(p)).saves, "main.ss.txt").exists())
     }
 
+    /** Saves of a project removed with rm in the terminal are not the new one's. */
+    @Test
+    fun anImportedProjectStartsWithoutSaves() {
+        val old = store.create("A", "")
+        old.saves.mkdirs()
+        File(old.saves, "main.ss.txt").writeText("velho")
+        val zip = export(old)
+        old.dir.deleteRecursively()
+        assertFalse(import(zip).saves.exists())
+    }
+
     @Test
     fun importNeverOverwrites() {
         val p = store.create("Cripta", "original")

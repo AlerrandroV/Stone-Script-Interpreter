@@ -2,7 +2,9 @@ package io.github.alerrandrov.mindstone
 
 import android.content.Context
 import android.util.Log
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 
 /** The projects of the app, in files/projects; [files] is the app's private folder. */
 class ProjectStore(val files: File) {
@@ -70,6 +72,27 @@ class ProjectStore(val files: File) {
     fun delete(project: Project) {
         deleteTree(project.dir)
         deleteTree(project.saves)
+    }
+
+    /** A project whose main script is this file, which may come from anywhere. */
+    fun importScript(fileName: String, input: InputStream): Project {
+        val limit = 1_048_576
+        val bytes = input.buffered().use { source ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (out.size() <= limit) {
+                val n = source.read(buffer)
+                if (n < 0) break
+                out.write(buffer, 0, n)
+            }
+            out.toByteArray()
+        }
+        val ext = fileName.substringAfterLast('.', "")
+        val text = bytes.decodeToString()
+        if (Project.isLua(fileName) || bytes.size > limit || !text.encodeToByteArray().contentEquals(bytes) || '\u0000' in text) {
+            throw ProjectException("\"$fileName\" não é um script StoneScript nem um projeto em .zip")
+        }
+        return create(uniqueName(Names.sanitizeProject(fileName.removeSuffix(".$ext"))), text)
     }
 
     /** Makes a project of a folder that is elsewhere in the app, moving it; numbers the name if taken. */

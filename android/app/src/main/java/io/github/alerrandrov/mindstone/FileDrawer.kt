@@ -1,6 +1,5 @@
 package io.github.alerrandrov.mindstone
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -34,7 +33,7 @@ class FileDrawer(
     private val adapter = Adapter()
     private var rows: List<Row> = emptyList()
     private var main: String? = null
-    private val prefs = activity.getSharedPreferences("folders", Context.MODE_PRIVATE)
+    private val prefs = ScreenMemory.folders(activity)
     private val expanded = prefs.getStringSet(project.name, emptySet()).orEmpty().toMutableSet()
 
     // The system's file screens may outlive this one: remember what was asked.

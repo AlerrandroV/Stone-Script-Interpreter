@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">MindStone</string>
 
-    <string name="action_new">Novo</string>
     <string name="action_import">Importar</string>
     <string name="action_about">Sobre</string>
     <string name="action_run">Rodar</string>
@@ -16,9 +15,6 @@
     <string name="action_save">Salvar</string>
     <string name="action_errors">Erros</string>
     <string name="action_console">Console</string>
-    <string name="action_new_lua">Novo módulo Lua</string>
-    <string name="dialog_new_lua_title">Novo módulo Lua</string>
-    <string name="lua_not_runnable">Um módulo Lua não roda sozinho: use-o num script com lua.Import(\"%1$s\")</string>
     <string name="action_terminal">Terminal</string>
     <string name="tools_title">Ferramentas</string>
     <string name="tab_console">Console</string>
@@ -26,22 +22,15 @@
     <string name="key_clear">Limpar</string>
     <string name="back">Voltar</string>
 
-    <string name="empty_list">Nenhum script ainda.\nToque em Novo para começar.</string>
-    <string name="dialog_new_title">Novo script</string>
-    <string name="dialog_rename_title">Renomear</string>
-    <string name="name_rules">Use letras, números e _ (assim o nome pode ser usado em import).</string>
-    <string name="name_invalid">Nome inválido</string>
-    <string name="name_taken">Já existe um script com esse nome</string>
     <string name="confirm_delete">Apagar %1$s? Isso não pode ser desfeito.</string>
     <string name="exported">Cópia salva</string>
     <string name="saved">Salvo</string>
     <string name="io_error">Erro: %1$s</string>
-    <string name="about_text">Versão %1$s\n\nEditor e interpretador de StoneScript.\n\nProjeto de fã, sem vínculo com a Martian Rex.\n\ngithub.com/AlerrandroV/Stone-Script-Interpreter</string>
+    <string name="about_text">Versão %1$s\n\nEditor e interpretador de StoneScript.\n\nOs projetos ficam só neste aparelho: desinstalar o app apaga todos. Exporte em .zip os que quiser guardar.\n\nProjeto de fã, sem vínculo com a Martian Rex.\n\ngithub.com/AlerrandroV/Stone-Script-Interpreter</string>
 
     <string name="status_ok">✓ Sem erros · Linha %1$d, coluna %2$d</string>
     <string name="status_error">Linha %1$d: %2$s</string>
     <string name="status_error_more">Linha %1$d: %2$s (+%3$d)</string>
-    <string name="script_info">%1$s · %2$s</string>
     <string name="no_errors">Nenhum erro</string>
     <string name="fix_errors_first">Corrija os erros antes de rodar. Linha %1$d: %2$s</string>
     <string name="action_run_file">Rodar este arquivo</string>
@@ -78,5 +67,19 @@
     <string name="folder_item">Pasta %1$s</string>
     <string name="file_item">Arquivo %1$s</string>
     <string name="main_item">Arquivo principal %1$s</string>
+    <string name="projects">Projetos</string>
+    <string name="action_new_project">Novo projeto</string>
+    <string name="action_import_project">Importar projeto</string>
+    <string name="action_export_zip">Exportar .zip</string>
+    <string name="action_export_project">Exportar projeto (.zip)</string>
+    <string name="project_name">Nome do projeto</string>
+    <string name="project_exported">Projeto exportado. Guarde o arquivo: desinstalar o app apaga os projetos.</string>
+    <string name="confirm_delete_project">Apagar %1$s? Os arquivos e os dados salvos do jogo vão junto. Isso não pode ser desfeito.</string>
+    <string name="no_projects">Nenhum projeto ainda.\nCrie um ou importe um .zip ou um script.</string>
+    <plurals name="project_info">
+        <item quantity="one">%1$d arquivo · %2$s</item>
+        <item quantity="many">%1$d arquivos · %2$s</item>
+        <item quantity="other">%1$d arquivos · %2$s</item>
+    </plurals>
     <string name="cannot_run">Não foi possível rodar</string>
 </resources>

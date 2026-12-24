@@ -72,7 +72,7 @@ class ToolsActivity : IdeActivity() {
         setContentView(root)
         fitSystemBars(root, withIme = true)
 
-        val project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore(filesDir).get(it) }
+        val project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore.open(this).get(it) }
         toolbar.subtitle = project?.name
         ConsoleSession.ensure(this, project)
         ShellSession.ensure(this, project)

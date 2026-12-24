@@ -1,102 +1,126 @@
 package io.github.alerrandrov.mindstone
 
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
-import android.text.format.DateFormat
-import android.text.format.Formatter
+import android.text.format.DateUtils
 import android.view.Gravity
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.BaseAdapter
-import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.TextView
-import android.widget.Toast
-import java.io.File
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.VisibleForTesting
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import kotlin.concurrent.thread
+import com.google.android.material.R as MaterialR
 
-/** The script list: create, import, open, run, rename, export, delete. */
+/** The projects: create, import, open, run, rename, duplicate, export, delete. */
 class MainActivity : IdeActivity() {
-    private lateinit var store: ScriptStore
-    private lateinit var adapter: ScriptAdapter
-    private var exportName: String? = null
+    private class Item(val project: Project, val files: Int, val modified: Long)
+
+    private lateinit var store: ProjectStore
+    private lateinit var exporter: ProjectExporter
+    private lateinit var empty: View
+    private val adapter = Adapter()
+    private var items: List<Item> = emptyList()
+    private var loading = 0
+
+    private val pickImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importFrom(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // An app made with `mindstone build` is just the game: no editor.
+        // An app made with `mindstone build` is just the game: no projects.
         if (GameActivity.hasBundledGame(this)) {
             startActivity(Intent(this, GameActivity::class.java).putExtra(GameActivity.EXTRA_BUNDLED, true))
             finish()
             return
         }
-        store = ScriptStore(this)
-        store.installExamples()
+        store = ProjectStore.open(this)
+        exporter = ProjectExporter(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
+            setBackgroundColor(themeColor(MaterialR.attr.colorSurface))
         }
-        val toolbar = makeToolbar(getString(R.string.app_name))
-        toolbar.menu.add(0, MENU_NEW, 0, R.string.action_new).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        toolbar.menu.add(0, MENU_IMPORT, 1, R.string.action_import).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-        toolbar.menu.add(0, MENU_NEW_LUA, 2, R.string.action_new_lua)
+        val toolbar = makeToolbar(getString(R.string.projects))
+        toolbar.menu.add(0, MENU_IMPORT, 0, R.string.action_import_project)
+        toolbar.menu.add(0, MENU_TERMINAL, 1, R.string.action_terminal)
         toolbar.menu.add(0, MENU_CONSOLE, 2, R.string.action_console)
-        toolbar.menu.add(0, MENU_TERMINAL, 3, R.string.action_terminal)
-        toolbar.menu.add(0, MENU_ABOUT, 4, R.string.action_about)
+        toolbar.menu.add(0, MENU_ABOUT, 3, R.string.action_about)
         toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
         root.addView(toolbar)
 
-        val list = ListView(this).apply {
-            divider = null
-            setPadding(0, dp(4), 0, dp(4))
+        val list = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = this@MainActivity.adapter
+            setPadding(dp(16), dp(8), dp(16), dp(96))  // the last card stays clear of the button
             clipToPadding = false
         }
-        adapter = ScriptAdapter()
-        list.adapter = adapter
-        val empty = TextView(this).apply {
-            setText(R.string.empty_list)
-            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
-            gravity = Gravity.CENTER
-            setPadding(dp(32), dp(32), dp(32), dp(32))
+        empty = emptyView()
+        val create = ExtendedFloatingActionButton(this).apply {
+            setText(R.string.action_new_project)
+            setIconResource(R.drawable.ic_add)
+            setOnClickListener { newProject() }
         }
-        val frame = android.widget.FrameLayout(this)
+        val frame = FrameLayout(this)
         frame.addView(list)
         frame.addView(empty)
-        list.emptyView = empty
+        frame.addView(create, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END,
+        ).apply { setMargins(dp(16), dp(16), dp(16), dp(16)) })
         root.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        list.setOnItemClickListener { _, _, position, _ -> openEditor(adapter.getItem(position).name) }
-        list.setOnItemLongClickListener { _, _, position, _ ->
-            showActions(adapter.getItem(position).name)
-            true
-        }
         setContentView(root)
         fitSystemBars(root, withIme = false)
     }
 
+    private fun emptyView() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(dp(32), dp(32), dp(32), dp(96))
+        visibility = View.GONE
+        addView(TextView(context).apply {
+            setText(R.string.no_projects)
+            setTextColor(themeColor(MaterialR.attr.colorOnSurfaceVariant))
+            gravity = Gravity.CENTER
+        })
+        addView(MaterialButton(context, null, MaterialR.attr.materialButtonOutlinedStyle).apply {
+            setText(R.string.action_import)
+            setOnClickListener { pickImport() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+    }
+
     override fun onResume() {
         super.onResume()
-        if (isFinishing) return
-        adapter.refresh()
+        if (!isFinishing) refresh()
+    }
+
+    /** Reads the projects off the main thread: they may have thousands of files. */
+    private fun refresh() {
+        val turn = ++loading
+        thread(name = "mindstone-list") {
+            val list = store.list().map { Item(it, it.fileCount(), it.lastModified()) }
+            runOnUiThread {
+                if (turn != loading) return@runOnUiThread
+                items = list
+                empty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+                @Suppress("NotifyDataSetChanged")
+                adapter.notifyDataSetChanged()
+            }
+        }
     }
 
     private fun onMenu(id: Int): Boolean {
         when (id) {
-            MENU_NEW -> askName(getString(R.string.dialog_new_title), store.uniqueBase("jogo")) { base ->
-                store.create(base, Templates.GAME)
-                openEditor("$base.ss")
-            }
-            MENU_NEW_LUA -> askName(getString(R.string.dialog_new_lua_title), store.uniqueBase("modulo")) { base ->
-                store.create(base, Templates.lua("$base.lua"), "lua")
-                openEditor("$base.lua")
-            }
-            MENU_IMPORT -> pickImport.launch(arrayOf("*/*"))
+            MENU_IMPORT -> pickImport()
             MENU_ABOUT -> showAbout()
             MENU_CONSOLE -> ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE, null)
             MENU_TERMINAL -> ToolsActivity.open(this, ToolsActivity.TAB_TERMINAL, null)
@@ -105,92 +129,37 @@ class MainActivity : IdeActivity() {
         return true
     }
 
-    private fun openEditor(name: String) {
-        startActivity(Intent(this, EditorActivity::class.java).putExtra(EditorActivity.EXTRA_NAME, name))
-    }
+    private fun pickImport() = pickImport.launch(arrayOf("*/*"))
 
-    private fun showActions(name: String) {
-        val labels = arrayOf(
-            getString(R.string.action_run),
-            getString(R.string.action_rename),
-            getString(R.string.action_duplicate),
-            getString(R.string.action_export),
-            getString(R.string.action_share),
-            getString(R.string.action_delete),
+    private fun newProject() =
+        askName(getString(R.string.action_new_project), store.uniqueName("Meu jogo"), getString(R.string.project_name)) { name ->
+            ProjectActivity.open(this, store.create(name, Templates.GAME).name)
+        }
+
+    private fun showActions(project: Project) {
+        val actions = listOf<Pair<Int, () -> Unit>>(
+            R.string.action_run to { withMain(project) { GameActivity.runFile(this, project.file(it)) } },
+            R.string.action_rename to { rename(project) },
+            R.string.action_duplicate to { inBackground({ store.duplicate(project) }) { refresh() } },
+            R.string.action_export_zip to { exporter.start(project) },
+            R.string.action_delete to { delete(project) },
         )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(name)
-            .setItems(labels) { _, which ->
-                when (which) {
-                    0 -> if (ScriptStore.isLua(name)) {
-                        Toast.makeText(this, getString(R.string.lua_not_runnable, ScriptStore.baseName(name)), Toast.LENGTH_LONG).show()
-                    } else {
-                        startActivity(Intent(this, GameActivity::class.java).putExtra(GameActivity.EXTRA_NAME, name))
-                    }
-                    1 -> askName(getString(R.string.dialog_rename_title), ScriptStore.baseName(name)) { base ->
-                        store.rename(name, base)
-                        adapter.refresh()
-                    }
-                    2 -> {
-                        store.duplicate(name)
-                        adapter.refresh()
-                    }
-                    3 -> {
-                        exportName = name
-                        pickExport.launch(name)
-                    }
-                    4 -> {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_SUBJECT, name)
-                            .putExtra(Intent.EXTRA_TEXT, store.read(name))
-                        startActivity(Intent.createChooser(send, getString(R.string.action_share)))
-                    }
-                    5 -> MaterialAlertDialogBuilder(this)
-                        .setMessage(getString(R.string.confirm_delete, name))
-                        .setPositiveButton(R.string.action_delete) { _, _ ->
-                            store.delete(name)
-                            adapter.refresh()
-                        }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
-                }
-            }
-            .show()
+        choose(project.name, actions.map { getString(it.first) }) { actions[it].second() }
     }
 
-    /** Asks for a script name and validates it before calling [onOk]. */
-    private fun askName(title: String, initial: String, onOk: (String) -> Unit) {
-        val input = EditText(this).apply {
-            setText(initial)
-            setSingleLine()
-            selectAll()
+    private fun rename(project: Project) =
+        askName(getString(R.string.action_rename), project.name, getString(R.string.project_name)) { name ->
+            ScreenMemory.renamed(this, project.name, store.rename(project, name).name)
+            refresh()
         }
-        val box = LinearLayout(this).apply {
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(title)
-            .setMessage(R.string.name_rules)
-            .setView(box)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val base = input.text.toString().trim().removeSuffix(".ss").removeSuffix(".lua")
-                when {
-                    !ScriptStore.isValidBase(base) -> input.error = getString(R.string.name_invalid)
-                    base != initial && store.exists(base) -> input.error = getString(R.string.name_taken)
-                    else -> {
-                        dialog.dismiss()
-                        onOk(base)
-                    }
-                }
+
+    private fun delete(project: Project) =
+        confirm(getString(R.string.confirm_delete_project, project.name), getString(R.string.action_delete)) {
+            inBackground({ store.delete(project) }) {
+                ScreenMemory.deleted(this, project.name)
+                refresh()
             }
         }
-        dialog.show()
-    }
 
     private fun showAbout() {
         val version = packageManager.getPackageInfo(packageName, 0).versionName
@@ -201,80 +170,57 @@ class MainActivity : IdeActivity() {
             .show()
     }
 
-    private val pickImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) reportingErrors { importFrom(uri) }
+    /** A project's zip, or a single script, which becomes a project's main file. */
+    @VisibleForTesting
+    fun importFrom(uri: Uri) = inBackground({
+        val name = displayName(uri, uri.lastPathSegment ?: "importado.ss")
+        val input = contentResolver.openInputStream(uri) ?: throw ProjectException(getString(R.string.cannot_read))
+        input.use { if (name.endsWith(".zip", ignoreCase = true)) ProjectZip.import(store, it, name) else store.importScript(name, it) }
+    }) { project ->
+        refresh()
+        ProjectActivity.open(this, project.name)
     }
 
-    private val pickExport = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        val name = exportName
-        if (uri != null && name != null) reportingErrors {
-            contentResolver.openOutputStream(uri)?.use { it.write(store.read(name).toByteArray()) }
-            Toast.makeText(this, R.string.exported, Toast.LENGTH_SHORT).show()
-        }
-    }
+    private inner class Holder(val card: MaterialCardView) : RecyclerView.ViewHolder(card) {
+        val name = TextView(card.context)
+        val info = TextView(card.context)
 
-    private fun reportingErrors(work: () -> Unit) {
-        try {
-            work()
-        } catch (e: Exception) {
-            Toast.makeText(this, getString(R.string.io_error, e.message ?: ""), Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun importFrom(uri: Uri) {
-        var displayName = "importado.ss"
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0)?.let { displayName = it }
-        }
-        val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return
-        val base = store.uniqueBase(ScriptStore.sanitize(displayName))
-        val extension = if (ScriptStore.isLua(displayName)) "lua" else "ss"
-        store.create(base, text, extension)
-        adapter.refresh()
-        openEditor("$base.$extension")
-    }
-
-    private inner class ScriptAdapter : BaseAdapter() {
-        private var files: List<File> = emptyList()
-
-        fun refresh() {
-            files = store.list()
-            notifyDataSetChanged()
-        }
-
-        override fun getCount() = files.size
-        override fun getItem(position: Int) = files[position]
-        override fun getItemId(position: Int) = position.toLong()
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val row = (convertView as? LinearLayout) ?: LinearLayout(this@MainActivity).apply {
+        init {
+            card.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { setMargins(0, dp(4), 0, dp(4)) }
+            val box = LinearLayout(card.context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(12), dp(20), dp(12))
-                addView(TextView(context).apply {
-                    textSize = 17f
-                    setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface))
-                    typeface = android.graphics.Typeface.MONOSPACE
-                })
-                addView(TextView(context).apply {
-                    textSize = 13f
-                    setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
-                })
+                setPadding(dp(16), dp(16), dp(16), dp(16))
             }
-            val f = files[position]
-            (row.getChildAt(0) as TextView).text = f.name
-            val date = DateFormat.getMediumDateFormat(this@MainActivity).format(f.lastModified())
-            (row.getChildAt(1) as TextView).text =
-                getString(R.string.script_info, Formatter.formatShortFileSize(this@MainActivity, f.length()), date)
-            return row
+            name.setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
+            info.setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
+            info.setTextColor(themeColor(MaterialR.attr.colorOnSurfaceVariant))
+            box.addView(name)
+            box.addView(info)
+            card.addView(box)
         }
     }
 
-    companion object {
-        private const val MENU_NEW = 1
-        private const val MENU_IMPORT = 2
-        private const val MENU_ABOUT = 3
-        private const val MENU_CONSOLE = 4
-        private const val MENU_TERMINAL = 5
-        private const val MENU_NEW_LUA = 6
+    private inner class Adapter : RecyclerView.Adapter<Holder>() {
+        override fun getItemCount() = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            Holder(MaterialCardView(parent.context, null, MaterialR.attr.materialCardViewFilledStyle))
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val item = items[position]
+            holder.name.text = item.project.name
+            val day = DateUtils.getRelativeTimeSpanString(item.modified, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS)
+            holder.info.text = resources.getQuantityString(R.plurals.project_info, item.files, item.files, day)
+            holder.card.setOnClickListener { ProjectActivity.open(this@MainActivity, item.project.name) }
+            holder.card.setOnLongClickListener { showActions(item.project); true }
+        }
+    }
+
+    private companion object {
+        const val MENU_IMPORT = 1
+        const val MENU_ABOUT = 2
+        const val MENU_CONSOLE = 3
+        const val MENU_TERMINAL = 4
     }
 }

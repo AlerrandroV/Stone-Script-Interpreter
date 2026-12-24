@@ -26,6 +26,7 @@ class ProjectActivity : IdeActivity() {
     private lateinit var project: Project
     private lateinit var tabs: EditorTabs
     private lateinit var drawer: FileDrawer
+    private lateinit var exporter: ProjectExporter
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var toolbar: MaterialToolbar
     private lateinit var status: TextView
@@ -36,7 +37,7 @@ class ProjectActivity : IdeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore(filesDir).get(it) } ?: run {
+        project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore.open(this).get(it) } ?: run {
             finish()
             return
         }
@@ -59,6 +60,7 @@ class ProjectActivity : IdeActivity() {
             add(0, MENU_SHARE, 6, R.string.action_share)
             add(0, MENU_CONSOLE, 7, R.string.action_console)
             add(0, MENU_TERMINAL, 8, R.string.action_terminal)
+            add(0, MENU_EXPORT, 9, R.string.action_export_project)
         }
         toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
         toolbar.setNavigationIcon(R.drawable.ic_menu)
@@ -97,6 +99,7 @@ class ProjectActivity : IdeActivity() {
         }
         root.addView(status)
 
+        exporter = ProjectExporter(this)
         drawer = FileDrawer(this, project, tabs)
         drawer.onOpened = { drawerLayout.closeDrawer(GravityCompat.START) }
         drawerLayout = DrawerLayout(this)
@@ -199,6 +202,7 @@ class ProjectActivity : IdeActivity() {
             MENU_CONSOLE -> openTools(ToolsActivity.TAB_CONSOLE)
             MENU_TERMINAL -> openTools(ToolsActivity.TAB_TERMINAL)
             MENU_SHARE -> shareText()
+            MENU_EXPORT -> if (tabs.saveAll()) exporter.start(project)
             else -> return false
         }
         return true
@@ -219,14 +223,7 @@ class ProjectActivity : IdeActivity() {
     /** Runs the project's main script, whichever file is open. */
     private fun runProject() {
         if (!tabs.saveAll()) return
-        val main = project.main()
-        if (main != null) return run(main)
-        val scripts = project.mainCandidates()
-        if (scripts.isEmpty()) return toast(getString(R.string.no_script_to_run))
-        choose(getString(R.string.choose_main), scripts) { which ->
-            project.setMain(scripts[which])
-            run(scripts[which])
-        }
+        withMain(project) { run(it) }
     }
 
     /** Runs [rel] unless it, or the open file, has syntax errors: then goes to the first one. */
@@ -327,6 +324,7 @@ class ProjectActivity : IdeActivity() {
         private const val MENU_CONSOLE = 7
         private const val MENU_TERMINAL = 8
         private const val MENU_RUN_FILE = 9
+        private const val MENU_EXPORT = 10
 
         /** Opens a project, and a file of it; a project screen that is already open is used again. */
         fun open(context: Context, project: String, rel: String? = null, line: Int = 0) {

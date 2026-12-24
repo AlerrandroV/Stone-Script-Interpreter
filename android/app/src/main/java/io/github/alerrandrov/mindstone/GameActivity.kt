@@ -40,15 +40,15 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val store = ScriptStore(this)
+        val storage = java.io.File(filesDir, "storage").path  // of games outside a project
         val path = intent.getStringExtra(EXTRA_PATH)
         if (intent.getBooleanExtra(EXTRA_BUNDLED, false)) {
             val game = assets.open(BUNDLED_GAME).use { it.readBytes() }
-            handle = NativeEngine.createBundle(game, store.storageDir.path)
+            handle = NativeEngine.createBundle(game, storage)
         } else if (path != null) {
             val file = java.io.File(path)
             runName = file.name
-            val projects = ProjectStore(filesDir)
+            val projects = ProjectStore.open(this)
             val project = projects.projectOf(file)
             // In a project, imports and saves are the project's; elsewhere, imports come from the file's folder.
             handle = if (project != null) {
@@ -57,17 +57,12 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
                 val script = project.file(project.relative(file)!!).path
                 NativeEngine.create(script, dir, project.saves.path, dir, projects.globalPackages.path)
             } else {
-                NativeEngine.create(file.path, file.parent ?: store.dir.path, store.storageDir.path, null,
-                    store.globalPackages.path)
+                NativeEngine.create(file.path, file.absoluteFile.parent ?: "/", storage, null,
+                    projects.globalPackages.path)
             }
         } else {
-            val name = intent.getStringExtra(EXTRA_NAME) ?: run {
-                finish()
-                return
-            }
-            runName = name
-            handle = NativeEngine.create(store.file(name).path, store.dir.path, store.storageDir.path, null,
-                store.globalPackages.path)
+            finish()
+            return
         }
         val loadErrors = parseDiagnostics(NativeEngine.loadErrors(handle))
         if (loadErrors.isNotEmpty()) {
@@ -270,7 +265,6 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     companion object {
-        const val EXTRA_NAME = "name"
         const val EXTRA_BUNDLED = "bundled"
         const val EXTRA_PATH = "path"
 

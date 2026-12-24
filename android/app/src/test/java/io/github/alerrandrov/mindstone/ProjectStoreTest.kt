@@ -211,4 +211,18 @@ class ProjectStoreTest {
         }
         assertEquals(listOf("b", "a", "c"), store.list().map { it.name })
     }
+
+    @Test
+    fun aLooseScriptBecomesAProject() {
+        val store = ProjectStore(tmp.root)
+        val p = store.importScript("Ação legal.ss", ">olá".byteInputStream())
+        assertEquals("Ação legal", p.name)
+        assertEquals("main.ss", p.main())
+        assertEquals(">olá", p.read("main.ss"))
+        assertEquals("Ação legal 2", store.importScript("Ação legal.txt", "".byteInputStream()).name)
+        for ((name, bytes) in listOf("a.png" to byteArrayOf(-1, 0, 5), "m.lua" to byteArrayOf(), "g.ss" to ByteArray(1_048_577) { 65 })) {
+            assertThrows(ProjectException::class.java) { store.importScript(name, bytes.inputStream()) }
+        }
+        assertEquals(2, store.list().size)
+    }
 }

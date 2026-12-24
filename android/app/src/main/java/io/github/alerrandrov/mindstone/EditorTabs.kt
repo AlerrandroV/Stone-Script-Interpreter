@@ -1,6 +1,5 @@
 package io.github.alerrandrov.mindstone
 
-import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -50,7 +49,7 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
 
     /** Opens the files of the last time, or the main script. */
     fun restore() {
-        val saved = prefs(activity).getString(project.name, "").orEmpty().lines()
+        val saved = ScreenMemory.tabs(activity).getString(project.name, "").orEmpty().lines()
         val files = saved.drop(1).filter { it.isNotEmpty() && project.file(it).isFile }
         files.forEach { open(it) }
         val active = saved.firstOrNull()?.takeIf { it in files } ?: project.main().takeIf { files.isEmpty() }
@@ -238,10 +237,6 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
         bar.visibility = if (tabs.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun remember() = prefs(activity).edit()
+    private fun remember() = ScreenMemory.tabs(activity).edit()
         .putString(project.name, (listOf(current?.rel ?: "") + tabs.map { it.rel }).joinToString("\n")).apply()
-
-    companion object {
-        private fun prefs(context: Context) = context.getSharedPreferences("tabs", Context.MODE_PRIVATE)
-    }
 }

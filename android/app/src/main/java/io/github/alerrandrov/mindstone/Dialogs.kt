@@ -54,6 +54,19 @@ fun Activity.askName(title: String, initial: String, hint: String, onOk: (String
     dialog.show()
 }
 
+/** Calls [run] with the project's main script, asking which one it is the first time. */
+fun Activity.withMain(project: Project, run: (String) -> Unit) {
+    project.main()?.let { return run(it) }
+    val scripts = project.mainCandidates()
+    if (scripts.isEmpty()) return toast(getString(R.string.no_script_to_run))
+    choose(getString(R.string.choose_main), scripts) { which ->
+        reporting {
+            project.setMain(scripts[which])
+            run(scripts[which])
+        }
+    }
+}
+
 fun Activity.confirm(message: String, action: String, onYes: () -> Unit) {
     MaterialAlertDialogBuilder(this)
         .setMessage(message)

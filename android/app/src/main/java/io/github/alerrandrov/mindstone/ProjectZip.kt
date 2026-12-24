@@ -44,7 +44,7 @@ object ProjectZip {
             // One folder at the top is the project; loose files are, too.
             val only = top.singleOrNull()?.takeIf { it.isDirectory }
             val name = only?.name ?: fileName.removeSuffix(".zip").removeSuffix(".ZIP")
-            return store.adopt(only ?: content, Names.sanitizeProject(name))
+            return store.adopt(only ?: content, Names.sanitizeProject(name)).also { deleteTree(it.saves) }
         } catch (e: IOException) {
             throw ProjectException("Não foi possível ler o zip: ${e.message}")
         } catch (e: IllegalArgumentException) {

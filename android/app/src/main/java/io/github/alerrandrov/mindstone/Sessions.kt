@@ -36,7 +36,7 @@ object ConsoleSession {
     }
 
     private fun create(context: Context) {
-        val store = ProjectStore(context.filesDir)
+        val store = ProjectStore.open(context)
         val p = project
         handle = NativeEngine.replCreate(folder(store).path, (p?.saves ?: File(store.files, "storage")).path,
             p?.dir?.path, store.globalPackages.path)
@@ -60,7 +60,7 @@ object ConsoleSession {
             ".clear" -> transcript.clear()
             ".quit" -> restart(activity, "console reiniciado")
             ".run" -> {
-                val dir = folder(ProjectStore(activity.filesDir))
+                val dir = folder(ProjectStore.open(activity))
                 val file = if (r[2].isEmpty()) null else File(r[2]).let { if (it.isAbsolute) it else File(dir, r[2]) }
                 if (file == null || !file.isFile) {
                     transcript.append(Transcript.red("arquivo não encontrado: ${r[2]}") + "\n")
@@ -147,7 +147,7 @@ object ShellSession {
     }
 
     private fun folder(context: Context): File =
-        project?.dir ?: ProjectStore(context.filesDir).root.apply { mkdirs() }
+        project?.dir ?: ProjectStore.open(context).root.apply { mkdirs() }
 
     private fun start(context: Context, dir: File) {
         val pb = ProcessBuilder("/system/bin/sh").directory(if (dir.isDirectory) dir else context.filesDir)
@@ -376,7 +376,7 @@ object ShellSession {
                 diags.forEach { out(Transcript.red("${f.name}:${it.line}:${it.col}: ${it.message}")) }
             }
             "edit" -> needFile()?.let { f ->
-                val p = ProjectStore(activity.filesDir).projectOf(f)
+                val p = ProjectStore.open(activity).projectOf(f)
                 val rel = p?.relative(f)
                 when {
                     p == null || rel == null ->
