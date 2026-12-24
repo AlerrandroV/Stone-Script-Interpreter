@@ -110,9 +110,10 @@ class ProjectListTest : UiTest() {
         hold("Dois", "Apagar")
         find(By.textContains("dados salvos"), "aviso dos dados salvos")
         find(By.res("android:id/button1"), "Apagar").click()
-        assertTrue(device.wait(Until.gone(By.text("Dois")), TIMEOUT))
-        assertFalse(File(context.filesDir, "saves/Dois").exists())
+        // The question hides the list, so a missing name alone does not mean deleted.
+        waitFor("dados apagados") { !File(context.filesDir, "saves/Dois").exists() }
         find(By.text("Dois 2"), "a cópia continua")
+        assertTrue(device.wait(Until.gone(By.text("Dois")), TIMEOUT))
     }
 
     @Test

@@ -117,9 +117,11 @@ class DrawerTest : UiTest() {
         pick("Apagar")
         find(By.textContains("Apagar a.ss?"), "confirmação")
         find(By.res("android:id/button1"), "Apagar").click()
+        // The question hides the drawer, so a missing row alone does not mean deleted.
+        waitFor("arquivo apagado") { !p.file("a.ss").exists() }
+        assertTrue(device.wait(Until.gone(By.res("android:id/button1")), TIMEOUT))
         assertTrue(device.wait(Until.gone(By.desc("Arquivo a.ss")), TIMEOUT))
-        assertFalse(p.file("a.ss").exists())
-        assertFalse("the tab must close", device.hasObject(By.text("a.ss")))
+        assertTrue("the tab must close", device.wait(Until.gone(By.text("a.ss")), TIMEOUT))
     }
 
     @Test
