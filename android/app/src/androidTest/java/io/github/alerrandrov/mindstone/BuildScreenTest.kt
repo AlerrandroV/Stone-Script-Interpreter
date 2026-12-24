@@ -1,5 +1,10 @@
 package io.github.alerrandrov.mindstone
 
+import androidx.core.graphics.ColorUtils
+import com.google.android.material.card.MaterialCardView
+import android.widget.TextView
+import android.view.ViewGroup
+import android.view.View
 import android.content.Intent
 import android.net.Uri
 import android.widget.EditText
@@ -114,8 +119,9 @@ class BuildScreenTest : UiTest() {
         waitFor("editor") { frontActivity() is ProjectActivity }
         find(By.text("util.ss"), "aba do arquivo com erro")
         waitFor("cursor na linha 3") {
+            val screen = frontActivity()
             var line = 0
-            instrumentation.runOnMainSync { line = (frontActivity()?.currentFocus as? CodeEditor)?.cursorLine ?: 0 }
+            instrumentation.runOnMainSync { line = (screen?.currentFocus as? CodeEditor)?.cursorLine ?: 0 }
             line == 3
         }
     }
@@ -207,6 +213,17 @@ class BuildScreenTest : UiTest() {
         open(p)
         build("chave que não está neste celular")
         shot("76-falta-a-chave")
+        onScreen {
+            fun texts(v: View): List<TextView> =
+                if (v is ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) } else listOfNotNull(v as? TextView)
+            fun card(v: View): MaterialCardView? =
+                v as? MaterialCardView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { card(g.getChildAt(it)) } }
+            val box = card(window.decorView)!!
+            for (t in texts(box)) {
+                val contrast = ColorUtils.calculateContrast(t.currentTextColor, box.cardBackgroundColor.defaultColor)
+                assertTrue("\"${t.text}\" is hard to read: $contrast", contrast >= 4.5)
+            }
+        }
         assertFalse(keys.exists)
         reach(action("Restaurar cópia"), "Restaurar", "restaurar")
         press("Criar outra chave")
@@ -241,6 +258,8 @@ class BuildScreenTest : UiTest() {
             .putExtra("project", "P").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
         find(field("1.1"), "versão nova")
         device.pressBack()
+        // Before Android 11 the keyboard may be open, and the first one closes it.
+        if (!device.wait(Until.gone(By.text("Gerar jogo: P")), 2_000)) device.pressBack()
         waitFor("saiu") { frontActivity() !is BuildActivity }
         assertEquals("1.1", p.gameInfo().version)
         assertEquals("Outro", p.gameInfo().name)

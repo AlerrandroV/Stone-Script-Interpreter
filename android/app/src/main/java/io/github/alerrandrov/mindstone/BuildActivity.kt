@@ -347,7 +347,11 @@ class BuildActivity : IdeActivity() {
                 setPadding(0, 0, 0, dp(8))
             })
             // One below the other: three of them do not fit side by side with large text.
-            for ((label, action) in actions) addView(textButton(label, action), wide())
+            for ((label, action) in actions) {
+                addView(textButton(label, action).apply {
+                    if (error) setTextColor(themeColor(MaterialR.attr.colorOnErrorContainer))
+                }, wide())
+            }
         }
         results.addView(MaterialCardView(this, null, MaterialR.attr.materialCardViewFilledStyle).apply {
             if (error) setCardBackgroundColor(themeColor(MaterialR.attr.colorErrorContainer))
