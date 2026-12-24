@@ -91,10 +91,81 @@ void angles() {
     CHECK(near(num("math.DeltaAngle(0, math.pi)"), 3.14159265358979323846));
 }
 
+void vectors() {
+    CHECK_EQ(show("math.Add([1, 2], [3, 4])"), "[4, 6]");
+    CHECK_EQ(show("math.Sub([1, 2], [3, 4])"), "[-2, -2]");
+    CHECK_EQ(show("math.Scale([1, 2], 3)"), "[3, 6]");
+    CHECK_EQ(show("math.Scale([1, 2], 0.5)"), "[0.5, 1]");
+    CHECK_EQ(show("math.Dot([1, 2, 3], [4, 5, 6])"), "32");
+    CHECK_EQ(show("Type(math.Dot([1, 2], [3, 4]))"), "int");
+    CHECK_EQ(show("math.Dot([2147483647, 1], [2, 0]) > 4000000000.0"), "true");
+    CHECK_EQ(show("math.Cross([1, 0], [0, 1])"), "1");
+    CHECK_EQ(show("math.Cross([1, 0, 0], [0, 1, 0])"), "[0, 0, 1]");
+    CHECK_EQ(show("math.Length([3, 4])"), "5");
+    CHECK_EQ(show("math.Distance([1, 1], [4, 5])"), "5");
+    CHECK_EQ(show("math.Distance(1, 1, 4, 5)"), "5");
+    CHECK_EQ(show("math.Normalize([3, 4])"), "[0.6, 0.8]");
+    CHECK_EQ(show("math.Normalize([0, 0])"), "[0, 0]");
+    CHECK(near(num("math.Angle([1, 0], [0, 2])"), 1.5707963267948966));
+    CHECK_EQ(show("math.Angle([0, 0], [1, 0])"), "0");
+    CHECK(near(num("math.Rotate([1, 0], math.pi / 2)[1]"), 1));
+}
+
+void vectors_refuse_what_makes_no_sense() {
+    CHECK(refuses("math.Dot([1, \"a\"], [1, 2])", "string"));
+    CHECK(refuses("math.Add([1], [1, 2])", "1 and 2"));
+    CHECK(refuses("math.Dot(1, 2)", "array"));
+    CHECK(refuses("math.Cross([1], [2])", "2 or 3"));
+    CHECK(refuses("math.Add([null], [1])", "null"));
+    CHECK(refuses("math.Rotate([1, 2, 3], 1)", "2"));
+    CHECK(refuses("math.Distance(1, 1, 4)", "argument"));
+    CHECK_EQ(run("var a = [1]\na.Add(a)\n>@math.Length(a)@").rfind("ERROR: ", 0), 0u);  // an array in itself
+}
+
+void arguments_stay_the_same() {
+    CHECK_EQ(run("var a = [3, 4]\nvar b = math.Normalize(a)\nb = math.Scale(a, 2)\nb = math.Add(a, a)\nb.Add(1)\n>@a@"),
+             "[3, 4]");
+    CHECK_EQ(run("var m = [[2, 0], [0, 4]]\nvar t = math.Transpose(m)\nt[0].Add(9)\nt = math.Inverse(m)\nt = math.Det(m)\n>@m@"),
+             "[[2, 0], [0, 4]]");
+}
+
+void matrices() {
+    CHECK_EQ(show("math.Identity(2)"), "[[1, 0], [0, 1]]");
+    CHECK_EQ(show("math.Transpose([[1, 2, 3], [4, 5, 6]])"), "[[1, 4], [2, 5], [3, 6]]");
+    CHECK_EQ(show("math.MatMul([[1, 2], [3, 4]], [[5, 6], [7, 8]])"), "[[19, 22], [43, 50]]");
+    CHECK_EQ(show("math.MatMul([[1, 2], [3, 4]], [5, 6])"), "[17, 39]");
+    CHECK_EQ(show("math.Det([[1, 2], [3, 4]])"), "-2");
+    CHECK_EQ(show("Type(math.Det([[1, 2], [3, 4]]))"), "int");
+    CHECK_EQ(show("math.Det([[0, 1], [1, 0]])"), "-1");
+    CHECK_EQ(show("math.Det([[1, 2], [2, 4]])"), "0");
+    CHECK_EQ(show("math.Det([[0.001, 0], [0, 0.001]]) > 0"), "true");
+    CHECK_EQ(show("math.Inverse([[2, 0], [0, 4]])"), "[[0.5, 0], [0, 0.25]]");
+    CHECK_EQ(show("math.MatMul(math.Inverse([[0, 2], [4, 0]]), [[0, 2], [4, 0]])"), "[[1, 0], [0, 1]]");
+    CHECK_EQ(show("math.Inverse([[1, 2], [2, 4]])"), "null");
+    CHECK_EQ(show("math.Inverse([[0, 0], [0, 0]])"), "null");
+    // The determinant is too small for a number, but the inverse exists.
+    CHECK_EQ(run("var m = math.Identity(200)\nfor i = 0..199\n  m[i].Emplace(i, 0.001)\nvar inv = math.Inverse(m)\n>@inv[199][199]@"),
+             "1000");
+    CHECK(refuses("math.Transpose([[1, 2], [3]])", "same size"));
+    CHECK(refuses("math.Transpose([1, 2])", "array"));
+    CHECK(refuses("math.Transpose([])", "empty"));
+    CHECK(refuses("math.Transpose([[]])", "empty"));
+    CHECK(refuses("math.Det([[1, 2, 3], [4, 5, 6]])", "square"));
+    CHECK(refuses("math.Inverse([[1, 2, 3], [4, 5, 6]])", "square"));
+    CHECK(refuses("math.MatMul([[1, 2]], [[1, 2]])", "2 columns"));
+    CHECK(refuses("math.MatMul([[1, 2]], [1, 2, 3])", "2 columns"));
+    CHECK(refuses("math.Identity(0)", "1 to 256"));
+    CHECK(refuses("math.Identity(257)", "1 to 256"));
+}
+
 } // namespace
 
 int main() {
     numbers();
     angles();
+    vectors();
+    vectors_refuse_what_makes_no_sense();
+    arguments_stay_the_same();
+    matrices();
     return finish("math");
 }
