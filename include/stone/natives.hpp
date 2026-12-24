@@ -26,5 +26,7 @@ bool all_int(Interpreter& in, const std::vector<Value>& args);
 
 // The functions of `math` that the game does not have (SPEC 14.2).
 void add_advanced_math(HostObject& math);
+// The biggest or smallest number of an array.
+Value extreme_of(Interpreter& in, const Value& list, bool biggest, const char* name, SourceLoc loc);
 
 } // namespace stone

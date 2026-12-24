@@ -122,10 +122,12 @@ void register_math(Interpreter& in) {
         return Value::number(std::log(arg_number(in, a[0], "math.Log", loc)) / std::log(arg_number(in, a[1], "math.Log", loc)));
     });
     m->method("Max", [](Interpreter& in, Args& a, SourceLoc loc) {
+        if (a.size() == 1) return extreme_of(in, a[0], true, "math.Max", loc);
         check_arity(in, a, 2, 2, "math.Max", loc);
         return number_like(std::max(arg_number(in, a[0], "math.Max", loc), arg_number(in, a[1], "math.Max", loc)), all_int(in, a));
     });
     m->method("Min", [](Interpreter& in, Args& a, SourceLoc loc) {
+        if (a.size() == 1) return extreme_of(in, a[0], false, "math.Min", loc);
         check_arity(in, a, 2, 2, "math.Min", loc);
         return number_like(std::min(arg_number(in, a[0], "math.Min", loc), arg_number(in, a[1], "math.Min", loc)), all_int(in, a));
     });

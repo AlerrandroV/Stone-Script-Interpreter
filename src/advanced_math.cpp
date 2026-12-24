@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 #include "stone/interpreter.hpp"
 #include "stone/natives.hpp"
@@ -14,6 +15,15 @@ namespace {
 using Args = std::vector<Value>;
 
 constexpr double kPi = 3.14159265358979323846;
+
+// Unlike arg_int, takes only whole numbers that fit in 32 bits.
+std::int32_t whole(Interpreter& in, const Value& v, const std::string& name, SourceLoc loc) {
+    const Value p = in.primitive_of(v);
+    if (!p.is_number()) in.fail(loc, name + " expects an integer, got " + in.type_of(v));
+    const double d = p.as_double();
+    if (!(d >= -2147483648.0 && d <= 2147483647.0) || d != std::floor(d)) in.fail(loc, name + " expects an integer of 32 bits");
+    return static_cast<std::int32_t>(d);
+}
 
 double floor_mod(double a, double b) {
     double r = std::fmod(a, b);
@@ -288,7 +298,7 @@ void add_vectors(HostObject& m) {
 void add_matrices(HostObject& m) {
     m.method("Identity", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 1, 1, "math.Identity", loc);
-        const std::int32_t n = arg_int(in, a[0], "math.Identity", loc);
+        const std::int32_t n = whole(in, a[0], "math.Identity", loc);
         if (n < 1 || n > 256) in.fail(loc, "math.Identity expects a size from 1 to 256");
         return to_value(identity(static_cast<std::size_t>(n)));
     });
@@ -403,7 +413,7 @@ void add_noise(HostObject& m) {
     m.method("Fractal", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 3, 3, "math.Fractal", loc);
         double at[2] = {arg_number(in, a[0], "math.Fractal", loc), arg_number(in, a[1], "math.Fractal", loc)};
-        const std::int32_t octaves = arg_int(in, a[2], "math.Fractal", loc);
+        const std::int32_t octaves = whole(in, a[2], "math.Fractal", loc);
         if (octaves < 1 || octaves > 16) in.fail(loc, "math.Fractal expects 1 to 16 octaves");
         double sum = 0, all = 0, size = 1;
         for (std::int32_t i = 0; i < octaves; ++i) {
@@ -519,7 +529,85 @@ void add_curves(HostObject& m) {
     });
 }
 
+// --------------------------------------------------- statistics, integers
+
+Numbers not_empty(Interpreter& in, const Value& value, const std::string& name, SourceLoc loc) {
+    Numbers x = numbers(in, value, name, loc);
+    if (x.v.empty()) in.fail(loc, name + ": the array is empty");
+    return x;
+}
+
+double sum(const std::vector<double>& v) {
+    double all = 0;
+    for (const double d : v) all += d;
+    return all;
+}
+
+double mean(const std::vector<double>& v) { return sum(v) / static_cast<double>(v.size()); }
+
+double median(std::vector<double> v) {
+    std::sort(v.begin(), v.end());
+    const std::size_t half = v.size() / 2;
+    return v.size() % 2 ? v[half] : (v[half - 1] + v[half]) / 2;
+}
+
+// Of the whole population.
+double variance(const std::vector<double>& v) {
+    const double middle = mean(v);
+    double all = 0;
+    for (const double d : v) all += (d - middle) * (d - middle);
+    return all / static_cast<double>(v.size());
+}
+
+void add_statistics(HostObject& m) {
+    add_vector(m, "Sum", [](const Numbers& x) { return number_like(sum(x.v), x.ints); });
+    const auto add_of_some = [&m](const std::string& name, auto f) {
+        m.method(name, [full = "math." + name, f](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, full.c_str(), loc);
+            return Value::number(f(not_empty(in, a[0], full, loc).v));
+        });
+    };
+    add_of_some("Mean", mean);
+    add_of_some("Median", median);
+    add_of_some("Variance", variance);
+    add_of_some("StdDev", [](const std::vector<double>& v) { return std::sqrt(variance(v)); });
+}
+
+std::int64_t gcd(std::int64_t a, std::int64_t b) {
+    while (b) a = std::exchange(b, a % b);
+    return a < 0 ? -a : a;
+}
+
+void add_integers(HostObject& m) {
+    m.method("Gcd", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 2, 2, "math.Gcd", loc);
+        const std::int64_t x = whole(in, a[0], "math.Gcd", loc), y = whole(in, a[1], "math.Gcd", loc);
+        return number_like(static_cast<double>(gcd(x, y)), true);
+    });
+    m.method("Lcm", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 2, 2, "math.Lcm", loc);
+        const std::int64_t x = whole(in, a[0], "math.Lcm", loc), y = whole(in, a[1], "math.Lcm", loc);
+        return number_like(x == 0 || y == 0 ? 0 : std::fabs(static_cast<double>(x / gcd(x, y) * y)), true);
+    });
+    m.method("IsPrime", [](Interpreter& in, Args& a, SourceLoc loc) {
+        check_arity(in, a, 1, 1, "math.IsPrime", loc);
+        const std::int64_t n = whole(in, a[0], "math.IsPrime", loc);
+        if (n < 4) return Value::boolean(n > 1);
+        if (n % 2 == 0) return Value::boolean(false);
+        for (std::int64_t d = 3; d * d <= n; d += 2) {
+            if (n % d == 0) return Value::boolean(false);
+        }
+        return Value::boolean(true);
+    });
+}
+
 } // namespace
+
+Value extreme_of(Interpreter& in, const Value& list, bool biggest, const char* name, SourceLoc loc) {
+    if (in.primitive_of(list).is_number()) in.fail(loc, std::string(name) + " expects an array or two numbers");
+    const Numbers x = not_empty(in, list, name, loc);
+    return number_like(biggest ? *std::max_element(x.v.begin(), x.v.end()) : *std::min_element(x.v.begin(), x.v.end()), x.ints);
+}
 
 void add_advanced_math(HostObject& math) {
     add_numbers(math);
@@ -527,6 +615,8 @@ void add_advanced_math(HostObject& math) {
     add_matrices(math);
     add_noise(math);
     add_curves(math);
+    add_statistics(math);
+    add_integers(math);
 }
 
 } // namespace stone

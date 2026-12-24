@@ -219,6 +219,45 @@ void curves() {
     CHECK(refuses("math.Spline([[1], [2, 3]], 0)", "same size"));
 }
 
+void statistics() {
+    CHECK_EQ(show("math.Sum([1, 2, 3])"), "6");
+    CHECK_EQ(show("math.Sum([])"), "0");
+    CHECK_EQ(show("math.Sum([2147483647, 1]) > 2147483647.0"), "true");
+    CHECK_EQ(show("math.Mean([1, 2])"), "1.5");
+    CHECK_EQ(show("math.Median([3, 1, 2])"), "2");
+    CHECK_EQ(show("math.Median([3, 1, 2, 10])"), "2.5");
+    CHECK_EQ(show("math.Variance([2, 4, 4, 4, 5, 5, 7, 9])"), "4");
+    CHECK_EQ(show("math.StdDev([2, 4, 4, 4, 5, 5, 7, 9])"), "2");
+    CHECK_EQ(show("math.Max([3, 9, 4])"), "9");
+    CHECK_EQ(show("math.Min([3, 9, 4])"), "3");
+    CHECK_EQ(show("Type(math.Max([3, 9, 4]))"), "int");
+    CHECK_EQ(show("math.Min([3, 0.5])"), "0.5");
+    CHECK_EQ(show("math.Max(3, 10)"), "10");
+    for (const std::string name : {"Mean", "Median", "Variance", "StdDev", "Min", "Max"}) CHECK(refuses("math." + name + "([])", "empty"));
+    CHECK(refuses("math.Max(3)", "array or two numbers"));
+    CHECK(refuses("math.Min(3)", "array or two numbers"));
+    CHECK(refuses("math.Max([\"a\"])", "string"));
+    CHECK_EQ(run("var a = [3, 1, 2]\nvar m = math.Median(a)\n>@a@"), "[3, 1, 2]");
+}
+
+void integers() {
+    CHECK_EQ(show("math.Gcd(12, 18)"), "6");
+    CHECK_EQ(show("math.Gcd(-12, 18)"), "6");
+    CHECK_EQ(show("math.Gcd(0, 0)"), "0");
+    CHECK_EQ(show("math.Gcd(-2147483647 - 1, 0) > 2147483647.0"), "true");
+    CHECK_EQ(show("math.Lcm(4, 6)"), "12");
+    CHECK_EQ(show("math.Lcm(0, 5)"), "0");
+    CHECK_EQ(show("math.Lcm(2147483647, 2147483646) > 4600000000000000000.0"), "true");
+    for (const std::string n : {"2", "97", "2147483647", "7.0"}) CHECK_EQ(show("math.IsPrime(" + n + ")"), "true");
+    for (const std::string n : {"-7", "0", "1", "91", "2147483646"}) CHECK_EQ(show("math.IsPrime(" + n + ")"), "false");
+    CHECK(refuses("math.IsPrime(7.5)", "integer"));
+    CHECK(refuses("math.IsPrime(\"7\")", "integer"));
+    CHECK(refuses("math.Gcd(math.Pow(10, 20), 2)", "integer"));
+    CHECK(refuses("math.Gcd(math.Sqrt(-1), 2)", "integer"));
+    CHECK(refuses("math.Identity(math.Pow(10, 20))", "integer"));
+    CHECK(refuses("math.Fractal(1, 1, math.Pow(10, 20))", "integer"));
+}
+
 } // namespace
 
 int main() {
@@ -230,5 +269,7 @@ int main() {
     matrices();
     noise();
     curves();
+    statistics();
+    integers();
     return finish("math");
 }
