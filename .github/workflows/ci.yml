@@ -50,6 +50,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_INSTALL_PREFIX=/usr/local
           -DMINDSTONE_STATIC_RUNTIME=${{ matrix.static }}
+          -DMINDSTONE_BUILD_GIT=${{ matrix.name == 'linux-x86_64' && 'ON' || 'OFF' }}
 
       - name: Build
         run: cmake --build build -j 4
@@ -163,7 +164,7 @@ jobs:
 
       - name: Configure
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DMINDSTONE_BUILD_GIT=ON
           "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
 
       - name: Build

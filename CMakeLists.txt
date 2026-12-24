@@ -101,6 +101,20 @@ add_library(stone_build STATIC
 target_link_libraries(stone_build PUBLIC stone_core)
 target_compile_options(stone_build PRIVATE ${MINDSTONE_WARNINGS})
 
+# The history of a project, for the Android IDE. The terminal tool does not
+# use it (a PC has git), so it is off, and nothing is downloaded.
+option(MINDSTONE_BUILD_GIT "Build the project history on libgit2 (downloads it)" OFF)
+if(MINDSTONE_BUILD_GIT)
+  enable_language(C)
+  include(cmake/libgit2.cmake)
+  add_library(stone_git STATIC src/git.cpp)
+  target_include_directories(stone_git PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                       PRIVATE ${libgit2_SOURCE_DIR}/include)
+  target_link_libraries(stone_git PRIVATE libgit2package)
+  target_compile_options(stone_git PRIVATE ${MINDSTONE_WARNINGS})
+  set_target_properties(stone_git PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
+
 if(NOT MINDSTONE_BUILD_CLI)
   return()
 endif()
@@ -207,6 +221,16 @@ add_executable(test_lua tests/test_lua.cpp)
 target_link_libraries(test_lua PRIVATE stone_core)
 target_compile_options(test_lua PRIVATE ${MINDSTONE_WARNINGS})
 add_test(NAME lua COMMAND test_lua)
+
+if(MINDSTONE_BUILD_GIT)
+  find_program(GIT_PROGRAM git REQUIRED)
+  add_executable(test_git tests/test_git.cpp)
+  target_link_libraries(test_git PRIVATE stone_git)
+  target_compile_options(test_git PRIVATE ${MINDSTONE_WARNINGS})
+  add_test(NAME git COMMAND test_git)
+  # What it writes, read by git itself, and the other way around.
+  add_test(NAME git_interop COMMAND test_git --with ${GIT_PROGRAM})
+endif()
 
 add_executable(test_packages tests/test_packages.cpp)
 target_link_libraries(test_packages PRIVATE stone_core)
