@@ -68,6 +68,7 @@ class ProjectStore(val files: File) {
         val copy = reserve(uniqueName(project.name))
         try {
             copyContents(project.dir, copy.dir)
+            copy.forgetIdentity()
         } catch (e: Exception) {
             delete(copy)
             throw ProjectException("Não foi possível duplicar: ${e.message}")
@@ -78,6 +79,17 @@ class ProjectStore(val files: File) {
     fun delete(project: Project) {
         deleteTree(project.dir)
         deleteTree(project.saves)
+    }
+
+    fun projectsWithPackage(name: String): List<Project> = list().filter { it.gameInfo().packageName == name }
+
+    /** The project's Android package, or a new one that no other project here has. */
+    fun packageFor(project: Project): String {
+        val info = project.gameInfo()
+        info.packageName?.let { return it }
+        val base = Names.defaultPackage(info.name)
+        val taken = list().mapNotNull { it.gameInfo().packageName }.toSet()
+        return generateSequence(1) { it + 1 }.map { if (it == 1) base else "${base}_$it" }.first { it !in taken }
     }
 
     /** A project whose main script is this file, which may come from anywhere. */

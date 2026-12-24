@@ -6,10 +6,25 @@ import java.text.Normalizer
 object Names {
     private const val MAX = 60
     private val PROJECT = Regex("[\\p{L}\\p{M}\\p{N}_-]([\\p{L}\\p{M}\\p{N} _-]*[\\p{L}\\p{M}\\p{N}_-])?")
+    private val VERSION = Regex("[A-Za-z0-9._-]{1,20}")
+    private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
     // Files become import names, which take only these characters.
     private val FILE = Regex("[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 
     fun isValidProject(name: String) = name.length <= MAX && PROJECT.matches(name)
+
+    /** A version ends up in the name of the game's file. */
+    fun isValidVersion(version: String) = VERSION.matches(version)
+
+    fun isValidPackage(name: String) = PACKAGE.matches(name)
+
+    /** The Android package of a game, as default_android_package in the engine makes it. */
+    fun defaultPackage(game: String): String {
+        val plain = Normalizer.normalize(game, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+        val part = plain.replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        return "io.github.mindstone.game." +
+            if (part.isEmpty()) "jogo" else if (part[0] in 'a'..'z') part else "jogo_$part"
+    }
 
     fun isValidFile(name: String) = name.length <= MAX && FILE.matches(name)
 

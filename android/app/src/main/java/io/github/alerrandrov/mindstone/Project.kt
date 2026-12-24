@@ -34,7 +34,7 @@ class Project(val dir: File, val saves: File) {
      * only script in the project's folder. Null when the user must choose.
      */
     fun main(): String? {
-        val chosen = configLines().firstNotNullOfOrNull { MAIN_LINE.matchEntire(it)?.groupValues?.get(1) }
+        val chosen = setting("main")
         if (chosen != null && runCatching { file(chosen).isFile }.getOrDefault(false)) return chosen
         if (File(dir, DEFAULT_MAIN).isFile) return DEFAULT_MAIN
         return dir.listFiles().orEmpty().filter { it.isFile && isStone(it.name) }.singleOrNull()?.name
@@ -44,13 +44,55 @@ class Project(val dir: File, val saves: File) {
     fun mainCandidates(): List<String> =
         ownFiles().filter { isStone(it.name) }.map { it.toRelativeString(dir) }.sorted().toList()
 
-    fun setMain(rel: String) {
-        val lines = configLines()
-        val line = "main = $rel"
-        val at = lines.indexOfFirst { MAIN_LINE.matches(it) }
-        val updated = if (at < 0) lines + line else lines.toMutableList().also { it[at] = line }
-        put(config, updated.joinToString("\n", postfix = "\n"))
+    fun setMain(rel: String) = configure("main" to rel)
+
+    fun gameInfo() = GameInfo(
+        name = setting("name")?.takeIf { it.isNotEmpty() } ?: name,
+        version = setting("version")?.takeIf { Names.isValidVersion(it) } ?: "1.0",
+        versionCode = setting("version_code")?.toIntOrNull()?.takeIf { it in 0..MAX_VERSION_CODE } ?: 0,
+        packageName = setting("package")?.takeIf { Names.isValidPackage(it) },
+        icon = setting("icon")?.takeIf { it.isNotEmpty() && runCatching { file(it).isFile }.getOrDefault(false) },
+    )
+
+    fun saveGameInfo(info: GameInfo) {
+        if (info.name.isBlank() || info.name.length > 60 || info.name.any { it.isISOControl() }) {
+            throw ProjectException("O nome do jogo precisa ter de 1 a 60 caracteres")
+        }
+        if (!Names.isValidVersion(info.version)) {
+            throw ProjectException("Na versão, use letras sem acento, números, ponto, - e _ (até 20), como 1.0")
+        }
+        configure(
+            // A name that was not chosen follows the project's.
+            "name" to info.name.trim().takeIf { it != name },
+            "version" to info.version,
+            "version_code" to info.versionCode.takeIf { it > 0 }?.toString(),
+            "package" to info.packageName,
+            "icon" to info.icon,
+        )
     }
+
+    /** What makes the game the same app for Android; a copy of the project is another game. */
+    internal fun forgetIdentity() = configure("package" to null, "version_code" to null)
+
+    private fun setting(key: String): String? =
+        configLines().firstNotNullOfOrNull { settingLine(key).matchEntire(it)?.groupValues?.get(1) }
+
+    /** Changes lines of project.cfg, or removes them (null); the others stay as they are. */
+    private fun configure(vararg settings: Pair<String, String?>) {
+        val before = configLines()
+        val lines = before.toMutableList()
+        for ((key, value) in settings) {
+            val at = lines.indexOfFirst { settingLine(key).matches(it) }
+            when {
+                value == null -> if (at >= 0) lines.removeAt(at)
+                at >= 0 -> lines[at] = "$key = $value"
+                else -> lines.add("$key = $value")
+            }
+        }
+        if (lines != before) put(config, lines.joinToString("\n", postfix = "\n"))
+    }
+
+    private fun settingLine(key: String) = Regex("\\s*$key\\s*=\\s*(.*?)\\s*")
 
     fun fileCount(): Int = ownFiles().count()
 
@@ -166,6 +208,7 @@ class Project(val dir: File, val saves: File) {
         checkWritable(from)
         val target = newPlace(to, replacing = from)
         val wasMain = main()
+        val icon = gameInfo().icon
         val scripts = filesUnder(from)
         moveFile(file(from), target)
         for (old in scripts) {
@@ -173,6 +216,7 @@ class Project(val dir: File, val saves: File) {
             if (save.isFile) save.renameTo(saveOf(to + old.removePrefix(from)))
         }
         if (wasMain != null && wasMain in scripts) setMain(to + wasMain.removePrefix(from))
+        if (icon != null && icon in scripts) configure("icon" to to + icon.removePrefix(from))
         return to
     }
 
@@ -259,7 +303,7 @@ class Project(val dir: File, val saves: File) {
         const val PACKAGES = "packages"
         const val DEFAULT_MAIN = "main.ss"
         private const val MAX_TEXT = 1_048_576L
-        private val MAIN_LINE = Regex("\\s*main\\s*=\\s*(.*?)\\s*")
+        const val MAX_VERSION_CODE = 2_100_000_000  // Android's limit
         private val STONE = setOf("ss", "txt", "stone")
 
         fun isStone(name: String) = name.substringAfterLast('.', "").lowercase() in STONE
