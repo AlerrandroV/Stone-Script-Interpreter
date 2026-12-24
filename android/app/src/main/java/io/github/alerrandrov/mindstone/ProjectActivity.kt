@@ -1,0 +1,299 @@
+package io.github.alerrandrov.mindstone
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.google.android.material.appbar.MaterialToolbar
+
+/** A project: its files in tabs, checked while typing, and the game to run. */
+class ProjectActivity : IdeActivity() {
+    private lateinit var project: Project
+    private lateinit var tabs: EditorTabs
+    private lateinit var toolbar: MaterialToolbar
+    private lateinit var status: TextView
+    private lateinit var symbols: View
+    private lateinit var readOnlyNote: View
+    private lateinit var empty: View
+    private var opened = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore(filesDir).get(it) } ?: run {
+            finish()
+            return
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
+        }
+        toolbar = makeToolbar(project.name)
+        toolbar.menu.apply {
+            add(0, MENU_UNDO, 0, R.string.action_undo).setIcon(R.drawable.ic_undo)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            add(0, MENU_REDO, 1, R.string.action_redo).setIcon(R.drawable.ic_redo)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            add(0, MENU_RUN, 2, R.string.action_run).setIcon(R.drawable.ic_run)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            add(0, MENU_RUN_FILE, 3, R.string.action_run_file)
+            add(0, MENU_SAVE, 4, R.string.action_save)
+            add(0, MENU_ERRORS, 5, R.string.action_errors)
+            add(0, MENU_SHARE, 6, R.string.action_share)
+            add(0, MENU_CONSOLE, 7, R.string.action_console)
+            add(0, MENU_TERMINAL, 8, R.string.action_terminal)
+        }
+        toolbar.setOnMenuItemClickListener { onMenu(it.itemId) }
+        toolbar.setNavigationIcon(R.drawable.ic_back)
+        toolbar.setNavigationContentDescription(R.string.back)
+        toolbar.setNavigationOnClickListener { finish() }
+        root.addView(toolbar)
+
+        tabs = EditorTabs(this, project)
+        root.addView(tabs.bar)
+        readOnlyNote = TextView(this).apply {
+            setText(R.string.read_only_note)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setTextColor(themeColor(com.google.android.material.R.attr.colorOnSecondaryContainer))
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSecondaryContainer))
+        }
+        root.addView(readOnlyNote)
+        empty = TextView(this).apply {
+            setText(R.string.no_open_files)
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+        }
+        val middle = FrameLayout(this)
+        middle.addView(tabs.content)
+        middle.addView(empty)
+        root.addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        symbols = symbolBar()
+        root.addView(symbols)
+        status = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(48)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
+            setSingleLine()
+            setOnClickListener { onStatusClick() }
+        }
+        root.addView(status)
+        setContentView(root)
+        fitSystemBars(root, withIme = true)
+
+        tabs.restore()
+        if (savedInstanceState == null) openRequested()
+        opened = true
+    }
+
+    /** Another file, or another project, asked for from the terminal. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val same = ::project.isInitialized && intent.getStringExtra(EXTRA_PROJECT) == project.name
+        if (!same && opened && !tabs.saveAll()) return
+        setIntent(intent)
+        if (same) openRequested() else recreateFor(intent)
+    }
+
+    private fun recreateFor(intent: Intent) {
+        finish()
+        startActivity(Intent(intent).setFlags(0))
+    }
+
+    private fun openRequested() {
+        val rel = intent.getStringExtra(EXTRA_FILE) ?: return
+        tabs.open(rel, intent.getIntExtra(EXTRA_LINE, 0))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!opened) return
+        // Renamed or deleted from the terminal.
+        if (!project.dir.isDirectory) finish() else tabs.reloadChanged()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (opened && project.dir.isDirectory) tabs.saveAll()
+    }
+
+    // Physical keyboard shortcuts.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (opened && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val ctrl = event.isCtrlPressed
+            val handled = when {
+                ctrl && event.keyCode == KeyEvent.KEYCODE_S -> onMenu(MENU_SAVE)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_Z && event.isShiftPressed -> onMenu(MENU_REDO)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_Z -> onMenu(MENU_UNDO)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_Y -> onMenu(MENU_REDO)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_R -> onMenu(MENU_RUN)
+                ctrl && event.keyCode == KeyEvent.KEYCODE_W -> { tabs.closeActive(); true }
+                event.keyCode == KeyEvent.KEYCODE_F5 -> onMenu(MENU_RUN)
+                else -> false
+            }
+            if (handled) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun onMenu(id: Int): Boolean {
+        when (id) {
+            MENU_UNDO -> tabs.activeEditor?.undo()
+            MENU_REDO -> tabs.activeEditor?.redo()
+            MENU_SAVE -> if (tabs.saveAll()) Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
+            MENU_RUN -> runProject()
+            MENU_RUN_FILE -> tabs.activeFile?.let { run(it) }
+            MENU_ERRORS -> showErrors()
+            MENU_CONSOLE -> openTools(ToolsActivity.TAB_CONSOLE)
+            MENU_TERMINAL -> openTools(ToolsActivity.TAB_TERMINAL)
+            MENU_SHARE -> shareText()
+            else -> return false
+        }
+        return true
+    }
+
+    private fun openTools(tab: Int) {
+        if (tabs.saveAll()) ToolsActivity.open(this, tab)
+    }
+
+    private fun shareText() {
+        val rel = tabs.activeFile ?: return
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, rel.substringAfterLast('/'))
+            .putExtra(Intent.EXTRA_TEXT, tabs.activeEditor?.text.toString())
+        startActivity(Intent.createChooser(send, getString(R.string.action_share)))
+    }
+
+    /** Runs the project's main script, whichever file is open. */
+    private fun runProject() {
+        if (!tabs.saveAll()) return
+        val main = project.main()
+        if (main != null) return run(main)
+        val scripts = project.mainCandidates()
+        if (scripts.isEmpty()) return toast(getString(R.string.no_script_to_run))
+        choose(getString(R.string.choose_main), scripts) { which ->
+            project.setMain(scripts[which])
+            run(scripts[which])
+        }
+    }
+
+    /** Runs [rel] unless it, or the open file, has syntax errors: then goes to the first one. */
+    private fun run(rel: String) {
+        if (!tabs.saveAll()) return
+        tabs.check()
+        val inScript = parseDiagnostics(NativeEngine.check(project.read(rel))).firstOrNull()
+        val first = if (inScript != null) {
+            tabs.open(rel, inScript.line, inScript.col)
+            inScript
+        } else {
+            tabs.diagnostics.firstOrNull()?.also { tabs.activeEditor?.goTo(it.line, it.col) }
+        }
+        if (first != null) {
+            toast(getString(R.string.fix_errors_first, first.line, first.message))
+            return
+        }
+        GameActivity.runFile(this, project.file(rel))
+    }
+
+    /** The visible file changed, or there is none. */
+    fun tabsChanged() {
+        val editing = tabs.activeFile != null
+        empty.visibility = if (editing) View.GONE else View.VISIBLE
+        symbols.visibility = if (editing && !tabs.activeIsReadOnly) View.VISIBLE else View.GONE
+        readOnlyNote.visibility = if (tabs.activeIsReadOnly) View.VISIBLE else View.GONE
+        status.visibility = if (editing) View.VISIBLE else View.GONE
+        toolbar.menu.apply {
+            findItem(MENU_RUN_FILE).isVisible = tabs.activeKind == Project.Kind.STONE
+            for (id in listOf(MENU_UNDO, MENU_REDO)) findItem(id).isEnabled = editing && !tabs.activeIsReadOnly
+            for (id in listOf(MENU_SHARE, MENU_ERRORS)) findItem(id).isEnabled = editing
+        }
+        updateStatus()
+    }
+
+    fun updateStatus() {
+        val editor = tabs.activeEditor ?: return
+        val diagnostics = tabs.diagnostics
+        val first = diagnostics.firstOrNull()
+        if (first == null) {
+            status.setTextColor(color(R.color.ok))
+            status.text = getString(R.string.status_ok, editor.cursorLine, editor.cursorCol)
+        } else {
+            status.setTextColor(themeColor(androidx.appcompat.R.attr.colorError))
+            status.text = if (diagnostics.size > 1) {
+                getString(R.string.status_error_more, first.line, first.message, diagnostics.size - 1)
+            } else {
+                getString(R.string.status_error, first.line, first.message)
+            }
+        }
+    }
+
+    private fun onStatusClick() {
+        when (tabs.diagnostics.size) {
+            0 -> Unit
+            1 -> tabs.diagnostics[0].let { tabs.activeEditor?.goTo(it.line, it.col) }
+            else -> showErrors()
+        }
+    }
+
+    private fun showErrors() {
+        val diagnostics = tabs.diagnostics
+        if (diagnostics.isEmpty()) {
+            Toast.makeText(this, R.string.no_errors, Toast.LENGTH_SHORT).show()
+            return
+        }
+        choose(getString(R.string.action_errors), diagnostics.map { getString(R.string.status_error, it.line, it.message) }) {
+            tabs.activeEditor?.goTo(diagnostics[it].line, diagnostics[it].col)
+        }
+    }
+
+    /** Characters that are awkward on phone keyboards. */
+    private fun symbolBar(): HorizontalScrollView {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(barButton("⇥") { tabs.activeEditor?.insertAtCursor("  ") })
+        for (symbol in SYMBOLS) row.addView(barButton(symbol) { tabs.activeEditor?.insertAtCursor(symbol) })
+        return HorizontalScrollView(this).apply {
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    companion object {
+        private const val EXTRA_PROJECT = "project"
+        private const val EXTRA_FILE = "file"
+        private const val EXTRA_LINE = "line"
+        private val SYMBOLS = listOf(
+            "?", ":", ">", "@", "^", "\"", "(", ")", "[", "]", "=", "!", "&", "|",
+            "#", "`", "<", "+", "-", "*", "/", "%", ".", ",", "_",
+        )
+        private const val MENU_UNDO = 1
+        private const val MENU_REDO = 2
+        private const val MENU_RUN = 3
+        private const val MENU_SAVE = 4
+        private const val MENU_ERRORS = 5
+        private const val MENU_SHARE = 6
+        private const val MENU_CONSOLE = 7
+        private const val MENU_TERMINAL = 8
+        private const val MENU_RUN_FILE = 9
+
+        /** Opens a project, and a file of it; a project screen that is already open is used again. */
+        fun open(context: Context, project: String, rel: String? = null, line: Int = 0) {
+            val intent = Intent(context, ProjectActivity::class.java)
+                .putExtra(EXTRA_PROJECT, project).putExtra(EXTRA_FILE, rel).putExtra(EXTRA_LINE, line)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+    }
+}

@@ -44,5 +44,16 @@
     <string name="script_info">%1$s · %2$s</string>
     <string name="no_errors">Nenhum erro</string>
     <string name="fix_errors_first">Corrija os erros antes de rodar. Linha %1$d: %2$s</string>
+    <string name="action_run_file">Rodar este arquivo</string>
+    <string name="action_close">Fechar</string>
+    <string name="close_file">Fechar %1$s</string>
+    <string name="close_unsaved">Não foi possível salvar %1$s. Fechar mesmo assim e perder as mudanças?</string>
+    <string name="file_missing">O arquivo %1$s não existe</string>
+    <string name="file_not_text">%1$s não é um texto que o editor possa abrir</string>
+    <string name="file_was_deleted">%1$s não existe mais; a aba foi fechada</string>
+    <string name="read_only_note">Pacote instalado: só para leitura</string>
+    <string name="no_open_files">Nenhum arquivo aberto</string>
+    <string name="no_script_to_run">O projeto não tem nenhum script .ss para rodar</string>
+    <string name="choose_main">Qual é o arquivo principal?</string>
     <string name="cannot_run">Não foi possível rodar</string>
 </resources>

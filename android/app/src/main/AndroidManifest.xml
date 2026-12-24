@@ -26,6 +26,13 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- One project: its files in tabs. -->
+        <activity
+            android:name=".ProjectActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Console and terminal; the sessions outlive the screen. -->
         <activity
             android:name=".ToolsActivity"

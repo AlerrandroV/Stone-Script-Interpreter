@@ -9,6 +9,7 @@ import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -45,12 +46,35 @@ class CodeEditor(context: Context) : EditText(context) {
         )
     private var highlighter: Highlighter = SyntaxHighlighter(palette)
 
-    /** Lua instead of StoneScript: colors and indentation. Set before [load]. */
-    var lua = false
+    /** What the text is: colors and indentation. */
+    var language = Project.Kind.STONE
         set(value) {
+            if (field == value) return
             field = value
-            highlighter = if (value) LuaHighlighter(palette) else SyntaxHighlighter(palette)
+            highlighter = when (value) {
+                Project.Kind.STONE -> SyntaxHighlighter(palette)
+                Project.Kind.LUA -> LuaHighlighter(palette)
+                else -> PlainHighlighter
+            }
+            // Each highlighter only takes back its own colors.
+            text.getSpans(0, text.length, ForegroundColorSpan::class.java).forEach { text.removeSpan(it) }
+            highlightNow()
         }
+
+    /** Shows the text, which can still be selected and copied. */
+    var readOnly = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value) {
+                keyListener = null
+                setTextIsSelectable(true)
+            }
+        }
+
+    /** Where the cursor is, from 1. */
+    val cursorLine get() = 1 + text.subSequence(0, max(0, selectionStart)).count { it == '\n' }
+    val cursorCol get() = max(0, selectionStart).let { it - text.lastIndexOf('\n', it - 1) }
     private val gutterText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.RIGHT
@@ -132,6 +156,7 @@ class CodeEditor(context: Context) : EditText(context) {
     }
 
     fun undo(): Boolean {
+        if (readOnly) return false
         commitSnapshot()
         if (historyIndex <= 0) return false
         historyIndex--
@@ -140,6 +165,7 @@ class CodeEditor(context: Context) : EditText(context) {
     }
 
     fun redo(): Boolean {
+        if (readOnly) return false
         commitSnapshot()
         if (historyIndex >= history.size - 1) return false
         historyIndex++
@@ -149,6 +175,7 @@ class CodeEditor(context: Context) : EditText(context) {
 
     /** Inserts at the cursor, replacing the selection (symbol bar). */
     fun insertAtCursor(value: String) {
+        if (readOnly) return
         commitSnapshot()
         val a = max(selectionStart, 0)
         val b = max(selectionEnd, 0)
@@ -157,7 +184,10 @@ class CodeEditor(context: Context) : EditText(context) {
 
     /** Moves the cursor to a diagnostic position ([byteCol] counts UTF-8 bytes). */
     fun goTo(line: Int, byteCol: Int) {
-        val l = layout ?: return
+        val l = layout ?: run {
+            post { if (layout != null) goTo(line, byteCol) }  // just opened, not measured yet
+            return
+        }
         val index = (line - 1).coerceIn(0, max(0, l.lineCount - 1))
         val start = l.getLineStart(index)
         val end = l.getLineEnd(index).let { if (it > start && text.getOrNull(it - 1) == '\n') it - 1 else it }
@@ -200,7 +230,8 @@ class CodeEditor(context: Context) : EditText(context) {
         val line = s.subSequence(start, newline).toString()
         val indent = line.takeWhile { it == ' ' || it == '\t' }
         val code = line.trim()
-        if (lua) {
+        if (language != Project.Kind.STONE && language != Project.Kind.LUA) return indent
+        if (language == Project.Kind.LUA) {
             // Deeper after a line ending in then, do, repeat, else, function(...) or {.
             val opens = Regex("(\\bthen|\\bdo|\\brepeat|\\belse|\\bfunction\\b.*\\)|\\{)\\s*(--.*)?$").containsMatchIn(code)
             return if (opens) "$indent  " else indent

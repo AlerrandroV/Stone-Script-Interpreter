@@ -46,11 +46,20 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
             val game = assets.open(BUNDLED_GAME).use { it.readBytes() }
             handle = NativeEngine.createBundle(game, store.storageDir.path)
         } else if (path != null) {
-            // From the terminal or the console: any file, imports from its folder.
             val file = java.io.File(path)
             runName = file.name
-            handle = NativeEngine.create(file.path, file.parent ?: store.dir.path, store.storageDir.path, null,
-                store.globalPackages.path)
+            val projects = ProjectStore(filesDir)
+            val project = projects.projectOf(file)
+            // In a project, imports and saves are the project's; elsewhere, imports come from the file's folder.
+            handle = if (project != null) {
+                val dir = project.dir.path
+                // The same spelling of the path as the folder's, which names the saves.
+                val script = project.file(project.relative(file)!!).path
+                NativeEngine.create(script, dir, project.saves.path, dir, projects.globalPackages.path)
+            } else {
+                NativeEngine.create(file.path, file.parent ?: store.dir.path, store.storageDir.path, null,
+                    store.globalPackages.path)
+            }
         } else {
             val name = intent.getStringExtra(EXTRA_NAME) ?: run {
                 finish()

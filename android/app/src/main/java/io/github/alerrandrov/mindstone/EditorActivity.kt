@@ -58,7 +58,7 @@ class EditorActivity : IdeActivity() {
         root.addView(toolbar)
 
         editor = CodeEditor(this)
-        editor.lua = ScriptStore.isLua(name)
+        editor.language = if (ScriptStore.isLua(name)) Project.Kind.LUA else Project.Kind.STONE
         root.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(symbolBar())
 
@@ -146,7 +146,7 @@ class EditorActivity : IdeActivity() {
 
     private fun run() {
         save()
-        if (editor.lua) {
+        if ((editor.language == Project.Kind.LUA)) {
             Toast.makeText(this, getString(R.string.lua_not_runnable, ScriptStore.baseName(name)), Toast.LENGTH_LONG).show()
             return
         }
@@ -163,7 +163,7 @@ class EditorActivity : IdeActivity() {
     private fun runCheck() {
         mainHandler.removeCallbacks(checkTask)
         val source = editor.text.toString()
-        diagnostics = parseDiagnostics(if (editor.lua) NativeEngine.checkLua(source) else NativeEngine.check(source))
+        diagnostics = parseDiagnostics(if ((editor.language == Project.Kind.LUA)) NativeEngine.checkLua(source) else NativeEngine.check(source))
         editor.errorLines = diagnostics.map { it.line }.toSet()
         updateStatus()
     }
