@@ -131,6 +131,34 @@ class ProjectZipTest {
     }
 
     @Test
+    fun zipWithAndWithoutHistory() {
+        val p = store.create("P", ">oi")
+        File(p.dir, ".git/refs").mkdirs()
+        File(p.dir, ".git/HEAD").writeText("ref: refs/heads/main\n")
+        File(p.dir, "sub").mkdirs()
+        File(p.dir, "sub/.gitignore").writeText("*.log\n")
+        val whole = import(export(p))
+        assertEquals("ref: refs/heads/main\n", File(whole.dir, ".git/HEAD").readText())
+        assertTrue(File(whole.dir, ".git/refs").isDirectory)
+        val without = ByteArrayOutputStream().also { ProjectZip.export(p, it, history = false) }.toByteArray()
+        val plain = import(without)
+        assertFalse(File(plain.dir, ".git").exists())
+        assertTrue(File(plain.dir, "sub/.gitignore").isFile)
+        assertTrue(File(plain.dir, "main.ss").isFile)
+    }
+
+    /** The history is many small files; they have a limit of their own. */
+    @Test
+    fun aLongHistoryCanBeImported() {
+        fun many(prefix: String, n: Int) = Array(n) { "$prefix$it" to "" }
+        val p = import(zip("P/main.ss" to "", *many("P/.git/objects/", 6_000)))
+        assertEquals(6_000, File(p.dir, ".git/objects").list()!!.size)
+        assertRefused(zip("main.ss" to "", *many("P/.git/objects/", 50_001)))
+        assertRefused(zip("P/main.ss" to "", *many("P/a", 5_001), *many("P/.git/objects/", 10)))
+        assertRefused(zip("P/main.ss" to "", *many("P/sub/.git/a", 5_001)))
+    }
+
+    @Test
     fun refusesTooManyBytes() {
         val bomb = ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use { z ->

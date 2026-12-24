@@ -33,7 +33,7 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
      * come from. A project that comes from another phone needs the key of
      * its game: with another one ([newKey]), nobody could update it.
      */
-    fun build(project: Project, target: BuildTarget, newKey: Boolean = false): BuildOutcome = synchronized(LOCK) {
+    fun build(project: Project, target: BuildTarget, newKey: Boolean = false): BuildOutcome = synchronized(ProjectStore.WORK) {
         try {
             val info = project.gameInfo()
             val published = target == BuildTarget.APK && info.packageName != null && info.versionCode > 0
@@ -117,7 +117,6 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
         /** In the app's assets, unless it was built without it. Tests change it. */
         @VisibleForTesting
         internal var webRuntime = "mindstone-web.html"
-        private val LOCK = Any()
 
         fun canMakePages(context: Context) = webRuntime in context.assets.list("").orEmpty()
     }

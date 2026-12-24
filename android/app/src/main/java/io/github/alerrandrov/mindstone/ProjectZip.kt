@@ -12,13 +12,17 @@ import java.util.zip.ZipOutputStream
 /** Projects as .zip files: one folder with the project's name, and everything in it. */
 object ProjectZip {
     const val MAX_FILES = 5_000
+    const val MAX_HISTORY_FILES = 50_000
     const val MAX_BYTES = 200L * 1024 * 1024
 
-    fun export(project: Project, out: OutputStream) {
+    /** [history]: also the project's versions, which name who made them. */
+    fun export(project: Project, out: OutputStream, history: Boolean = true) {
+        val git = File(project.dir, Versions.GIT)
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("${project.name}/"))
             zip.closeEntry()
-            for (f in contentsOf(project.dir)) {
+            for (f in contentsOf(project.dir) { it != git || history }) {
+                if (f == git && !history) continue
                 val path = project.name + "/" + f.toRelativeString(project.dir)
                 zip.putNextEntry(ZipEntry(if (f.isDirectory) "$path/" else path).apply { time = f.lastModified() })
                 if (f.isFile) f.inputStream().use { it.copyTo(zip) }
@@ -74,9 +78,15 @@ object ProjectZip {
 
     private fun extract(archive: File, content: File, names: Charset) = ZipFile(archive, names).use { zip ->
         var files = 0
+        var historyFiles = 0
         var bytes = 0L
         for (entry in zip.entries()) {
-            if (++files > MAX_FILES) throw ProjectException("O zip tem mais de $MAX_FILES arquivos")
+            // PROJECT/.git, or .git if the zip has no folder for the project.
+            if (Versions.GIT in entry.name.split('/').take(2)) {
+                if (++historyFiles > MAX_HISTORY_FILES) throw ProjectException("O histórico no zip tem mais de $MAX_HISTORY_FILES arquivos")
+            } else if (++files > MAX_FILES) {
+                throw ProjectException("O zip tem mais de $MAX_FILES arquivos")
+            }
             if ('\uFFFD' in entry.name) throw IOException("nome de arquivo ilegível")
             val path = safePath(entry.name) ?: continue
             val target = File(content, path)

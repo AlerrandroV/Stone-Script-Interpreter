@@ -170,6 +170,9 @@ class ProjectStore(val files: File) {
     }
 
     companion object {
+        /** Held by what changes a whole project: builds and versions, one at a time. */
+        internal val WORK = Any()
+
         private const val EXAMPLES_FLAG = "examples_installed_v1"
         private var ready = false
 

@@ -74,6 +74,16 @@ class Project(val dir: File, val saves: File) {
     /** What makes the game the same app for Android; a copy of the project is another game. */
     internal fun forgetIdentity() = configure("package" to null, "version_code" to null, *saveNames().keys.map { SAVE + it to null }.toTypedArray())
 
+    /** Whatever [work] does to project.cfg, the game stays the same app, and Android takes its next version. */
+    internal fun keepingIdentity(work: () -> Unit) {
+        val now = gameInfo()
+        try {
+            work()
+        } finally {
+            configure("package" to now.packageName, "version_code" to now.versionCode.takeIf { it > 0 }?.toString())
+        }
+    }
+
     private fun setting(key: String): String? =
         configLines().firstNotNullOfOrNull { settingLine(key).matchEntire(it)?.groupValues?.get(1) }
 
