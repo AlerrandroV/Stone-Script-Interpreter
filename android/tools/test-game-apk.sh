@@ -5,7 +5,9 @@
 # its storage on every frame. A game must not create the IDE's projects, and
 # Back must close it, so that opening it again starts it over: Android 12 and
 # later would leave it stopped behind the home screen.
-# Usage: test-game-apk.sh output-folder game.apk package [game.apk package...]
+# There the game is opened by its icon, because Android only does that to what
+# the home screen opened; `am start` does not count, whatever its arguments.
+# Usage: test-game-apk.sh output-folder game.apk package name [game.apk package name...]
 set -u
 out=$1
 shift
@@ -20,17 +22,62 @@ fail() {
 
 adb shell pm list packages | tr -d '\r' | grep -qx "package:$ide" || fail "the IDE is not installed beside the games"
 
+sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+
+# Prints the middle of what the screen shows with this text.
+place_of() {
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1
+    adb exec-out cat /sdcard/screen.xml > "$out/screen.xml"
+    python3 -I - "$1" "$out/screen.xml" <<'PY'
+import sys, xml.etree.ElementTree as tree
+try:
+    nodes = tree.parse(sys.argv[2]).iter("node")
+except tree.ParseError:
+    nodes = []
+for n in nodes:
+    if sys.argv[1] in (n.get("text"), n.get("content-desc")):
+        a, b = n.get("bounds")[1:-1].split("][")
+        (x1, y1), (x2, y2) = (map(int, p.split(",")) for p in (a, b))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+PY
+}
+
+# open_by_icon name: from the home screen, in the list of all apps.
+open_by_icon() {
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+    for _ in 1 2 3 4 5; do
+        adb shell input swipe 540 1900 540 600 300
+        sleep 2
+        place=$(place_of "$1")
+        if [ -n "$place" ]; then
+            adb shell input tap $place
+            return 0
+        fi
+    done
+    return 1
+}
+
 packages=
-while [ $# -ge 2 ]; do
+: > "$out/names.txt"
+while [ $# -ge 3 ]; do
     adb install -r "$1" || fail "$2 did not install"
     packages="$packages $2"
-    shift 2
+    echo "$2 $3" >> "$out/names.txt"
+    shift 3
 done
 
 for pkg in $packages; do
-    # As the home screen does it: Android treats Back differently then.
-    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
-        -n "$pkg/io.github.alerrandrov.mindstone.MainActivity" || fail "$pkg did not start"
+    if [ "$sdk" -ge 31 ]; then
+        name=$(sed -n "s/^$pkg //p" "$out/names.txt")
+        open_by_icon "$name" || {
+            adb exec-out screencap -p > "$out/$pkg-icon.png" || true
+            fail "the icon of $name is not in the list of apps"
+        }
+    else
+        adb shell am start -W -n "$pkg/io.github.alerrandrov.mindstone.MainActivity" || fail "$pkg did not start"
+    fi
     ran=0
     for _ in $(seq 1 30); do
         if adb shell run-as "$pkg" cat files/storage/bundle__main.ss.txt 2>/dev/null | grep -q rodou; then

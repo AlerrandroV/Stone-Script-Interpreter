@@ -22,12 +22,12 @@ if [ $code = 124 ] || [ $code = 137 ]; then
     timeout 30 adb exec-out screencap -p > ../screenshots/travou.png || true
 fi
 sh tools/collect-screenshots.sh .. || failed
-sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android \
-    ../game2.apk io.github.mindstone.game.outro_jogo || failed
+sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android "Teste Android" \
+    ../game2.apk io.github.mindstone.game.outro_jogo "Outro jogo" || failed
 sh tools/test-built-game.sh ../game-apk ../screenshots/gerado-1.apk ../screenshots/gerado-2.apk || failed
 rm -f ../screenshots/gerado-*.apk
 echo "=== Back in a game made before its fix (should fail on Android 12 and later)"
-if sh tools/test-game-apk.sh ../game-apk/sem-correcao ../unfixed.apk io.github.mindstone.game.sem_correcao; then
+if sh tools/test-game-apk.sh ../game-apk/sem-correcao ../unfixed.apk io.github.mindstone.game.sem_correcao "Sem correcao"; then
     echo "=== before the fix: passed"
 else
     echo "=== before the fix: failed"
