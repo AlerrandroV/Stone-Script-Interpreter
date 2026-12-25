@@ -234,6 +234,7 @@ target_link_libraries(test_apk PRIVATE stone_cli)
 target_compile_options(test_apk PRIVATE ${MINDSTONE_WARNINGS})
 target_compile_definitions(test_apk PRIVATE 
   MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk"
+  MINDSTONE_TEST_RUNTIME_59_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime-59.apk"
   MINDSTONE_TEST_OLD_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime-0.2.apk"
   MINDSTONE_TEST_WEB_STUB="${CMAKE_SOURCE_DIR}/tests/web/stub.html"
   MINDSTONE_TEST_PROJECT="${CMAKE_SOURCE_DIR}/tests/bundle_project")

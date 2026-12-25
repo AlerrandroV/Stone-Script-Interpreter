@@ -22,7 +22,7 @@ sealed interface BuildOutcome {
 
 /**
  * `mindstone build` inside the app. The app itself, as Android keeps it
- * installed, is the runtime of the games, so nothing is downloaded. Results
+ * installed, has the app of the games inside, so nothing is downloaded. Results
  * stay in files/builds, outside the project, one of each kind.
  */
 class GameBuilder(context: Context, private val store: ProjectStore) {

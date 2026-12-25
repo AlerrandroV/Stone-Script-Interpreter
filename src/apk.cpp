@@ -10,6 +10,7 @@
 namespace stone {
 
 const char kApkRuntimeMarker[] = "assets/mindstone-runtime.txt";
+const char kApkGameBase[] = "assets/mindstone-game.apk";
 
 namespace {
 
@@ -214,7 +215,26 @@ constexpr char kIconSlot[] = "mindstone.game_icon";
 constexpr char kIconMark[] = "mindstone-game-icon-v1";
 constexpr char kNoIconSlot[] = "este mindstone é de antes de os jogos terem ícone próprio; use um mais novo";
 
-// What only the IDE does: a game does not download or install anything.
+// What the game ended up with, for the IDE to show: see GameEngineInfo.kt.
+constexpr char kEngineInfo[] = "assets/mindstone-engine.txt";
+
+constexpr struct {
+    const char* name;  // in project.cfg
+    const char* abi;
+} kProcessors[] = {{"arm64", "arm64-v8a"}, {"arm", "armeabi-v7a"}, {"x86_64", "x86_64"}, {"x86", "x86"}};
+
+// "arm64-v8a" in "lib/arm64-v8a/libmindstone_jni.so", or "".
+std::string abi_of(const std::string& name) {
+    const std::size_t end = name.find('/', 4);
+    return name.rfind("lib/", 0) == 0 && end != std::string::npos ? name.substr(4, end - 4) : std::string();
+}
+
+bool contains(const std::vector<std::string>& list, const std::string& item) {
+    return std::find(list.begin(), list.end(), item) != list.end();
+}
+
+// Up to 0.1.0.59 the IDE itself became the game, and these are its parts to
+// leave out. What only the IDE does: a game does not download or install anything.
 bool is_ide_permission(const std::string& name) {
     return name == "android.permission.INTERNET" || name == "android.permission.REQUEST_INSTALL_PACKAGES";
 }
@@ -568,7 +588,7 @@ bool apk_can_run_games(const std::string& apk) {
     std::string error;
     if (!read_zip(apk, entries, error)) return false;
     for (const auto& e : entries) {
-        if (e.name == kApkRuntimeMarker) return true;
+        if (e.name == kApkRuntimeMarker || e.name == kApkGameBase) return true;
     }
     return false;
 }
@@ -620,6 +640,38 @@ bool valid_android_package(const std::string& package) {
     return parts >= 2;
 }
 
+bool processors_to_abis(const std::string& text, std::vector<std::string>& abis, std::string& error) {
+    const std::string usage = "use arm64, arm ou os dois, separados por vírgula";
+    abis.clear();
+    for (std::size_t at = 0; (at = text.find_first_not_of(", \t", at)) != std::string::npos;) {
+        const std::size_t end = std::min(text.find_first_of(", \t", at), text.size());
+        const std::string word = text.substr(at, end - at);
+        at = end;
+        std::string low = word, abi;
+        for (char& c : low) {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        for (const auto& p : kProcessors) {
+            if (low == p.name) abi = p.abi;
+        }
+        if (abi.empty()) {
+            error = "não conheço '" + word + "'; " + usage;
+            return false;
+        }
+        if (!contains(abis, abi)) abis.push_back(abi);
+    }
+    if (abis.empty()) error = "está vazio; " + usage;
+    return !abis.empty();
+}
+
+std::string abis_to_processors(const std::vector<std::string>& abis) {
+    std::string out;
+    for (const auto& p : kProcessors) {
+        if (contains(abis, p.abi)) out += (out.empty() ? "" : ", ") + std::string(p.name);
+    }
+    return out;
+}
+
 bool make_apk(const ApkRequest& req, ApkResult& out, std::string& error) {
     if (!req.icon.empty() && req.icon.rfind("\x89PNG\r\n\x1a\n", 0) != 0) {
         error = "o ícone precisa ser uma imagem PNG";
@@ -627,11 +679,49 @@ bool make_apk(const ApkRequest& req, ApkResult& out, std::string& error) {
     }
     std::vector<ZipEntry> entries;
     if (!read_zip(req.runtime, entries, error)) return false;
+    for (const ZipEntry& e : entries) {
+        if (e.name != kApkGameBase) continue;
+        std::string base;
+        if (!zip::extract(e, base, error)) return false;
+        std::vector<ZipEntry> inside;
+        if (!read_zip(base, inside, error)) return false;
+        entries = std::move(inside);
+        break;
+    }
+    // The engine with Lua takes the place of the one without it, or is left out.
+    const std::string engine = "/libmindstone_jni.so", lua_engine = "/libmindstone_lua.so";
+    std::vector<std::string> abis;
+    out.chosen = false;
+    for (const ZipEntry& e : entries) {
+        if (e.name == kEngineInfo) {
+            error = "é um jogo já gerado, e pode não ter tudo que este usa; use o APK do mindstone";
+            return false;
+        }
+        const std::string abi = abi_of(e.name);
+        if (abi.empty()) continue;
+        if (!contains(abis, abi)) abis.push_back(abi);
+        if (e.name == "lib/" + abi + lua_engine) out.chosen = true;
+    }
+    for (const std::string& abi : req.abis) {
+        if (contains(abis, abi)) continue;
+        error = "não há motor para " + abis_to_processors({abi}) + "; este mindstone tem: " + abis_to_processors(abis);
+        return false;
+    }
+    if (!req.abis.empty()) abis = req.abis;
+    out.abis = abis;
     std::vector<ZipEntry> kept;
     ManifestInfo info;
     bool have_manifest = false, have_icon = req.icon.empty();
     for (auto& e : entries) {
         if (is_old_signature(e.name) || e.name == "assets/game.msb" || is_ide_file(e.name)) continue;
+        if (const std::string abi = abi_of(e.name); !abi.empty()) {
+            if (!contains(abis, abi)) continue;
+            if (out.chosen) {
+                const std::string unused = req.lua.empty() ? lua_engine : engine;
+                if (e.name == "lib/" + abi + unused) continue;
+                if (e.name == "lib/" + abi + lua_engine) e.name = "lib/" + abi + engine;
+            }
+        }
         if (!have_icon && e.method == 0 && e.name.rfind("res/", 0) == 0 && e.data.find(kIconMark) != std::string::npos) {
             kept.push_back(stored_entry(e.name, req.icon));
             have_icon = true;
@@ -672,6 +762,11 @@ bool make_apk(const ApkRequest& req, ApkResult& out, std::string& error) {
         return false;
     }
     kept.push_back(stored_entry("assets/game.msb", req.game));
+    if (out.chosen) {
+        const std::string info = "lua =" + (req.lua.empty() ? "" : " " + req.lua) + "\nprocessors = " +
+                                 abis_to_processors(abis) + "\n";
+        kept.push_back(stored_entry(kEngineInfo, info));
+    }
 
     std::size_t cd = 0, eocd = 0;
     std::string zip = write_zip(kept, cd, eocd);

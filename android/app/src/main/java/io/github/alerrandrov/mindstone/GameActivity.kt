@@ -9,9 +9,6 @@ class GameActivity : GameScreen() {
     private var runName: String? = null  // reported to the console when the game ends
 
     override fun open(storage: String): Long {
-        if (intent.getBooleanExtra(EXTRA_BUNDLED, false)) {
-            return NativeEngine.createBundle(assets.open(BUNDLED_GAME).use { it.readBytes() }, storage)
-        }
         val file = File(intent.getStringExtra(EXTRA_PATH) ?: return 0)
         runName = file.name
         val projects = ProjectStore.open(this)
@@ -31,15 +28,10 @@ class GameActivity : GameScreen() {
     }
 
     companion object {
-        const val EXTRA_BUNDLED = "bundled"
         private const val EXTRA_PATH = "path"
-        private const val BUNDLED_GAME = "game.msb"
 
         fun runFile(context: Context, file: File) {
             context.startActivity(Intent(context, GameActivity::class.java).putExtra(EXTRA_PATH, file.absolutePath))
         }
-
-        /** True in an app made with `mindstone build`, which carries its game in the assets. */
-        fun hasBundledGame(context: Context): Boolean = BUNDLED_GAME in context.assets.list("").orEmpty()
     }
 }

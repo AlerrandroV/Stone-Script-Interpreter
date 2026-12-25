@@ -1135,11 +1135,22 @@ scripts, com o caminho relativo à pasta do script principal.
   `MacOS/Nome` (o runtime sem mudança, então a assinatura de código dele
   continua válida) e `Resources/game.msb` (o pacote).
 - **App de Android:** se o runtime é um APK (ZIP com `AndroidManifest.xml`),
-  o build gera outro APK. O runtime precisa ter a entrada
-  `assets/mindstone-runtime.txt`. O APK novo é o runtime com:
-  - `assets/game.msb`: o pacote, no mesmo formato do `.app`. O app, ao abrir,
-    vê esse arquivo e vai direto para a tela de jogo, sem o editor. O
-    `storage` fica na pasta privada do app.
+  o build gera outro APK. O APK do MindStone traz em
+  `assets/mindstone-game.apk` um app só com a tela de jogo, e é esse que vira
+  o jogo. Um APK de até a versão 0.1.0.59, sem ele mas com a entrada
+  `assets/mindstone-runtime.txt`, vira o jogo inteiro. Um jogo já gerado não
+  serve de runtime. O APK novo é esse app com:
+  - `assets/game.msb`: o pacote, no mesmo formato do `.app`. O `storage` fica
+    na pasta privada do app.
+  - `lib/ABI/libmindstone_jni.so`: um motor por processador. O app traz dois,
+    e o que tem Lua (`libmindstone_lua.so`) só entra, com o nome do outro, se
+    a palavra `lua`, em maiúsculas ou minúsculas, aparecer em algum script do
+    jogo, fora de linhas que começam com `//`.
+  - Os processadores da linha `processors` do `project.cfg` da pasta do
+    projeto: `arm64` (`arm64-v8a`), `arm` (`armeabi-v7a`) ou os dois, separados
+    por vírgula. Sem a linha, todos os do runtime.
+  - `assets/mindstone-engine.txt`: `lua = ARQUIVO:LINHA`, onde a Lua é usada
+    primeiro (vazio se não for), e `processors = arm64, arm`.
   - `AndroidManifest.xml` (XML binário) com textos novos no fim da tabela de
     textos: o `package` (padrão `io.github.mindstone.game.NOME`, o nome em
     minúsculas, sem acentos, com `_` no lugar do resto), o `android:label` do

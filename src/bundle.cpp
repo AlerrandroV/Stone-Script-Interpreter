@@ -91,6 +91,23 @@ std::vector<ScriptImport> script_imports(const std::string& text) {
     return found;
 }
 
+// The line of a script that names `lua`, or 0. Names do not care about
+// capitals. A word in a text counts too: Lua in a game without need only
+// takes room, and a game without the Lua it needs breaks.
+int lua_line(const std::string& text) {
+    const std::string low = to_lower_ascii(text);
+    const auto in_name = [&](std::size_t i) {
+        return i < low.size() && (std::isalnum(static_cast<unsigned char>(low[i])) || low[i] == '_');
+    };
+    for (std::size_t at = low.find("lua"); at != std::string::npos; at = low.find("lua", at + 1)) {
+        if ((at > 0 && in_name(at - 1)) || in_name(at + 3)) continue;
+        const std::size_t line = at == 0 ? 0 : low.rfind('\n', at - 1) + 1;  // npos + 1 is 0
+        if (low.compare(std::min(low.find_first_not_of(" \t", line), at), 2, "//") == 0) continue;
+        return 1 + static_cast<int>(std::count(low.begin(), low.begin() + static_cast<std::ptrdiff_t>(at), '\n'));
+    }
+    return 0;
+}
+
 struct SoundUse {
     std::string path;  // empty: worked out by the script, or the function kept to be called later
     int line;
@@ -265,6 +282,22 @@ std::string renamed_saves(const fs::path& config) {
     return out;
 }
 
+// A "key = value" line of project.cfg, read as the Android IDE does. False if there is none.
+bool config_value(const fs::path& config, const std::string& key, std::string& value) {
+    std::ifstream in(config, std::ios::binary);
+    const auto trim = [](const std::string& s) {
+        const std::size_t from = s.find_first_not_of(" \t\r");
+        return from == std::string::npos ? std::string() : s.substr(from, s.find_last_not_of(" \t\r") - from + 1);
+    };
+    for (std::string line; std::getline(in, line);) {
+        const std::size_t equal = line.find('=');
+        if (equal == std::string::npos || trim(line.substr(0, equal)) != key) continue;
+        value = trim(line.substr(equal + 1));
+        return true;
+    }
+    return false;
+}
+
 // Nome.app/Contents/{Info.plist, MacOS/<program>, Resources/game.msb}. The
 // program is the runtime unchanged, so its code signature stays valid; the
 // game goes to Resources, where the runtime looks for it.
@@ -380,8 +413,9 @@ bool load_signing_key(const BuildOptions& opts, crypto::SigningKey& key, std::st
 }
 
 int write_android_apk(const Bundle& bundle, const std::string& runtime, const std::string& runtime_path,
-                      const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path, std::ostream& out,
-                      std::ostream& err, BuildResult& result) {
+                      const BuildOptions& opts, const fs::path& main_dir, const fs::path& main_path,
+                      const fs::path& config, const std::string& lua, std::ostream& out, std::ostream& err,
+                      BuildResult& result) {
     if (opts.app) {
         err << "mindstone build: --app é só para macOS; com um APK o resultado é um app Android\n";
         return 2;
@@ -407,6 +441,12 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     req.package = package;
     req.version_code = opts.version_code;
     req.version_name = opts.version_name;
+    req.lua = lua;
+    std::string error, processors;
+    if (config_value(config, "processors", processors) && !processors_to_abis(processors, req.abis, error)) {
+        err << "mindstone build: project.cfg: processors: " << error << "\n";
+        return 1;
+    }
     if (!opts.icon.empty() && !read_all(opts.icon, req.icon)) {
         err << "mindstone build: não foi possível abrir o ícone " << opts.icon << "\n";
         return 1;
@@ -418,7 +458,6 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     std::string key_path;
     if (!load_signing_key(opts, req.key, key_path, out, err)) return 1;
     ApkResult apk;
-    std::string error;
     if (!make_apk(req, apk, error)) {
         err << "mindstone build: " << runtime_path << ": " << error << "\n";
         return 1;
@@ -445,7 +484,12 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     result.version_name = apk.version_name;
     result.version_code = apk.version_code;
     out << "App Android \"" << bundle.name << "\" (" << package << ", versão " << apk.version_name << ", código "
-        << apk.version_code << "): " << output << "\n";
+        << apk.version_code << ", " << apk.apk.size() << " bytes): " << output << "\n";
+    out << "  motor: ";
+    if (!apk.chosen) out << "completo, de um mindstone antigo";
+    else if (lua.empty()) out << "sem Lua";
+    else out << "com Lua (" << lua << ")";
+    out << "; " << abis_to_processors(apk.abis) << "\n";
     for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
     out << "  assinado com " << key_path << "\n";
     return 0;
@@ -550,6 +594,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
     std::vector<Pending> todo{{main_path, bundle.main, false, {}, ""}};
     std::map<std::string, BuildProblem> missing, missing_lua;  // by name: the first place that asks for it
     bool failed = false;
+    std::string lua;  // the first place that uses it
     bundle.files[bundle.main] = main_text;
     if (std::string saves = renamed_saves(root / "project.cfg"); !saves.empty()) bundle.files[Interpreter::kSavesFile] = saves;
     auto rel_dir_of = [](const std::string& rel) {
@@ -594,6 +639,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         };
         for (const auto& p : opts.search_paths) dirs.emplace_back(fs::absolute(p, ec), "");
         if (!cur.lua) {
+            if (const int line = lua.empty() ? lua_line(text) : 0) lua = cur.rel + ":" + std::to_string(line);
             Diagnostics d(cur.disk.string());
             parse(split_lines(text, d), d);
             if (d.has_errors()) {
@@ -678,7 +724,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         return 1;
     }
     if (looks_like_web_runtime(runtime)) return write_web_page(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err, result);
-    if (looks_like_apk(runtime)) return write_android_apk(bundle, runtime, runtime_path, opts, main_dir, main_path, out, err, result);
+    if (looks_like_apk(runtime)) return write_android_apk(bundle, runtime, runtime_path, opts, main_dir, main_path, root / "project.cfg", lua, out, err, result);
     runtime = strip_bundle(runtime);
     std::string platform = describe_executable(runtime);
     if (platform.empty()) {

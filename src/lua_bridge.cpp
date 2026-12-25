@@ -640,9 +640,10 @@ std::vector<std::string> lua_module_candidates(const std::string& name) {
 
 std::vector<std::string> lua_imports(const std::string& text, bool is_lua) {
     std::vector<std::string> out;
-    const std::string key = is_lua ? "require" : "lua.Import";
+    const std::string key = is_lua ? "require" : "lua.import";
+    const std::string low = is_lua ? text : to_lower_ascii(text);  // StoneScript's names do not care about capitals
     std::size_t pos = 0;
-    while ((pos = text.find(key, pos)) != std::string::npos) {
+    while ((pos = low.find(key, pos)) != std::string::npos) {
         const std::size_t start = pos;
         std::size_t i = pos + key.size();
         pos = i;

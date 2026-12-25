@@ -1,6 +1,5 @@
 package io.github.alerrandrov.mindstone
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
@@ -39,12 +38,6 @@ class MainActivity : IdeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // An app made with `mindstone build` is just the game: no projects.
-        if (GameActivity.hasBundledGame(this)) {
-            startActivity(Intent(this, GameActivity::class.java).putExtra(GameActivity.EXTRA_BUNDLED, true))
-            finish()
-            return
-        }
         store = ProjectStore.open(this)
         exporter = ProjectExporter(this)
         keys = KeyCopies(this) {}

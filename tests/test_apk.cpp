@@ -5,6 +5,8 @@
 #include <csignal>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <set>
 #include <sstream>
 
 #include "check.hpp"
@@ -189,6 +191,7 @@ struct Game {
     std::string error;
     std::map<std::string, std::string> files;
     std::vector<Attribute> manifest;
+    std::set<std::string> stored;  // not compressed
 
     bool has(const std::string& element, const std::string& text) const {
         for (const auto& a : manifest) {
@@ -204,7 +207,8 @@ struct Game {
     }
 };
 
-Game make_game(const std::string& icon, const std::string& runtime = read(MINDSTONE_TEST_RUNTIME_APK)) {
+Game make_game(const std::string& icon, const std::string& runtime, const std::string& lua = "",
+               const std::vector<std::string>& abis = {}) {
     static const stone::crypto::SigningKey key = [] {
         stone::crypto::SigningKey k;
         std::string error;
@@ -218,6 +222,8 @@ Game make_game(const std::string& icon, const std::string& runtime = read(MINDST
     req.package = "com.exemplo.teste";
     req.key = key;
     req.icon = icon;
+    req.lua = lua;
+    req.abis = abis;
     ApkResult out;
     Game g;
     g.made = make_apk(req, out, g.error);
@@ -228,6 +234,7 @@ Game make_game(const std::string& icon, const std::string& runtime = read(MINDST
         std::string data = e.data;
         if (e.method == 8) CHECK(zip::inflate(e.data, e.usize, e.crc, data));
         g.files[e.name] = data;
+        if (e.method == 0) g.stored.insert(e.name);
     }
     g.manifest = attributes(g.files["AndroidManifest.xml"]);
     return g;
@@ -235,9 +242,10 @@ Game make_game(const std::string& icon, const std::string& runtime = read(MINDST
 
 const char kIconFile[] = "res/drawable-nodpi-v4/game_icon.webp";
 
-void test_what_a_game_carries() {
-    const std::string png = "\x89PNG\r\n\x1a\n and the picture";
-    const Game plain = make_game("");
+// With an APK from before games had an app of their own.
+void test_old_runtime() {
+    const std::string png = "\x89PNG\r\n\x1a\n and the picture", runtime = read(MINDSTONE_TEST_RUNTIME_59_APK);
+    const Game plain = make_game("", runtime, "main.ss:1");
     CHECK(plain.made);
     // Nothing of the IDE: what it may do, its examples and the base of web pages.
     CHECK(!plain.has("uses-permission", "android.permission.INTERNET"));
@@ -252,6 +260,7 @@ void test_what_a_game_carries() {
     CHECK_EQ(plain.files.count("lib/x86_64/libmindstone_git.so"), std::size_t(0));
     CHECK_EQ(plain.files.count("assets/licenses/libgit2.txt"), std::size_t(0));
     CHECK_EQ(plain.files.count("lib/x86_64/libmindstone_jni.so"), std::size_t(1));
+    CHECK_EQ(plain.files.count("assets/mindstone-engine.txt"), std::size_t(0));  // nothing was chosen
 
     // The game's own icon: the manifest points to its place and the picture is there.
     std::uint32_t slot = 0;
@@ -261,19 +270,161 @@ void test_what_a_game_carries() {
     CHECK(slot != 0);
     CHECK(plain.app("icon") != slot);
     CHECK(plain.files.at(kIconFile).find("mindstone-game-icon-v1") != std::string::npos);
-    const Game own = make_game(png);
+    const Game own = make_game(png, runtime);
     CHECK_EQ(own.error, std::string());
     CHECK_EQ(own.app("icon"), slot);
     CHECK_EQ(own.app("roundIcon"), slot);
     CHECK_EQ(own.files.at(kIconFile), png);
 
-    const Game jpeg = make_game("\xff\xd8\xff\xe0 a photo");
+    const Game jpeg = make_game("\xff\xd8\xff\xe0 a photo", runtime);
     CHECK(!jpeg.made && jpeg.error.find("PNG") != std::string::npos);
     // A runtime from before icons: fine without one, explained with one.
     const std::string old = read(MINDSTONE_TEST_OLD_RUNTIME_APK);
     CHECK(make_game("", old).made);
     const Game refused = make_game(png, old);
     CHECK(!refused.made && refused.error.find("ícone") != std::string::npos);
+}
+
+// The app of the games, which comes inside the IDE's.
+void test_game_base() {
+    const std::string runtime = read(MINDSTONE_TEST_RUNTIME_APK), png = "\x89PNG\r\n\x1a\n and the picture";
+    const Game plain = make_game("", runtime);
+    CHECK_EQ(plain.error, std::string());
+    if (!plain.made) return;
+    std::vector<std::string> names;
+    std::string icon;
+    for (const auto& [name, data] : plain.files) {
+        if (name.rfind("res/", 0) == 0) icon = name;
+        else names.push_back(name);
+    }
+    CHECK(names == (std::vector<std::string>{"AndroidManifest.xml", "assets/game.msb", "assets/mindstone-engine.txt",
+                                             "assets/mindstone-runtime.txt", "classes.dex",
+                                             "lib/arm64-v8a/libmindstone_jni.so",
+                                             "lib/armeabi-v7a/libmindstone_jni.so", "resources.arsc"}));
+    const auto starts = [](const Game& g, const std::string& file, const std::string& text) {
+        const auto it = g.files.find(file);
+        return it != g.files.end() && it->second.rfind(text, 0) == 0;
+    };
+    CHECK(starts(plain, "classes.dex", "dex do jogo"));
+    CHECK(starts(plain, "lib/arm64-v8a/libmindstone_jni.so", "arm64 sem Lua"));
+    CHECK(starts(plain, "lib/armeabi-v7a/libmindstone_jni.so", "arm sem Lua"));
+    CHECK(plain.stored.count("lib/arm64-v8a/libmindstone_jni.so") == 0);  // still compressed
+    CHECK_EQ(plain.files.at("assets/mindstone-engine.txt"), std::string("lua =\nprocessors = arm64, arm\n"));
+    CHECK_EQ(plain.files.at("assets/game.msb"), std::string("jogo"));
+    // What Android keeps of an installed game: how it opens.
+    CHECK(plain.has("activity-alias", "io.github.alerrandrov.mindstone.MainActivity"));
+    CHECK(plain.has("manifest", "com.exemplo.teste"));
+    CHECK(!plain.has("uses-permission", ""));
+
+    const Game lua = make_game(png, runtime, "mapas/mapa.ss:3", {"arm64-v8a"});
+    CHECK(starts(lua, "lib/arm64-v8a/libmindstone_jni.so", "arm64 com Lua"));
+    CHECK_EQ(lua.files.count("lib/arm64-v8a/libmindstone_lua.so"), std::size_t(0));
+    CHECK_EQ(lua.files.count("lib/armeabi-v7a/libmindstone_jni.so"), std::size_t(0));
+    CHECK_EQ(lua.files.at("assets/mindstone-engine.txt"),
+             std::string("lua = mapas/mapa.ss:3\nprocessors = arm64\n"));
+    CHECK_EQ(lua.files.at(icon), png);
+
+    const Game missing = make_game("", runtime, "", {"arm64-v8a", "x86_64"});
+    CHECK(!missing.made);
+    CHECK_EQ(missing.error, std::string("não há motor para x86_64; este mindstone tem: arm64, arm"));
+}
+
+// A game cannot become another: it may be without Lua or a processor.
+void test_a_game_is_not_a_runtime() {
+    BuildOptions o;
+    const auto dir = make_temp_dir("mindstone-test-twice");
+    write(dir / "main.ss", ">oi\n");
+    o.script = (dir / "main.ss").string();
+    o.runtime = MINDSTONE_TEST_RUNTIME_APK;
+    o.output = (dir / "um.apk").string();
+    o.default_key = (dir / "key.pem").string();
+    std::ostringstream out, err;
+    CHECK_EQ(build_game(o, "", out, err), 0);
+    o.runtime = o.output;
+    o.output = (dir / "dois.apk").string();
+    CHECK(build_game(o, "", out, err) != 0);
+    CHECK(err.str().find("um jogo já gerado") != std::string::npos);
+    std::filesystem::remove_all(dir);
+}
+
+// What a game made from these files says of its engine, or the build's error.
+std::string engine_of(const std::map<std::string, std::string>& files, const std::string& more = "") {
+    const auto dir = make_temp_dir("mindstone-test-engine");
+    for (const auto& [name, text] : files) write(dir / name, text);
+    static const struct Keys {  // one key for all: making it is slow
+        std::filesystem::path dir = make_temp_dir("mindstone-test-keys");
+        ~Keys() { std::filesystem::remove_all(dir); }
+    } keys;
+    BuildOptions o;
+    o.script = (dir / "main.ss").string();
+    o.runtime = MINDSTONE_TEST_RUNTIME_APK;
+    o.output = (dir / "jogo.apk").string();
+    o.default_key = (keys.dir / "key.pem").string();
+    std::ostringstream out, err;
+    std::string text;
+    if (build_game(o, "", out, err) != 0) {
+        text = err.str();
+    } else {
+        std::vector<zip::ZipEntry> entries;
+        std::string error;
+        CHECK(zip::read_zip(read(o.output), entries, error));
+        for (const auto& e : entries) {
+            if (e.name == "assets/mindstone-engine.txt") text += e.data;
+            Bundle b;
+            if (e.name == "assets/game.msb" && !more.empty()) {
+                CHECK(decode_bundle(e.data, b, error));
+                CHECK_EQ(b.files.count(more), std::size_t(1));
+            }
+        }
+    }
+    std::filesystem::remove_all(dir);
+    return text;
+}
+
+void test_uses_lua() {
+    const std::string both = "\nprocessors = arm64, arm\n";
+    const std::string none = "lua =" + both;
+    CHECK_EQ(engine_of({{"main.ss", ">oi\nvar a = lua.Eval(\"1\")\n"}}), "lua = main.ss:2" + both);
+    // Names do not care about capitals, and the module goes along.
+    CHECK_EQ(engine_of({{"main.ss", "var m = Lua.Import(\"m\")\n"}, {"m.lua", "return {}\n"}}, "m.lua"),
+             "lua = main.ss:1" + both);
+    CHECK_EQ(engine_of({{"main.ss", "var m = import mapas/mapa\n"},
+                        {"mapas/mapa.ss", "\n\nvar a = LUA.import(\"m\")\n"},
+                        {"m.lua", "return {}\n"}}, "m.lua"),
+             "lua = mapas/mapa.ss:3" + both);
+    CHECK_EQ(engine_of({{"main.ss", ">@lua.x@\n"}}), "lua = main.ss:1" + both);
+    CHECK_EQ(engine_of({{"main.ss", "// usa lua\n  // lua.Import(\"m\")\nvar lualine = 1\nvar x_lua = 1\n>luar\n"}}), none);
+    CHECK_EQ(engine_of({{"main.ss", ">oi\n"}}), none);
+}
+
+void test_processors() {
+    using List = std::vector<std::string>;
+    const auto parsed = [](const std::string& text) {
+        List abis;
+        std::string error;
+        CHECK(processors_to_abis(text, abis, error));
+        CHECK_EQ(error, std::string());
+        return abis;
+    };
+    CHECK(parsed("arm64") == List{"arm64-v8a"});
+    CHECK(parsed(" ARM64 , arm") == (List{"arm64-v8a", "armeabi-v7a"}));
+    CHECK(parsed("arm arm") == List{"armeabi-v7a"});
+    CHECK(parsed("x86_64") == List{"x86_64"});
+    for (const char* bad : {"", " , ", "mips"}) {
+        List abis;
+        std::string error;
+        CHECK(!processors_to_abis(bad, abis, error) && !error.empty());
+    }
+
+    const auto with = [](const std::string& config) { return engine_of({{"main.ss", ">oi\n"}, {"project.cfg", config}}); };
+    CHECK_EQ(with("name = Oi\r\nprocessors=arm64\r\n"), std::string("lua =\nprocessors = arm64\n"));
+    CHECK_EQ(with("  processors  =  arm  \n"), std::string("lua =\nprocessors = arm\n"));
+    CHECK_EQ(with("save.processors = arm\n"), std::string("lua =\nprocessors = arm64, arm\n"));
+    CHECK_EQ(with("processors = mips\n"),
+             std::string("mindstone build: project.cfg: processors: não conheço 'mips'; use arm64, arm ou os dois, "
+                         "separados por vírgula\n"));
+    CHECK(with("processors =\n").find("processors: está vazio") != std::string::npos);
+    CHECK(with("processors = x86_64\n").find("não há motor para x86_64") != std::string::npos);
 }
 
 // Scripts that were renamed after the game was out keep the storage they had.
@@ -343,7 +494,11 @@ int main() {
 #ifndef _WIN32
     test_full_disk();
 #endif
-    test_what_a_game_carries();
+    test_old_runtime();
+    test_game_base();
+    test_a_game_is_not_a_runtime();
+    test_uses_lua();
+    test_processors();
     using namespace stone::crypto;
     {  // SHA-256 test vectors (FIPS 180-2)
         CHECK_EQ(hex(sha256("")), std::string("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
@@ -395,7 +550,7 @@ int main() {
         CHECK(!valid_android_package("com.jo-go"));
     }
     {  // an APK from the stand-in runtime
-        const std::string runtime = read(MINDSTONE_TEST_RUNTIME_APK);
+        const std::string runtime = read(MINDSTONE_TEST_RUNTIME_59_APK);
         CHECK(looks_like_apk(runtime));
         CHECK(apk_can_run_games(runtime));
         CHECK(!looks_like_apk("PK\x03\x04 not really"));
