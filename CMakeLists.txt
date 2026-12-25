@@ -65,6 +65,7 @@ add_library(stone_core STATIC
   src/screen.cpp
   src/source.cpp
   src/storage.cpp
+  src/synth.cpp
   src/value.cpp
   src/zip.cpp
 )
@@ -82,7 +83,7 @@ if(NOT MSVC)
   if(MINDSTONE_X86_32)
     list(APPEND MINDSTONE_EXACT_MATH -msse2 -mfpmath=sse)
   endif()
-  set_source_files_properties(src/advanced_math.cpp src/audio.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
+  set_source_files_properties(src/advanced_math.cpp src/audio.cpp src/synth.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)

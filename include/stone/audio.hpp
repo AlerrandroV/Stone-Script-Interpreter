@@ -38,6 +38,25 @@ Sound convert(const Sound& sound, int bits, int rate);
 bool read_wav(const std::string& bytes, Sound& out, std::string& error);
 std::string write_wav(const Sound& sound);  // 32 bits as floats
 
+// An electronic timbre. Times are in seconds; `sustain` is a level, 0 to 1.
+struct Synth {
+    Wave wave;
+    double attack, decay, sustain, release;
+    double detune = 0;  // cents between the middle and the outer voices
+    int voices = 1;
+    double sub = 0;     // level of a sine one octave below
+    double cutoff = 0;  // Hz where a low-pass filter starts, closing with the decay; 0: none
+    double fm = 0;      // how metallic the start is, fading with the decay
+};
+const Synth* builtin_synth(const std::string& name);  // null if there is none
+
+// Notes by MIDI number: 60 is C4 and 69 is A4, 440 Hz.
+constexpr int kLowestNote = 12, kHighestNote = 119;  // C0 to B8
+bool note_number(const std::string& name, int& midi);  // "A4", "C#5", "Bb3"
+double note_hz(double midi);
+// Each step is a chord that lasts `seconds_each`, or a rest if empty.
+Sound make_notes(const std::vector<std::vector<int>>& steps, double seconds_each, const Synth& synth);
+
 // Mixes what is playing. The script plays and stops sounds while the
 // system's sound thread calls mix().
 class Mixer {

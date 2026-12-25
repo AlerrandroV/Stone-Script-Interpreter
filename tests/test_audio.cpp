@@ -283,6 +283,55 @@ void two_threads() {
     sound.join();
 }
 
+int note(const std::string& name) {
+    int midi = -1;
+    return note_number(name, midi) ? midi : -1;
+}
+
+void notes() {
+    CHECK_EQ(note("A4"), 69);
+    CHECK_EQ(note("C4"), 60);
+    CHECK_EQ(note("c#5"), 73);
+    CHECK_EQ(note("Bb3"), 58);
+    CHECK_EQ(note("bb3"), 58);
+    CHECK_EQ(note("C0"), 12);
+    CHECK_EQ(note("B8"), 119);
+    for (const char* bad : {"H4", "A", "A9", "Cb0", "B#8", "", "A4x", "4", "#4", "A##4", "A-1"}) CHECK_EQ(note(bad), -1);
+    CHECK(near(note_hz(69), 440, 1e-9));
+    CHECK(near(note_hz(60), 261.6256, 1e-4));
+
+    CHECK(builtin_synth("flute") == nullptr);
+    std::vector<Sound> all;
+    for (const char* name : {"chip", "lead", "bass", "pluck", "pad", "bell"}) {
+        const Synth* synth = builtin_synth(name);
+        CHECK(synth != nullptr);
+        if (!synth) return;
+        const Sound s = make_notes({{69}}, 0.5, *synth);
+        CHECK_EQ(s.frames(), 22050u);
+        CHECK(std::fabs(s.data.front()) < 0.02f && std::fabs(s.data.back()) < 0.02f);
+        if (!(peak(s) > 0.2f && peak(s) <= 1.0f)) CHECK_EQ(std::string(name), "between 0.2 and 1");
+        // It rings: not a click followed by silence, and no jump to the end.
+        CHECK(peak(s, 4000, 9000) > 0.02f);
+        for (const Sound& other : all) CHECK(other.data != s.data);
+        all.push_back(s);
+        // The longest attack and release still fit in a short note.
+        const Sound tune = make_notes({{60}, {64}, {67}}, 0.2, *synth);
+        CHECK_EQ(tune.frames(), 26460u);
+        for (std::size_t edge : {std::size_t{8820}, std::size_t{17640}}) {
+            CHECK(std::fabs(tune.data[edge - 1]) < 0.02f && std::fabs(tune.data[edge]) < 0.02f);
+        }
+        CHECK(peak(tune, 9500, 17000) > 0.05f);
+        const Sound chord = make_notes({{60, 62, 64, 65, 67, 69, 71, 72}, {}, {60}}, 0.1, *synth);
+        CHECK(peak(chord) <= 1.0f && peak(chord) > 0.1f);
+        CHECK_EQ(peak(chord, 4410, 8820), 0.0f);
+        CHECK(make_notes({{119}}, 0.0001, *synth).frames() == 4u);
+    }
+    Synth pure{Wave::Sine, 0.005, 0, 1, 0.005};
+    CHECK(near(rising(make_notes({{69}}, 1, pure)), 440, 1));
+    Synth noise{Wave::Noise, 0.005, 0.1, 0.5, 0.005};
+    CHECK(peak(make_notes({{69}}, 0.1, noise)) > 0.2f);
+}
+
 } // namespace
 
 int main() {
@@ -291,5 +340,6 @@ int main() {
     wav_files();
     mixer();
     two_threads();
+    notes();
     return finish("audio");
 }
