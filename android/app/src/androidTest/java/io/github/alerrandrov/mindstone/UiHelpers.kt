@@ -127,21 +127,26 @@ abstract class UiTest {
             throw AssertionError()
         }
 
-    /** Uses what it finds; the screen may be drawn again between the two. */
-    private fun onFound(selector: BySelector, what: String, use: (UiObject2) -> Unit) {
+    /** Finds something and uses it; the screen may be drawn again between the two. */
+    protected fun <T> steady(step: () -> T): T {
         repeat(3) {
             try {
-                return use(find(selector, what))
+                return step()
             } catch (e: StaleObjectException) {
                 device.waitForIdle()
             }
         }
-        use(find(selector, what))
+        return step()
     }
 
-    protected fun fill(selector: BySelector, what: String, text: String) = onFound(selector, what) { it.text = text }
+    protected fun tap(selector: BySelector, what: String) = steady { find(selector, what).click() }
 
-    protected fun tap(selector: BySelector, what: String) = onFound(selector, what) { it.click() }
+    protected fun hold(selector: BySelector, what: String) = steady { find(selector, what).longClick() }
+
+    protected fun fill(selector: BySelector, what: String, text: String) = steady { find(selector, what).text = text }
+
+    /** Replaces the visible editor's text. */
+    protected fun write(text: String) = fill(By.clazz(EditText::class.java), "editor", text)
 
     protected fun assertEditorHas(text: String) = waitFor("editor com $text") {
         try {
@@ -159,7 +164,7 @@ abstract class UiTest {
         return find(selector, what)
     }
 
-    protected fun press(label: String) = reach(action(label), label, "botão $label").click()
+    protected fun press(label: String) = steady { reach(action(label), label, "botão $label").click() }
 
     /** The screen in front. */
     protected fun frontActivity(): Activity? {
@@ -204,11 +209,11 @@ abstract class UiTest {
         name, "main.ss" to context.assets.open("examples/$name.ss").use { it.readBytes().decodeToString() },
     ).file("main.ss")
 
-    protected fun openMenu() = find(By.desc(Pattern.compile("Mais opções|More options")), "menu").click()
+    protected fun openMenu() = tap(By.desc(Pattern.compile("Mais opções|More options")), "menu")
 
     protected fun menu(label: String) {
         openMenu()
-        find(By.text(label), "item $label").click()
+        tap(By.text(label), "item $label")
     }
 
     protected fun waitFor(what: String, condition: () -> Boolean) {

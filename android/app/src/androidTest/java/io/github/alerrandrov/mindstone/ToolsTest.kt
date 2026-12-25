@@ -172,7 +172,7 @@ class ToolsTest : UiTest() {
         find(By.textContains("resultado 1042"), "saída em pé")
         device.setOrientationLeft()
         waitFor("tela deitada") { device.displayWidth > device.displayHeight }
-        find(By.clazz(EditText::class.java), "linha de comando").click()
+        tap(By.clazz(EditText::class.java), "linha de comando")
         SystemClock.sleep(1000)
         val output = find(By.textContains("resultado 1042"), "saída deitado")
         shot("31-console-deitado")

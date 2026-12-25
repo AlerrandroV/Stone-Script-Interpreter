@@ -16,17 +16,17 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class DrawerTest : UiTest() {
     private fun openDrawer() {
-        find(By.desc("Arquivos"), "botão da gaveta").click()
+        tap(By.desc("Arquivos"), "botão da gaveta")
         find(By.desc("Novo arquivo"), "gaveta aberta")
     }
 
     private fun file(rel: String) = find(By.desc("Arquivo $rel"), "arquivo $rel na gaveta")
     private fun folder(rel: String) = find(By.desc("Pasta $rel"), "pasta $rel na gaveta")
-    private fun pick(label: String) = find(By.text(label), "opção $label").click()
+    private fun pick(label: String) = tap(By.text(label), "opção $label")
 
     private fun answerName(name: String) {
         fill(By.clazz(EditText::class.java).focused(true), "campo de nome", name)
-        find(By.res("android:id/button1"), "botão OK").click()
+        tap(By.res("android:id/button1"), "botão OK")
         assertTrue("$name não foi aceito", device.wait(Until.gone(By.res("android:id/button1")), TIMEOUT))
     }
 
@@ -35,16 +35,16 @@ class DrawerTest : UiTest() {
         val p = project("P", "main.ss" to "var passos = import sons/Passos\nstorage.Set(\"n\", passos.Dois())\n>`1,1,oi\n")
         openProject(p)
         openDrawer()
-        find(By.desc("Nova pasta"), "nova pasta").click()
+        tap(By.desc("Nova pasta"), "nova pasta")
         answerName("sons")
-        folder("sons").longClick()
+        steady { folder("sons").longClick() }
         pick("Novo arquivo aqui")
         pick("Script StoneScript (.ss)")
         answerName("Passos")
         find(By.text("Passos.ss"), "aba do módulo")
         assertTrue(p.file("sons/Passos.ss").isFile)
-        editor().text = "func Dois()\n  return 2\n"
-        find(By.desc("Rodar"), "rodar").click()
+        write("func Dois()\n  return 2\n")
+        tap(By.desc("Rodar"), "rodar")
         waitFor("o jogo usou o módulo") {
             File(p.saves, "main.ss.txt").let { it.isFile && it.readText().contains("2") }
         }
@@ -58,7 +58,7 @@ class DrawerTest : UiTest() {
         val p = project("P")
         openProject(p)
         openDrawer()
-        find(By.desc("Novo arquivo"), "novo arquivo").click()
+        tap(By.desc("Novo arquivo"), "novo arquivo")
         pick("Módulo Lua (.lua)")
         answerName("mapa")
         find(By.text("mapa.lua"), "aba do módulo Lua")
@@ -69,10 +69,10 @@ class DrawerTest : UiTest() {
     fun renamingAnOpenDirtyFileKeepsItsText() {
         val p = project("P", "a.ss" to "var a = 1\n")
         launch(ProjectActivity::class.java, "project" to "P", "file" to "a.ss")
-        editor().text = "var a = 77\n"
+        write("var a = 77\n")
         find(By.text("a.ss •"), "mudança não salva")
         openDrawer()
-        file("a.ss").longClick()
+        steady { file("a.ss").longClick() }
         pick("Renomear")
         answerName("b.ss")
         file("b.ss")
@@ -90,13 +90,13 @@ class DrawerTest : UiTest() {
         launch(ProjectActivity::class.java, "project" to "P", "file" to "sons/x.ss")
         find(By.text("x.ss"), "aba x.ss")
         openDrawer()
-        folder("sons").longClick()
+        steady { folder("sons").longClick() }
         pick("Mover para…")
         pick("arte")
         waitFor("a pasta mudou") { p.file("arte/sons/x.ss").isFile }
         device.pressBack()
         find(By.text("x.ss"), "aba continua aberta")
-        editor().text = "var x = 2\n"
+        write("var x = 2\n")
         find(By.text("x.ss •"), "mudança não salva")
         menu("Salvar")
         waitFor("salvou no lugar novo") { p.read("arte/sons/x.ss") == "var x = 2\n" }
@@ -108,15 +108,15 @@ class DrawerTest : UiTest() {
         val p = project("P", "a.ss" to "")
         launch(ProjectActivity::class.java, "project" to "P", "file" to "a.ss")
         openDrawer()
-        file("a.ss").longClick()
+        steady { file("a.ss").longClick() }
         pick("Apagar")
         find(By.textContains("Apagar a.ss?"), "confirmação")
-        find(By.res("android:id/button2"), "Cancelar").click()
+        tap(By.res("android:id/button2"), "Cancelar")
         assertTrue(p.file("a.ss").isFile)
-        file("a.ss").longClick()
+        steady { file("a.ss").longClick() }
         pick("Apagar")
         find(By.textContains("Apagar a.ss?"), "confirmação")
-        find(By.res("android:id/button1"), "Apagar").click()
+        tap(By.res("android:id/button1"), "Apagar")
         // The question hides the drawer, so a missing row alone does not mean deleted.
         waitFor("arquivo apagado") { !p.file("a.ss").exists() }
         assertTrue(device.wait(Until.gone(By.res("android:id/button1")), TIMEOUT))
@@ -130,7 +130,7 @@ class DrawerTest : UiTest() {
         openProject(p)
         openDrawer()
         find(By.desc("Arquivo principal main.ss"), "marca do principal")
-        file("outro.ss").longClick()
+        steady { file("outro.ss").longClick() }
         pick("Usar como principal")
         find(By.desc("Arquivo principal outro.ss"), "marca no novo principal")
         assertEquals("outro.ss", p.main())
@@ -140,9 +140,9 @@ class DrawerTest : UiTest() {
     fun packagesOfferNoChanges() {
         openProject(project("P", "packages/caixa/main.ss" to "var x = 1\n"))
         openDrawer()
-        folder("packages").click()
-        folder("packages/caixa").click()
-        file("packages/caixa/main.ss").longClick()
+        steady { folder("packages").click() }
+        steady { folder("packages/caixa").click() }
+        steady { file("packages/caixa/main.ss").longClick() }
         find(By.text("Salvar cópia em…"), "opções do arquivo do pacote")
         for (label in listOf("Renomear", "Mover para…", "Duplicar", "Apagar", "Usar como principal")) {
             assertFalse(label, device.hasObject(By.text(label)))
@@ -184,7 +184,7 @@ class DrawerTest : UiTest() {
         p.file("imagem.png").writeBytes(ByteArray(100))
         openProject(p)
         openDrawer()
-        file("imagem.png").click()
+        steady { file("imagem.png").click() }
         find(By.textContains("não é um texto"), "aviso")
         pick("Compartilhar")
         // The chooser belongs to the system.

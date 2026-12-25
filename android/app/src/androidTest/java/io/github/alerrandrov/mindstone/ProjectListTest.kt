@@ -30,13 +30,13 @@ class ProjectListTest : UiTest() {
     }
 
     private fun hold(name: String, action: String) {
-        find(By.text(name), "projeto $name").longClick()
-        find(By.text(action), "opção $action").click()
+        hold(By.text(name), "projeto $name")
+        tap(By.text(action), "opção $action")
     }
 
     private fun answerName(name: String) {
         fill(By.clazz(EditText::class.java).focused(true), "campo de nome", name)
-        find(By.res("android:id/button1"), "botão OK").click()
+        tap(By.res("android:id/button1"), "botão OK")
     }
 
     private fun listScreen(): MainActivity {
@@ -65,7 +65,7 @@ class ProjectListTest : UiTest() {
     @Test
     fun newProjectOpensWithoutErrors() {
         openList()
-        find(By.text("Novo projeto"), "botão Novo projeto").click()
+        tap(By.text("Novo projeto"), "botão Novo projeto")
         answerName("Meu jogo 2")
         find(By.textStartsWith("✓"), "editor sem erros")
         assertTrue(editor().text.contains("Olá, mundo"))
@@ -109,7 +109,7 @@ class ProjectListTest : UiTest() {
         assertEquals("x", store.get("Dois 2")!!.read("nota.txt"))
         hold("Dois", "Apagar")
         find(By.textContains("dados salvos"), "aviso dos dados salvos")
-        find(By.res("android:id/button1"), "Apagar").click()
+        tap(By.res("android:id/button1"), "Apagar")
         // The question hides the list, so a missing name alone does not mean deleted.
         waitFor("dados apagados") { !File(context.filesDir, "saves/Dois").exists() }
         find(By.text("Dois 2"), "a cópia continua")
@@ -187,9 +187,9 @@ class ProjectListTest : UiTest() {
         project("Cripta", "velho.txt" to "x")
         launch(ToolsActivity::class.java, "project" to "Cripta")
         find(By.textContains("console StoneScript"), "console")
-        find(By.clazz(EditText::class.java), "linha de comando").text = "var segredo = 5150"
+        fill(By.clazz(EditText::class.java), "linha de comando", "var segredo = 5150")
         device.pressEnter()
-        find(By.text(Pattern.compile("terminal", Pattern.CASE_INSENSITIVE)), "aba Terminal").click()
+        tap(By.text(Pattern.compile("terminal", Pattern.CASE_INSENSITIVE)), "aba Terminal")
         find(By.textContains("/Cripta $"), "terminal no projeto")
         openList()
         hold("Cripta", "Renomear")
@@ -197,12 +197,12 @@ class ProjectListTest : UiTest() {
         find(By.text("Cripta antiga"), "nome novo na lista")
         val new = project("Cripta")
         launch(ToolsActivity::class.java, "project" to "Cripta")
-        find(By.clazz(EditText::class.java), "linha de comando").text = "\"valor \" + segredo"
+        fill(By.clazz(EditText::class.java), "linha de comando", "\"valor \" + segredo")
         device.pressEnter()
         find(By.textContains("valor segredo"), "console novo, sem a variável")
-        find(By.text(Pattern.compile("terminal", Pattern.CASE_INSENSITIVE)), "aba Terminal").click()
+        tap(By.text(Pattern.compile("terminal", Pattern.CASE_INSENSITIVE)), "aba Terminal")
         find(By.textContains("/Cripta $"), "terminal no projeto novo")
-        find(By.clazz(EditText::class.java), "linha de comando").text = "echo oi > feito.txt"
+        fill(By.clazz(EditText::class.java), "linha de comando", "echo oi > feito.txt")
         device.pressEnter()
         waitFor("o arquivo foi para o projeto novo") { new.file("feito.txt").isFile }
         assertFalse(store.get("Cripta antiga")!!.file("feito.txt").exists())

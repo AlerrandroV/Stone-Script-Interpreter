@@ -22,11 +22,11 @@ class ProjectTest : UiTest() {
     private fun open(p: Project, file: String) =
         launch(ProjectActivity::class.java, "project" to p.name, "file" to file)
 
-    private fun selectTab(name: String) = find(By.text(name), "aba $name").click()
+    private fun selectTab(name: String) = tap(By.text(name), "aba $name")
 
     /** Sets the visible editor's text and waits for the tab to show it is not saved. */
     private fun type(text: String, tab: String) {
-        editor().text = text
+        write(text)
         find(By.text("$tab •"), "$tab com mudança não salva")
     }
 
@@ -42,7 +42,7 @@ class ProjectTest : UiTest() {
     fun runUsesTheMainFileWithAModuleOpen() {
         val p = project("P", "main.ss" to "storage.Set(\"quem\", \"principal\")\n>`1,1,oi\n", "util.lua" to "return {}\n")
         open(p, "util.lua")
-        find(By.desc("Rodar"), "rodar").click()
+        tap(By.desc("Rodar"), "rodar")
         waitFor("o principal rodou") { saved(p, "main.ss").isFile }
         assertTrue(saved(p, "main.ss").readText().contains("principal"))
     }
@@ -70,7 +70,7 @@ class ProjectTest : UiTest() {
     fun errorInMainOpensItAtTheLine() {
         val p = project("P", "main.ss" to "var x = 1\n\n?a < b < c\n  x()\n", "util.lua" to "return {}\n")
         open(p, "util.lua")
-        find(By.desc("Rodar"), "rodar").click()
+        tap(By.desc("Rodar"), "rodar")
         find(By.text("main.ss"), "aba do principal")
         find(By.textContains("Linha 3: comparisons cannot be chained"), "erro na barra de status")
         assertEditorHas("var x = 1")
@@ -83,10 +83,10 @@ class ProjectTest : UiTest() {
         p.file("main.ss").delete()
         p.file("project.cfg").delete()
         open(p, "um.ss")
-        find(By.desc("Rodar"), "rodar").click()
+        tap(By.desc("Rodar"), "rodar")
         find(By.text("Qual é o arquivo principal?"), "pergunta do principal")
         shot("21-escolher-principal")
-        find(By.text("dois.ss"), "dois.ss na lista").click()
+        tap(By.text("dois.ss"), "dois.ss na lista")
         waitFor("o escolhido rodou") { saved(p, "dois.ss").isFile }
         assertEquals("dois.ss", p.main())
     }
@@ -102,7 +102,7 @@ class ProjectTest : UiTest() {
         assertEditorHas("var b = 22")
         assertEquals("switching tabs must not save", "var b = 1\n", p.read("b.ss"))
         shot("22-abas")
-        find(By.desc("Desfazer"), "desfazer").click()
+        tap(By.desc("Desfazer"), "desfazer")
         assertEditorHas("var b = 1")
         menu("Salvar")
         find(By.text("b.ss"), "ponto some ao salvar")
@@ -137,7 +137,7 @@ class ProjectTest : UiTest() {
         shot("23-projeto-deitado")
         // With the keyboard open there is only room for the text; closing it brings the tabs back.
         if (!device.wait(Until.hasObject(By.textStartsWith("b.ss")), 1_000)) device.pressBack()
-        find(By.textStartsWith("b.ss"), "aba b.ss").click()
+        tap(By.textStartsWith("b.ss"), "aba b.ss")
         assertEditorHas("var b = 2")
     }
 
@@ -146,7 +146,7 @@ class ProjectTest : UiTest() {
         val p = project("P", "b.ss" to "")
         openTwoTabs(p, "main.ss", "b.ss")
         type("var b = 9\n", "b.ss")
-        find(By.desc("Fechar b.ss"), "fechar b.ss").click()
+        tap(By.desc("Fechar b.ss"), "fechar b.ss")
         assertTrue(device.wait(Until.gone(By.textStartsWith("b.ss")), TIMEOUT))
         assertEquals("var b = 9\n", p.read("b.ss"))
     }
@@ -191,7 +191,7 @@ class ProjectTest : UiTest() {
         val p = project("Ação 2", "main.ss" to "storage.Set(\"x\", 1)\n>`1,1,oi\n")
         openProject(p)
         find(By.text("Ação 2"), "nome do projeto")
-        find(By.desc("Rodar"), "rodar").click()
+        tap(By.desc("Rodar"), "rodar")
         waitFor("o jogo salvou") { File(context.filesDir, "saves/Ação 2/main.ss.txt").isFile }
     }
 
@@ -200,7 +200,7 @@ class ProjectTest : UiTest() {
         val p = project("P", "packages/caixa/main.ss" to "var x = 1\n")
         open(p, "packages/caixa/main.ss")
         find(By.textContains("só para leitura"), "aviso de só leitura")
-        find(By.textContains("var x = 1"), "texto do pacote").click()
+        tap(By.textContains("var x = 1"), "texto do pacote")
         SystemClock.sleep(300)
         device.pressKeyCode(KeyEvent.KEYCODE_A)
         device.pressKeyCode(KeyEvent.KEYCODE_TAB)
@@ -230,7 +230,7 @@ class ProjectTest : UiTest() {
                 device.wait(Until.hasObject(By.textContains("perder as mudanças")), 2_000)
             }
             shot("24-sair-sem-salvar")
-            find(By.res("android:id/button2"), "Cancelar").click()
+            tap(By.res("android:id/button2"), "Cancelar")
             assertEditorHas("var a = 22")
         }
         menu("Salvar")

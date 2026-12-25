@@ -106,7 +106,7 @@ class BuildScreenTest : UiTest() {
         build("sub/util.ss, linha 3")
         shot("72-gerar-com-erro")
         assertFalse(device.hasObject(action("Instalar")))
-        find(By.textContains("sub/util.ss, linha 3"), "erro").click()
+        tap(By.textContains("sub/util.ss, linha 3"), "erro")
         waitFor("editor") { frontActivity() is ProjectActivity }
         find(By.text("util.ss"), "aba do arquivo com erro")
         waitFor("cursor na linha 3") {
@@ -148,11 +148,11 @@ class BuildScreenTest : UiTest() {
         val (first, second) = fields.takeLast(2)
         first.text = "senha-boa-1"
         second.text = "senha-boa-2"
-        find(By.text("OK"), "OK").click()
+        tap(By.text("OK"), "OK")
         find(By.text("As senhas são diferentes"), "senhas diferentes")
         first.text = "1234567"
         second.text = "1234567"
-        find(By.text("OK"), "OK").click()
+        tap(By.text("OK"), "OK")
         find(By.textContains("pelo menos 8 caracteres"), "senha curta")
         device.pressBack()
         device.pressBack()
@@ -178,8 +178,8 @@ class BuildScreenTest : UiTest() {
         fun restore(password: String) {
             onScreen { keyCopies().restoreFrom(Uri.fromFile(copy)) }
             find(By.text("Digite a senha escolhida quando a cópia foi feita."), "pergunta da senha")
-            device.findObjects(By.clazz(EditText::class.java).pkg(pkg)).last().text = password
-            find(By.text("OK"), "OK").click()
+            steady { device.findObjects(By.clazz(EditText::class.java).pkg(pkg)).last().text = password }
+            tap(By.text("OK"), "OK")
         }
         open(p)
         restore("senha-errada")
@@ -191,7 +191,7 @@ class BuildScreenTest : UiTest() {
         find(action("Trocar a chave"), "pergunta antes de trocar")
         shot("74-trocar-chave")
         assertEquals(other, keys.fingerprint())
-        find(action("Trocar a chave"), "trocar").click()
+        tap(action("Trocar a chave"), "trocar")
         waitFor("chave trocada") { keys.fingerprint() == original }
         copy.delete()
     }

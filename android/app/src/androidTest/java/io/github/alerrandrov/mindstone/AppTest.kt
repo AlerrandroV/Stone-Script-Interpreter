@@ -40,16 +40,16 @@ class AppTest : UiTest() {
         launch(ProjectActivity::class.java, "project" to "Teste", "file" to "teste.ss")
         find(By.textStartsWith("✓"), "editor sem erros")
 
-        find(By.clazz(EditText::class.java), "editor").text = "?a < b < c\n  x()\n"
+        fill(By.clazz(EditText::class.java), "editor", "?a < b < c\n  x()\n")
         find(By.textContains("comparisons cannot be chained"), "erro na barra de status")
         shot("04-editor-erro")
 
-        find(By.desc("Desfazer"), "desfazer").click()
+        tap(By.desc("Desfazer"), "desfazer")
         find(By.textStartsWith("✓"), "sem erros depois de desfazer")
         val editor = find(By.clazz(EditText::class.java), "editor")
         assertTrue("undo did not restore the text: ${editor.text}", editor.text.contains("var x = 1"))
 
-        find(By.text("?"), "símbolo ? na barra").click()
+        tap(By.text("?"), "símbolo ? na barra")
         waitFor("símbolo inserido") { find(By.clazz(EditText::class.java), "editor").text.contains("?") }
         shot("05-editor-simbolo")
     }
@@ -118,7 +118,7 @@ class AppTest : UiTest() {
         play(scriptFile("sintaxe"))
         find(By.text("Não foi possível rodar"), "diálogo de erro de sintaxe")
         shot("10-erro-de-sintaxe")
-        find(By.res("android:id/button1"), "botão OK").click()
+        tap(By.res("android:id/button1"), "botão OK")
     }
 
     @Test
@@ -242,7 +242,7 @@ class AppTest : UiTest() {
         writeScript("tab", "$original\n")
         launch(ProjectActivity::class.java, "project" to "Teste", "file" to "tab.ss")
         find(By.textStartsWith("✓"), "editor sem erros")
-        find(By.clazz(EditText::class.java), "editor").click()
+        tap(By.clazz(EditText::class.java), "editor")
         SystemClock.sleep(300)
         device.pressKeyCode(KeyEvent.KEYCODE_TAB)
         waitFor("dois espaços inseridos pelo Tab") {
