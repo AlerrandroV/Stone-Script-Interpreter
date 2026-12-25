@@ -16,6 +16,14 @@
 
 namespace stone {
 
+const ArrayObject& arg_array(Interpreter& in, const Value& value, const char* name, SourceLoc loc) {
+    const auto* array = value.is_object() ? dynamic_cast<const ArrayObject*>(value.as_object().get()) : nullptr;
+    static const ArrayObject empty;
+    if (!array && is_empty_lua_table(value)) return empty;
+    if (!array) in.fail(loc, std::string(name) + " expects an array, got " + in.type_of(value));
+    return *array;
+}
+
 namespace {
 
 using Args = std::vector<Value>;
@@ -96,14 +104,6 @@ struct Numbers {
     V v;
     bool ints = true;  // all of them
 };
-
-const ArrayObject& arg_array(Interpreter& in, const Value& value, const char* name, SourceLoc loc) {
-    const auto* array = value.is_object() ? dynamic_cast<const ArrayObject*>(value.as_object().get()) : nullptr;
-    static const ArrayObject empty;
-    if (!array && is_empty_lua_table(value)) return empty;
-    if (!array) refuse(in, loc, name, " expects an array, got " + in.type_of(value));
-    return *array;
-}
 
 Numbers numbers(Interpreter& in, const Value& value, const char* name, SourceLoc loc) {
     const ArrayObject& array = arg_array(in, value, name, loc);

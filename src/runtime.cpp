@@ -205,6 +205,7 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     interp_ = std::make_unique<Interpreter>(*this, io);
     register_stdlib(*interp_);
     register_globals();
+    register_audio(*this, mixer_);
     base_.resize(cfg_.width, cfg_.height);
     final_.resize(cfg_.width, cfg_.height);
     if (options_.console) main_ = interp_->make_console_instance();
@@ -248,6 +249,7 @@ void Runtime::step() {
         record_error(e);  // SPEC 11: abort this frame only
     }
     compose();
+    if (audio_output_ != AudioOutput::On && (recording_ || mixer_->used())) drop_audio();
     keys_.end_frame();
     keyboard_.end_frame();
     typed_.clear();
@@ -256,6 +258,16 @@ void Runtime::step() {
     mouse_.buttons.end_frame();
     mouse_.wheel = 0;
     ++frame_;
+}
+
+void Runtime::drop_audio() {
+    audio_owed_ += static_cast<double>(Mixer::kRate) / cfg_.fps;
+    const std::size_t frames = static_cast<std::size_t>(audio_owed_);
+    audio_owed_ -= static_cast<double>(frames);
+    if (!recording_) recorded_.clear();
+    const std::size_t had = recorded_.size();
+    recorded_.resize(had + 2 * frames);
+    mixer_->mix(recorded_.data() + had, frames);
 }
 
 void Runtime::compose() {

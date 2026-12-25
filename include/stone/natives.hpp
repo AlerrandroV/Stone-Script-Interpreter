@@ -18,6 +18,8 @@ void check_arity(Interpreter& in, const std::vector<Value>& args, std::size_t mi
                  const char* name, SourceLoc loc);
 double arg_number(Interpreter& in, const Value& v, const char* name, SourceLoc loc);
 std::int32_t arg_int(Interpreter& in, const Value& v, const char* name, SourceLoc loc);
+// An array, or an empty Lua table.
+const ArrayObject& arg_array(Interpreter& in, const Value& value, const char* name, SourceLoc loc);
 std::string arg_text(Interpreter& in, const Value& v);
 
 // Keeps integers as integers when every input was an integer.

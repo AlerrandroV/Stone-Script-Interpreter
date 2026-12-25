@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "stone/audio.hpp"
 #include "stone/color.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/screen.hpp"
@@ -170,6 +171,17 @@ public:
     void mouse_button(const std::string& button, bool down);
     void mouse_wheel(int delta);  // positive: rolled up, away from the user
 
+    // Sound (SPEC 14.3). The host plays what mixer() mixes. Until it says On,
+    // each step drops one frame's worth, so sounds end at their time even
+    // without a sound card. Waiting: there will be an output (`audio.available`).
+    enum class AudioOutput { None, Waiting, On };
+    void set_audio_output(AudioOutput output) { audio_output_ = output; }
+    AudioOutput audio_output() const { return audio_output_; }
+    Mixer& mixer() { return *mixer_; }
+    // Keeps what each step drops, for `--audio FILE`.
+    void record_audio() { recording_ = true; }
+    const std::vector<std::int16_t>& recorded_audio() const { return recorded_; }
+
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
     void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) override;
 
@@ -182,6 +194,11 @@ private:
 
     Options options_;
     RuntimeConfig cfg_;
+    std::shared_ptr<Mixer> mixer_ = std::make_shared<Mixer>();
+    AudioOutput audio_output_ = AudioOutput::None;
+    bool recording_ = false;
+    std::vector<std::int16_t> recorded_;
+    double audio_owed_ = 0;  // part of a sample left from the last step
     std::unique_ptr<Interpreter> interp_;
     std::shared_ptr<ScriptInstance> main_;
     Screen base_, final_;
@@ -200,7 +217,11 @@ private:
     std::string last_error_;
 
     void register_globals();
+    void drop_audio();
     void compose();
 };
+
+// The `audio` global (src/audio_library.cpp).
+void register_audio(Runtime& rt, const std::shared_ptr<Mixer>& mixer);
 
 } // namespace stone

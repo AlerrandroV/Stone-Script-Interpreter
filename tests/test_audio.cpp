@@ -4,6 +4,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
@@ -11,8 +14,10 @@
 
 #include "check.hpp"
 #include "stone/audio.hpp"
+#include "stone/runtime.hpp"
 
 using namespace stone;
+namespace fs = std::filesystem;
 
 namespace {
 
@@ -332,6 +337,180 @@ void notes() {
     CHECK(peak(make_notes({{69}}, 0.1, noise)) > 0.2f);
 }
 
+// A game in its own folder, with a folder for its saves.
+struct Game {
+    fs::path root = make_temp_dir("mindstone-audio"), dir = root / "jogo", saves = root / "dados";
+    std::unique_ptr<Runtime> rt;
+
+    Game() { fs::create_directory(dir); }
+    ~Game() { fs::remove_all(root); }
+
+    // The first error of the run, or "".
+    std::string run(const std::string& src, long frames = 1, bool storage = true) {
+        std::ofstream(dir / "main.ss") << src;
+        Runtime::Options o;
+        if (storage) o.storage_dir = saves.string();
+        o.storage_base = dir.string();
+        rt = std::make_unique<Runtime>(o);
+        rt->set_audio_output(Runtime::AudioOutput::On);
+        Diagnostics d("main.ss");
+        if (!rt->load_file((dir / "main.ss").string(), d)) return "syntax: " + d.items().front().message;
+        for (long i = 0; i < frames; ++i) rt->step();
+        return rt->errors().empty() ? "" : rt->errors().front();
+    }
+    std::string show(const std::string& expr) {
+        const std::string error = run("var v = " + expr + "\n>`0,0,@v@");
+        std::string text = error.empty() ? rt->screen().text() : "ERROR: " + error;
+        while (!text.empty() && text.back() == '\n') text.pop_back();
+        return text;
+    }
+    // The expression fails, naming the function and saying `why`.
+    bool refuses(const std::string& expr, const std::string& why) {
+        const std::string got = show(expr);
+        if (got.rfind("ERROR: ", 0) == 0 && got.find(expr.substr(0, expr.find('('))) != std::string::npos &&
+            got.find(why) != std::string::npos) {
+            return true;
+        }
+        std::cerr << "  " << expr << " gave: " << got << '\n';
+        return false;
+    }
+};
+
+void library() {
+    Game g;
+    CHECK_EQ(g.show("audio.Tone(\"sine\", 440, 0.5).length"), "0.5");
+    CHECK_EQ(g.show("audio.Tone(\"sine\", 440, 0.5).bits"), "16");
+    CHECK_EQ(g.show("audio.Tone(\"sine\", 440, 0.5).rate"), "44100");
+    CHECK_EQ(g.show("audio.Tone(\"sine\", 440, 0.5).channels"), "1");
+    CHECK_EQ(g.show("audio.available"), "true");
+    CHECK_EQ(g.show("audio.NoteHz(\"A4\")"), "440");
+    CHECK_EQ(g.show("audio.Digits(\"007\", 100, 0.1).length"), "0.3");
+    CHECK_EQ(g.show("audio.Notes([\"C4\", 0, [\"C4\", \"E4\", 67]], 0.2, \"lead\").length"), "0.6");
+    CHECK_EQ(g.show("audio.FromSamples([0, 128, 255], 8000, 8).Samples()"), g.show("[0, 128, 255]"));
+    CHECK_EQ(g.show("audio.FromSamples([0, 128, 255], 8000, 8).Convert(16).bits"), "16");
+    CHECK_EQ(g.show("audio.FromSamples([0, 128, 255, 9], 8000, 8).Convert(16, 4000).Samples().Count()"), "2");
+    const auto same = [&](const std::string& a, const std::string& b) {
+        return g.run("var a = " + a + ".Samples()\nvar b = " + b + ".Samples()\nvar n = 0\nfor i = 0..a.Count() - 1\n"
+                     "  ?a[i] ! b[i]\n    n++\n?a.Count() ! b.Count() | n > 0 | a.Count() = 0\n  >`0,0,differ") == "" &&
+               g.rt->screen().text().find("differ") == std::string::npos;
+    };
+    CHECK(same("audio.Digits(314, 100, 0.01)", "audio.Frequencies([300, 100, 400], 0.01)"));
+    CHECK(!same("audio.Digits(315, 100, 0.01)", "audio.Frequencies([300, 100, 400], 0.01)"));
+    CHECK(same("audio.Note(69, 0.02)", "audio.Note(\"a4\", 0.02, \"CHIP\")"));
+    CHECK(same("audio.Tone(\"square\", 440, 0.02)", "audio.Frequencies([440], 0.02)"));
+    CHECK_EQ(g.run("audio.AddSynth(\"Meu\", \"saw\", 0.01, 0.1, 0.5, 0.1)\naudio.Note(\"C4\", 1, \"meu\").Play()"), "");
+    CHECK_EQ(g.rt->mixer().voices(), 1);
+
+    // From Lua: methods with ':', properties and lists.
+    CHECK_EQ(g.run("lua.Run(\"som = stone.audio.Tone('sine', 440, 1) som.volume = 0.5 som.loop = true som:Play()\")\n"
+                   ">`0,0,@lua.Eval(\"som.playing\")@ @lua.Eval(\"som.volume\")@ @lua.Eval(\"som.loop\")@"), "");
+    CHECK(g.rt->screen().text().find("true 0.5 true") != std::string::npos);
+    CHECK_EQ(g.show("lua.Eval(\"stone.audio.Notes({'C4', 0, {'C4', 'E4'}}, 0.5).length\")"), "1.5");
+    CHECK_EQ(g.show("lua.Eval(\"stone.audio.FromSamples({1, 2, 3}, 8000, 8):Samples()\")"), g.show("[1, 2, 3]"));
+    CHECK_EQ(g.show("lua.Eval(\"select(2, pcall(stone.audio.Frequencies, {}, 1)):match('empty')\")"), "empty");
+
+    // Properties reach what is playing.
+    CHECK_EQ(g.run("var s = audio.Tone(\"saw\", 200, 1)\ns.volume = 0.5\ns.pan = -1\ns.pitch = 2\ns.loop = true\n"
+                   "?loc.begin\n  s.Play()\naudio.volume = 0.25\n>`0,0,@s.playing@ @s.volume@ @s.pan@ @s.pitch@ @s.loop@ @audio.volume@"),
+             "");
+    CHECK(g.rt->screen().text().find("true 0.5 -1 2 true 0.25") != std::string::npos);
+    const std::vector<int> v = mixed(g.rt->mixer(), 100000);
+    CHECK(v[199998] != 0 || v[199990] != 0);  // still there after its 1 s
+    CHECK(std::all_of(v.begin(), v.end(), [&](const int& x) { return (&x - v.data()) % 2 == 0 || x == 0; }));
+    CHECK_EQ(g.run("var s = audio.Tone(\"saw\", 200, 1)\ns.Play()\ns.Stop()\n>`0,0,@s.playing@"), "");
+    CHECK(g.rt->screen().text().find("false") != std::string::npos);
+    CHECK_EQ(g.run("audio.Tone(\"saw\", 200, 1).Play()\naudio.Stop()"), "");
+    CHECK_EQ(g.rt->mixer().voices(), 0);
+
+    CHECK(g.refuses("audio.Tone(\"flute\", 440, 1)", "flute"));
+    CHECK(g.refuses("audio.Tone(\"sine\", -1, 1)", "22050"));
+    CHECK(g.refuses("audio.Tone(\"sine\", 30000, 1)", "22050"));
+    CHECK(g.refuses("audio.Tone(\"sine\", 440, 61)", "60"));
+    CHECK(g.refuses("audio.Tone(\"sine\", 440, 0)", "60"));
+    CHECK(g.refuses("audio.Tone(\"sine\", \"a\", 1)", "number"));
+    CHECK(g.refuses("audio.Frequencies([], 1)", "empty"));
+    CHECK(g.refuses("audio.Frequencies(440, 1)", "array"));
+    CHECK(g.refuses("audio.Frequencies([1, \"b\"], 1)", "numbers"));
+    CHECK(g.refuses("audio.Frequencies([440, 440], 31)", "60"));
+    CHECK(g.refuses("audio.Digits(\"3x\", 100, 1)", "digits"));
+    CHECK(g.refuses("audio.Digits(-5, 100, 1)", "digits"));
+    CHECK(g.refuses("audio.Digits(\"\", 100, 1)", "digits"));
+    CHECK(g.refuses("audio.Digits(9, 3000, 1)", "22050"));
+    CHECK(g.refuses("audio.FromSamples([1], 8000, 12)", "8, 16 or 32"));
+    CHECK(g.refuses("audio.FromSamples([1], 10, 8)", "1000"));
+    CHECK(g.refuses("audio.FromSamples([], 8000, 8)", "empty"));
+    CHECK(g.refuses("audio.Note(\"H4\", 1)", "H4"));
+    CHECK(g.refuses("audio.Note(200, 1)", "200"));
+    CHECK(g.refuses("audio.Note(\"C4\", 1, \"flute\")", "flute"));
+    CHECK(g.refuses("audio.Notes([[]], 1)", "8"));
+    CHECK(g.refuses("audio.Notes([[60, 61, 62, 63, 64, 65, 66, 67, 68]], 1)", "8"));
+    CHECK(g.refuses("audio.AddSynth(\"chip\", \"saw\", 0, 0, 1, 0)", "chip"));
+    CHECK(g.refuses("audio.AddSynth(\"a\", \"saw\", -1, 0, 1, 0)", "0 to 60"));
+    CHECK(g.refuses("audio.AddSynth(\"a\", \"saw\", 0, 0, 2, 0)", "0 to 1"));
+    for (const char* bad : {"volume = 2", "volume = -1", "pan = 2", "pitch = 0", "pitch = 11"}) {
+        const std::string error = g.run(std::string("var s = audio.Tone(\"saw\", 200, 1)\ns.") + bad);
+        CHECK(error.find(std::string(bad).substr(0, std::string(bad).find(' '))) != std::string::npos);
+    }
+    CHECK(g.run("audio.volume = 3").find("audio.volume") != std::string::npos);
+    CHECK_EQ(g.run("?audio.Tone(\"saw\", 200, 1).lenght = 1\n  >x") == "", false);
+
+    // Without an output the game runs the same: sounds still end.
+    CHECK_EQ(g.run(""), "");
+    g.rt->set_audio_output(Runtime::AudioOutput::None);
+    g.rt->mixer().play(1, flat(0.5f, 4410), {});
+    for (int i = 0; i < 2; ++i) g.rt->step();
+    CHECK(g.rt->mixer().playing(1));
+    for (int i = 0; i < 3; ++i) g.rt->step();
+    CHECK(!g.rt->mixer().playing(1));
+}
+
+void files() {
+    Game g;
+    const auto put = [](const fs::path& p, const std::string& bytes) {
+        fs::create_directories(p.parent_path());
+        std::ofstream(p, std::ios::binary) << bytes;
+    };
+    const std::string tone = write_wav(from_samples({1, 2, 3, 4}, 8000, 8));
+    put(g.dir / "sons" / "a.wav", tone);
+    put(g.dir / "lib" / "b.wav", tone);
+    put(g.dir / "lib" / "m.ss", "func Len()\n  return audio.Load(\"b.wav\").Samples()\n");
+    put(g.dir / "texto.wav", "isto não é um wav");
+    put(g.root / "fora.wav", tone);
+    CHECK_EQ(g.show("audio.Load(\"sons/a.wav\").Samples()"), g.show("[1, 2, 3, 4]"));
+    CHECK_EQ(g.run("var m = import lib/m\nvar v = m.Len()\n>`0,0,@v@"), "");
+    CHECK(g.rt->screen().text().find("4") != std::string::npos);
+    for (const std::string bad : {"../fora.wav", "sons/../../fora.wav", "sons\\..\\..\\fora.wav"}) {
+        CHECK(g.refuses("audio.Load(\"" + bad + "\")", "inside"));
+    }
+    CHECK(g.refuses("audio.Load(\"" + (g.root / "fora.wav").generic_string() + "\")", "inside"));
+    CHECK(g.refuses("audio.Load(\"C:fora.wav\")", "inside"));
+    CHECK(g.refuses("audio.Load(\"falta.wav\")", "falta.wav"));
+    CHECK(g.refuses("audio.Load(\"sons\")", "sons"));
+    CHECK(g.refuses("audio.Load(\"\")", "inside"));
+    CHECK(g.refuses("audio.Load(\"texto.wav\")", "WAV"));
+    std::error_code ec;
+    fs::create_symlink(g.root / "fora.wav", g.dir / "link.wav", ec);
+    if (!ec) CHECK(g.refuses("audio.Load(\"link.wav\")", "link.wav"));
+
+    CHECK_EQ(g.run("audio.FromSamples([5, 6], 8000, 8).Save(\"x.wav\")\nvar v = audio.Load(\"x.wav\").Samples()\n>`0,0,@v@"), "");
+    const std::string first = g.rt->screen().text();
+    CHECK_EQ(first, g.show("[5, 6]") + "\n");
+    // Saving again replaces the sound that Load gives.
+    CHECK_EQ(g.run("audio.FromSamples([7, 8], 8000, 8).Save(\"x.wav\")\nvar v = audio.Load(\"x.wav\").Samples()\n>`0,0,@v@"), "");
+    CHECK(g.rt->screen().text() != first);
+    CHECK(fs::is_regular_file(g.saves / "audio" / "x.wav"));
+    CHECK(!fs::exists(g.dir / "x.wav"));
+    const std::string s = "audio.Tone(\"saw\", 200, 0.1).Save(\"";
+    for (const std::string bad : {"a/b.wav", "..", "", "a\\b.wav", ".x.wav", "C:x.wav", "script.ss", "a"}) {
+        const std::string error = g.run(s + bad + "\")");
+        if (error.find("Save") == std::string::npos) CHECK_EQ(bad, "refused, but got: " + error);
+    }
+    int saved = 0;
+    for (const auto& e : fs::recursive_directory_iterator(g.root)) saved += e.path().filename() == "b.wav" || e.path().extension() == ".tmp";
+    CHECK_EQ(saved, 1);
+    CHECK(g.run(s + "x.wav\")", 1, false).find("Save") != std::string::npos);  // nowhere to save
+}
+
 } // namespace
 
 int main() {
@@ -341,5 +520,7 @@ int main() {
     mixer();
     two_threads();
     notes();
+    library();
+    files();
     return finish("audio");
 }

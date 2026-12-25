@@ -37,6 +37,7 @@ int usage(std::ostream& os, int code) {
           "opções:\n"
           "  --window                 abre o jogo numa janela em vez do terminal\n"
           "  --screenshot ARQ         com --window e --frames: salva o último frame (BMP)\n"
+          "  --audio ARQ              com --frames: salva o som do jogo (WAV)\n"
           "  --check                  só verifica a sintaxe\n"
           "  --frames N               roda N frames sem terminal e imprime a tela final\n"
           "  --press F:AÇÃO           com --frames: aperta AÇÃO no frame F (ex.: 3:left)\n"
@@ -201,7 +202,11 @@ bool parse_number(const char* s, long& out) {
 
 // Runs a loaded game in a window, in the terminal or headless (--frames).
 int play(Runtime& rt, bool window, long frames, const std::vector<Runtime::Press>& presses,
-         const std::string& screenshot, bool bundled) {
+         const std::string& screenshot, const std::string& audio, bool bundled) {
+    if (!audio.empty() && (window || frames < 0)) {
+        std::cerr << "mindstone: --audio precisa de --frames, sem --window\n";
+        return 2;
+    }
     if (window) {
         WindowOptions wo;
         wo.frames = frames;
@@ -220,7 +225,23 @@ int play(Runtime& rt, bool window, long frames, const std::vector<Runtime::Press
         std::cerr << "mindstone: --screenshot precisa de --window\n";
         return 2;
     }
-    if (frames >= 0) return rt.run_headless(frames, presses, std::cout, std::cerr);
+    if (frames >= 0) {
+        if (audio.empty()) return rt.run_headless(frames, presses, std::cout, std::cerr);
+        rt.set_audio_output(Runtime::AudioOutput::Waiting);  // the file is the output
+        rt.record_audio();
+        const int code = rt.run_headless(frames, presses, std::cout, std::cerr);
+        Sound sound;
+        sound.channels = 2;
+        for (std::int16_t v : rt.recorded_audio()) sound.data.push_back(static_cast<float>(v) / 32768);
+        std::ofstream file(audio, std::ios::binary);
+        file << write_wav(sound);
+        file.close();
+        if (!file) {
+            std::cerr << "mindstone: não foi possível gravar " << audio << "\n";
+            return 1;
+        }
+        return code;
+    }
     return run_in_terminal(rt);
 }
 
@@ -263,6 +284,7 @@ int main(int argc, char** argv) {
     std::vector<Runtime::Press> presses;
     std::optional<bool> window_flag;  // --window / --terminal
     std::string screenshot;
+    std::string audio;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -287,7 +309,7 @@ int main(int argc, char** argv) {
             bool allowed = a == "--help" || a == "-h" || a == "--version" || a == "--frames" || a == "--press" ||
                            a == "--width" || a == "--height" || a == "--fps" || a == "--seed" ||
                            a == "--storage" || a == "--no-storage" || a == "--window" || a == "--terminal" ||
-                           a == "--screenshot";
+                           a == "--screenshot" || a == "--audio";
             if (a == "--help" || a == "-h") {
                 std::cout << bundle.name << ": jogo feito com mindstone " << kVersion
                           << "\n\nopções: --window, --terminal, --frames N, --press F:AÇÃO, --seed N,\n"
@@ -309,6 +331,7 @@ int main(int argc, char** argv) {
         else if (a == "--window") window_flag = true;
         else if (a == "--terminal") window_flag = false;
         else if (a == "--screenshot") screenshot = need("um arquivo");
+        else if (a == "--audio") audio = need("um arquivo");
         else if (a == "--frames") frames = number("um número de frames");
         else if (a == "--width") opts.config.width = static_cast<int>(number("um número"));
         else if (a == "--height") opts.config.height = static_cast<int>(number("um número"));
@@ -357,7 +380,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (rt.config().title.empty() || rt.config().title == bundle.main) rt.config().title = bundle.name;
-        return play(rt, window, frames, presses, screenshot, bundled);
+        return play(rt, window, frames, presses, screenshot, audio, bundled);
     }
 
     // Packages installed with -g, after the script's own packages/ folder.
@@ -393,5 +416,5 @@ int main(int argc, char** argv) {
         diags.print(std::cerr);
         return 1;
     }
-    return play(rt, window, frames, presses, screenshot, false);
+    return play(rt, window, frames, presses, screenshot, audio, false);
 }

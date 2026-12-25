@@ -50,6 +50,7 @@ add_library(stone_core STATIC
   src/advanced_math.cpp
   src/ast_dump.cpp
   src/audio.cpp
+  src/audio_library.cpp
   src/bundle_format.cpp
   src/color.cpp
   src/crypto.cpp
@@ -83,7 +84,7 @@ if(NOT MSVC)
   if(MINDSTONE_X86_32)
     list(APPEND MINDSTONE_EXACT_MATH -msse2 -mfpmath=sse)
   endif()
-  set_source_files_properties(src/advanced_math.cpp src/audio.cpp src/synth.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
+  set_source_files_properties(src/advanced_math.cpp src/audio.cpp src/audio_library.cpp src/synth.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
@@ -243,6 +244,9 @@ find_package(Threads REQUIRED)
 target_link_libraries(test_audio PRIVATE stone_core Threads::Threads)
 target_compile_options(test_audio PRIVATE ${MINDSTONE_WARNINGS})
 add_test(NAME audio COMMAND test_audio)
+add_test(NAME audio_record
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSCRIPT=${CMAKE_SOURCE_DIR}/tests/audio/tocar.ss
+                 -DWORK=${CMAKE_BINARY_DIR}/audio_record.wav -P ${CMAKE_SOURCE_DIR}/tests/audio/record.cmake)
 
 add_executable(test_lua tests/test_lua.cpp)
 target_link_libraries(test_lua PRIVATE stone_core)
