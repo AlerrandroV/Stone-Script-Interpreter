@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <memory>
 #include <ostream>
 #include <unordered_map>
@@ -195,7 +196,7 @@ private:
     Options options_;
     RuntimeConfig cfg_;
     std::shared_ptr<Mixer> mixer_ = std::make_shared<Mixer>();
-    AudioOutput audio_output_ = AudioOutput::None;
+    std::atomic<AudioOutput> audio_output_{AudioOutput::None};  // the output's thread sets it if it fails
     bool recording_ = false, audio_started_ = false;
     std::vector<std::int16_t> recorded_;
     double audio_owed_ = 0;  // part of a sample left from the last step

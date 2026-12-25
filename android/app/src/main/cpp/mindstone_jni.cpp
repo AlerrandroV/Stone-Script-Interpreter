@@ -1,7 +1,9 @@
 // JNI bridge between the Android app (NativeEngine.kt) and the interpreter.
 #include <jni.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -79,6 +81,7 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
     try {
         e->rt = std::make_unique<stone::Runtime>(
             project_options(env, project_dir, storage_dir, storage_base, global_packages));
+        e->rt->set_audio_output(stone::Runtime::AudioOutput::Waiting);
         e->rt->keys().set_precise(true);  // touch and gamepads report releases
         const std::string file = to_utf8(env, path);
         stone::Diagnostics diags(file.substr(file.find_last_of('/') + 1));
@@ -110,6 +113,7 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
         o.mobile = true;
         o.files = std::make_shared<const std::map<std::string, std::string>>(bundle.files);
         e->rt = std::make_unique<stone::Runtime>(o);
+        e->rt->set_audio_output(stone::Runtime::AudioOutput::Waiting);
         e->rt->keys().set_precise(true);
         stone::Diagnostics diags(bundle.main);
         const std::string main = stone::Interpreter::kBundlePrefix + bundle.main;
@@ -266,6 +270,30 @@ JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_mouseWh
     Engine* e = engine(handle);
     std::lock_guard<std::mutex> lock(e->mutex);
     e->rt->mouse_wheel(delta);
+}
+
+// Sound (SPEC 14.3). The mixer has its own lock: these must not wait for the
+// engine's, which a slow script holds for its whole frame.
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_setAudioOutput(JNIEnv*, jclass, jlong handle,
+                                                                                        jint output) {
+    engine(handle)->rt->set_audio_output(static_cast<stone::Runtime::AudioOutput>(output));
+}
+
+JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_audioUsed(JNIEnv*, jclass,
+                                                                                       jlong handle) {
+    return engine(handle)->rt->mixer().used() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_mix(JNIEnv* env, jclass, jlong handle,
+                                                                             jshortArray out) {
+    std::int16_t piece[2 * 256];
+    const jsize size = env->GetArrayLength(out);
+    for (jsize at = 0; at + 1 < size;) {
+        const jsize n = std::min<jsize>(size - at, 2 * 256) & ~1;
+        engine(handle)->rt->mixer().mix(piece, static_cast<std::size_t>(n / 2));
+        env->SetShortArrayRegion(out, at, n, piece);
+        at += n;
+    }
 }
 
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_lastError(JNIEnv* env, jclass,

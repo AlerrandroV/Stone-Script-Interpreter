@@ -86,6 +86,10 @@ if(NOT MSVC)
   endif()
   set_source_files_properties(src/advanced_math.cpp src/audio.cpp src/audio_library.cpp src/synth.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
 endif()
+# Four copies go in each APK: what does not run every frame is made small.
+if(ANDROID)
+  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
+endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
   target_link_libraries(stone_core PRIVATE bcrypt)  # BCryptGenRandom, for signing keys

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.hardware.input.InputManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -34,6 +35,7 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
     private val input = GameInput { handle }
     private var inputManager: InputManager? = null
     private var loop: Thread? = null
+    private var sound: GameSound? = null
     @Volatile private var running = false
     private var vertical: Boolean? = null
     private var runName: String? = null  // reported to the console when the game ends
@@ -76,6 +78,8 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
             return
         }
 
+        sound = GameSound(handle)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
@@ -118,6 +122,7 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
         // Gamepads already connected get their slots first, in device order.
         for (id in InputDevice.getDeviceIds()) input.deviceAdded(InputDevice.getDevice(id))
         inputManager?.registerInputDeviceListener(this, Handler(Looper.getMainLooper()))
+        sound?.resume()
         startLoop()
     }
 
@@ -126,13 +131,16 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
         inputManager?.unregisterInputDeviceListener(this)
         releaseInput()
         stopLoop()
+        sound?.pause()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         // A script stuck in an endless loop never returns from step(); freeing
         // the engine under it would crash, so it is left to the process then.
-        if (stopLoop() && handle != 0L) {
+        val stopped = stopLoop()
+        val silent = sound?.close() ?: true
+        if (stopped && silent && handle != 0L) {
             runName?.let { name ->
                 val load = parseDiagnostics(NativeEngine.loadErrors(handle)).joinToString("\n") { "linha ${it.line}: ${it.message}" }
                 ConsoleSession.gameEnded(name, load, NativeEngine.errors(handle))
@@ -207,6 +215,7 @@ class GameActivity : Activity(), InputManager.InputDeviceListener {
         while (running) {
             val started = System.nanoTime()
             NativeEngine.step(handle)
+            sound?.update()
             stepNanos += System.nanoTime() - started
             // Every 5 s, log the real frame rate and the interpreter's share.
             if (++frames == 150) {

@@ -64,6 +64,17 @@ object NativeEngine {
     @JvmStatic external fun mouseMove(handle: Long, x: Int, y: Int)
     @JvmStatic external fun mouseButton(handle: Long, button: String, down: Boolean)
     @JvmStatic external fun mouseWheel(handle: Long, delta: Int)
+
+    // Sound; keep in sync with Runtime::AudioOutput. These never wait for a running step.
+    const val AUDIO_NONE = 0
+    const val AUDIO_WAITING = 1
+    const val AUDIO_ON = 2
+    @JvmStatic external fun setAudioOutput(handle: Long, output: Int)
+    /** Something has played, so the output is worth opening. */
+    @JvmStatic external fun audioUsed(handle: Long): Boolean
+    /** Fills [out] with the next stereo samples, 44,100 a second. */
+    @JvmStatic external fun mix(handle: Long, out: ShortArray)
+
     @JvmStatic external fun lastError(handle: Long): String
     @JvmStatic external fun quitRequested(handle: Long): Boolean
     @JvmStatic external fun configInt(handle: Long, key: Int): Int
