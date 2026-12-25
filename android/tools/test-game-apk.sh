@@ -2,7 +2,9 @@
 # Installs games made with `mindstone build` (from tests/bundle*/main.ss) on
 # the running emulator, all at once and beside the IDE, and checks that each
 # app opens straight into its game and runs it: the script saves "rodou" in
-# its storage on every frame. A game must not create the IDE's projects.
+# its storage on every frame. A game must not create the IDE's projects, and
+# Back must close it, so that opening it again starts it over: Android 12 and
+# later would leave it stopped behind the home screen.
 # Usage: test-game-apk.sh output-folder game.apk package [game.apk package...]
 set -u
 out=$1
@@ -41,6 +43,17 @@ for pkg in $packages; do
     [ "$ran" = 1 ] || fail "$pkg did not run its script"
     grep -q "$pkg/io.github.alerrandrov.mindstone.GameActivity" "$out/$pkg-activities.txt" || fail "$pkg did not open the game"
     if grep -qx projects "$out/$pkg-files.txt"; then fail "$pkg created the IDE's projects"; fi
+    adb shell input keyevent KEYCODE_BACK
+    closed=0
+    for _ in $(seq 1 10); do
+        sleep 1
+        adb shell dumpsys activity activities > "$out/$pkg-after-back.txt" || true
+        if ! grep -q "Hist .*$pkg/io.github.alerrandrov.mindstone" "$out/$pkg-after-back.txt"; then
+            closed=1
+            break
+        fi
+    done
+    [ "$closed" = 1 ] || fail "Back did not close $pkg"
 done
 
 for pkg in $packages; do

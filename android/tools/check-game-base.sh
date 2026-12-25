@@ -46,9 +46,12 @@ unzip -q "$apk" 'lib/*' 'res/*' -d "$work/x"
 grep -rlq mindstone-game-icon-v1 "$work/x/res" || fail "the icon's picture has no mark"
 for lib in "$work"/x/lib/*/*.so; do
     name=${lib#"$work"/x/}
-    if "$nm" -D --defined-only "$lib" | grep -v ' T Java_io_github_alerrandrov_mindstone_NativeEngine_'; then
+    "$nm" -D --defined-only "$lib" > "$work/exports" || fail "llvm-nm cannot read $name"
+    if grep -v ' T Java_io_github_alerrandrov_mindstone_NativeEngine_' "$work/exports"; then
         fail "$name exports more than the bridge"
     fi
+    # The function every game starts with.
+    grep -q 'NativeEngine_createBundle$' "$work/exports" || fail "$name does not export the bridge"
     case $name in
         *_jni.so) ! grep -aq 'attempt to compare two' "$lib" || fail "$name has Lua inside" ;;
         *_lua.so) grep -aq 'attempt to compare two' "$lib" || fail "$name has no Lua" ;;
