@@ -794,8 +794,6 @@ arrays novos e nunca mudam os que receberam.
 O exemplo `examples/ilha.ss` faz um mapa sem fim com `Fractal` e um título
 animado com `Ease`.
 
----
-
 ### 14.3 Áudio (`audio`) [D]
 
 Extensão do mindstone: `audio` **não existe no Stone Story**. Os sons são
@@ -870,6 +868,8 @@ A saída só abre quando o jogo toca o primeiro som. Sem ela, tudo roda igual,
 mudo, e os sons terminam no tempo certo. `--frames N --audio ARQ` grava num
 WAV o que o jogo tocaria. O exemplo `examples/sons.ss` é uma mesa de efeitos
 e uma música nos seis timbres.
+
+---
 
 ## 15. Runtime de terminal (`mindstone`)
 
