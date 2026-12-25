@@ -353,12 +353,14 @@ add_test(NAME bundle_web_title
 set_tests_properties(bundle_web_title PROPERTIES FIXTURES_REQUIRED bundle_web)
 
 # The window runtime, drawn without a display or GPU by SDL's dummy
-# driver and software renderer.
+# driver and software renderer. The sound goes to a dummy too: ALSA keeps its
+# settings until the end where there is no sound card, a leak to ASan
+# (audio_output tests the sound).
 if(MINDSTONE_WINDOW)
   add_test(NAME window_cripta
            COMMAND mindstone --window --no-storage --seed 3 --frames 30 --screenshot ${CMAKE_BINARY_DIR}/window_cripta.bmp
                    ${CMAKE_SOURCE_DIR}/examples/cripta.ss)
-  set_tests_properties(window_cripta PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_shot)
+  set_tests_properties(window_cripta PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_shot)
   add_test(NAME window_screenshot COMMAND ${CMAKE_COMMAND} -E sha256sum ${CMAKE_BINARY_DIR}/window_cripta.bmp)
   set_tests_properties(window_screenshot PROPERTIES FIXTURES_REQUIRED window_shot)
 endif()

@@ -127,18 +127,21 @@ abstract class UiTest {
             throw AssertionError()
         }
 
-    /** Types in a field; the screen may be drawn again between finding it and typing. */
-    protected fun fill(selector: BySelector, what: String, text: String) {
+    /** Uses what it finds; the screen may be drawn again between the two. */
+    private fun onFound(selector: BySelector, what: String, use: (UiObject2) -> Unit) {
         repeat(3) {
             try {
-                find(selector, what).text = text
-                return
+                return use(find(selector, what))
             } catch (e: StaleObjectException) {
                 device.waitForIdle()
             }
         }
-        find(selector, what).text = text
+        use(find(selector, what))
     }
+
+    protected fun fill(selector: BySelector, what: String, text: String) = onFound(selector, what) { it.text = text }
+
+    protected fun tap(selector: BySelector, what: String) = onFound(selector, what) { it.click() }
 
     protected fun assertEditorHas(text: String) = waitFor("editor com $text") {
         try {

@@ -41,7 +41,7 @@ class ToolsTest : UiTest() {
         device.pressEnter()
     }
 
-    private fun tab(label: String) = find(action(label), "aba $label").click()
+    private fun tab(label: String) = tap(action(label), "aba $label")
 
     @Test
     fun consoleEvaluatesStoneScript() {
