@@ -174,9 +174,6 @@ jobs:
     needs: web-runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -223,24 +220,6 @@ jobs:
             "${build_tools}apksigner" verify --verbose --min-sdk-version 24 $apk
             "${build_tools}aapt2" dump badging $apk | head -n 5
           done
-
-      # Temporary, for one run: a game made with the 0.1.0.59 app, when the
-      # whole IDE became the game, updated by one made now.
-      - name: Build an old game and its update
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 51708981516 -R "$GITHUB_REPOSITORY" -n mindstone-android-59 -D "$RUNNER_TEMP/old"
-          mkdir -p "$RUNNER_TEMP/v1" "$RUNNER_TEMP/v2"
-          echo 'storage.Set("dado", 41)' > "$RUNNER_TEMP/v1/main.ss"
-          echo 'storage.Set("lido", storage.Get("dado", 0) + 1)' > "$RUNNER_TEMP/v2/main.ss"
-          build-host/mindstone build "$RUNNER_TEMP/v1/main.ss" --name "Jogo do celular" --version-code 1 \
-            --runtime "$RUNNER_TEMP/old/mindstone-debug-59.apk" -o old1.apk
-          build-host/mindstone build "$RUNNER_TEMP/v2/main.ss" --name "Jogo do celular" --version-code 2 \
-            --runtime android/app/build/outputs/apk/debug/app-debug.apk -o old2.apk
-          gh run download 51806684760 -R "$GITHUB_REPOSITORY" -n mindstone-android-61 -D "$RUNNER_TEMP/unfixed"
-          build-host/mindstone build tests/bundle_plain/main.ss --name "Sem correcao" \
-            --runtime "$RUNNER_TEMP/unfixed/mindstone-debug-61.apk" -o unfixed.apk
 
       # The runner's cmdline-tools are older than its SDK and warn "SDK XML
       # versions up to 3" on every sdkmanager call the emulator action makes.

@@ -26,15 +26,6 @@ sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste
     ../game2.apk io.github.mindstone.game.outro_jogo "Outro jogo" || failed
 sh tools/test-built-game.sh ../game-apk ../screenshots/gerado-1.apk ../screenshots/gerado-2.apk || failed
 rm -f ../screenshots/gerado-*.apk
-echo "=== Back in a game made before its fix (should fail on Android 12 and later)"
-if sh tools/test-game-apk.sh ../game-apk/sem-correcao ../unfixed.apk io.github.mindstone.game.sem_correcao "Sem correcao"; then
-    echo "=== before the fix: passed"
-else
-    echo "=== before the fix: failed"
-fi
-adb uninstall io.github.mindstone.game.sem_correcao || true
-echo "=== update of a game made by 0.1.0.59"
-sh tools/test-built-game.sh ../game-apk/antigo ../old1.apk ../old2.apk || failed
 # A PC opens the key's copy as android/README.md says. A key made for the test.
 openssl pkcs12 -in ../screenshots/chave-de-teste.p12 -passin pass:senha-boa-1 -nodes -legacy 2>&1 \
     | grep -q "BEGIN PRIVATE KEY" || { echo "::error::openssl did not open the key's copy"; failed; }
