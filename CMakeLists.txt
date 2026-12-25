@@ -238,7 +238,8 @@ target_compile_options(test_math PRIVATE ${MINDSTONE_WARNINGS})
 add_test(NAME math COMMAND test_math)
 
 add_executable(test_audio tests/test_audio.cpp)
-target_link_libraries(test_audio PRIVATE stone_core)
+find_package(Threads REQUIRED)
+target_link_libraries(test_audio PRIVATE stone_core Threads::Threads)
 target_compile_options(test_audio PRIVATE ${MINDSTONE_WARNINGS})
 add_test(NAME audio COMMAND test_audio)
 

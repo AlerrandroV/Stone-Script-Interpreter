@@ -1,8 +1,12 @@
 // Sounds, the mixer and the `audio` library (SPEC 14.3).
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
@@ -153,11 +157,139 @@ void wav_files() {
     CHECK(s.data == (std::vector<float>{0.0f, 1.0f}));
 }
 
+std::shared_ptr<const Sound> flat(float level, std::size_t frames, int rate = 44100) {
+    Sound s;
+    s.rate = rate;
+    s.data.assign(frames, level);
+    return std::make_shared<const Sound>(std::move(s));
+}
+
+std::vector<int> mixed(Mixer& m, std::size_t frames) {
+    std::vector<std::int16_t> v(frames * 2, 99);
+    m.mix(v.data(), frames);
+    return std::vector<int>(v.begin(), v.end());
+}
+
+bool around(int value, int want) { return std::abs(value - want) <= 1; }
+
+// How many frames are not silence.
+int heard(Mixer& m, std::size_t frames) {
+    const std::vector<int> v = mixed(m, frames);
+    int n = 0;
+    for (std::size_t i = 0; i < v.size(); i += 2) n += v[i] != 0;
+    return n;
+}
+
+void mixer() {
+    Mixer m;
+    CHECK(!m.used());
+    CHECK_EQ(heard(m, 1000), 0);
+    m.play(1, flat(0.5f, 1000), {});
+    CHECK(m.used() && m.playing(1) && !m.playing(2));
+    std::vector<int> v = mixed(m, 1500);
+    CHECK(around(v[0], 16383) && around(v[1], 16383) && around(v[1998], 16383) && around(v[1999], 16383));
+    CHECK(v[2000] == 0 && v[2999] == 0);
+    CHECK(!m.playing(1));
+
+    Mixer::Settings left;
+    left.volume = 0.5f;
+    left.pan = -1;
+    m.set_volume(0.5f);
+    m.play(1, flat(0.8f, 1000), left);
+    v = mixed(m, 1000);
+    CHECK(around(v[500], 6553) && v[501] == 0);
+    m.set_volume(1);
+
+    Mixer::Settings fast;
+    fast.pitch = 2;
+    m.play(1, flat(0.5f, 1000), fast);
+    CHECK(around(heard(m, 3000), 500));
+    m.play(1, flat(0.5f, 1000, 22050), {});
+    CHECK(around(heard(m, 3000), 2000));
+
+    Mixer::Settings loop;
+    loop.loop = true;
+    m.play(1, flat(0.5f, 100), loop);
+    CHECK_EQ(heard(m, 1050), 1050);
+    m.play(2, flat(0.1f, 1, 192000), [] { Mixer::Settings s; s.loop = true; s.pitch = 10; return s; }());  // a single sample
+    CHECK_EQ(heard(m, 1050), 1050);
+    // A change of volume and a stop reach what is playing, in 2 ms and with no click.
+    Mixer::Settings quiet = loop;
+    quiet.volume = 0;
+    m.stop(2);
+    CHECK(!m.playing(2) && m.playing(1));
+    m.change(1, quiet);
+    v = mixed(m, 1000);
+    for (std::size_t i = 2; i < v.size(); i += 2) {
+        if (std::abs(v[i] - v[i - 2]) > 400) {
+            CHECK(!"click");
+            break;
+        }
+    }
+    CHECK_EQ(v[400], 0);
+    m.stop_all();
+    CHECK(!m.playing(1));
+    heard(m, 1000);
+    CHECK_EQ(heard(m, 100), 0);
+
+    for (int i = 0; i < 4; ++i) m.play(1, flat(0.9f, 100), {});
+    v = mixed(m, 100);
+    CHECK_EQ(v[50], 32767);
+    for (int i = 0; i < 4; ++i) m.play(1, flat(-0.9f, 100), {});
+    v = mixed(m, 100);
+    CHECK_EQ(v[50], -32768);
+
+    // At most 32: the oldest gives its place, but not the ones in a loop.
+    std::weak_ptr<const Sound> first;
+    {
+        auto s = flat(0.01f, 100000);
+        first = s;
+        m.play(7, s, {});
+    }
+    for (int i = 0; i < 10000; ++i) m.play(8, flat(0.01f, 100), {});
+    CHECK_EQ(m.voices(), 32);
+    CHECK(!m.playing(7));
+    heard(m, 1000);
+    CHECK_EQ(m.voices(), 0);
+    CHECK(first.expired());
+    for (int i = 0; i < 40; ++i) m.play(100 + i, flat(0.01f, 100), loop);
+    CHECK_EQ(m.voices(), 32);
+    CHECK(m.playing(131) && !m.playing(132));
+    m.play(9, flat(0.5f, 100), {});
+    CHECK(!m.playing(9));
+}
+
+// The sound thread mixes while the script plays, changes and stops.
+void two_threads() {
+    Mixer m;
+    std::atomic<bool> stop{false};
+    std::thread sound([&] {
+        std::vector<std::int16_t> out(512);
+        while (!stop) m.mix(out.data(), 256);
+    });
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    for (int i = 0; std::chrono::steady_clock::now() < end; ++i) {
+        Mixer::Settings s;
+        s.volume = static_cast<float>(i % 10) / 10;
+        s.loop = i % 3 == 0;
+        m.play(i % 5, flat(0.1f, 300), s);
+        m.change(i % 5, s);
+        m.set_volume(s.volume);
+        if (i % 7 == 0) m.stop(i % 5);
+        if (i % 101 == 0) m.stop_all();
+        CHECK(m.voices() <= Mixer::kVoices);
+    }
+    stop = true;
+    sound.join();
+}
+
 } // namespace
 
 int main() {
     waves();
     samples();
     wav_files();
+    mixer();
+    two_threads();
     return finish("audio");
 }

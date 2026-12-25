@@ -1,5 +1,8 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -34,5 +37,49 @@ Sound convert(const Sound& sound, int bits, int rate);
 // WAV files: whole numbers of 8, 16, 24 and 32 bits, and 32-bit floats.
 bool read_wav(const std::string& bytes, Sound& out, std::string& error);
 std::string write_wav(const Sound& sound);  // 32 bits as floats
+
+// Mixes what is playing. The script plays and stops sounds while the
+// system's sound thread calls mix().
+class Mixer {
+public:
+    static constexpr int kRate = 44100, kVoices = 32;
+    struct Settings {
+        float volume = 1, pan = 0, pitch = 1;
+        bool loop = false;
+    };
+
+    // Every play is a voice of its own; `source` names them all. When 32 are
+    // playing, the oldest one that is not in a loop gives its place.
+    void play(int source, std::shared_ptr<const Sound> sound, Settings settings);
+    void change(int source, Settings settings);
+    void stop(int source);
+    void stop_all();
+    bool playing(int source) const;
+    int voices() const;
+    void set_volume(float volume);
+    float volume() const;
+    bool used() const;  // something has played, so the system's output is worth opening
+
+    void mix(std::int16_t* out, std::size_t frames);  // stereo, left and right alternate
+
+private:
+    struct Voice {
+        int source;
+        std::shared_ptr<const Sound> sound;
+        Settings settings;
+        double at = 0;               // frame of the sound
+        float left = -1, right = 0;  // gains now; -1 before the first mix
+        bool stopping = false;
+    };
+    mutable std::mutex mutex_;
+    std::vector<Voice> voices_;  // oldest first
+    // Ended sounds, freed by the script's thread: freeing may be slow.
+    std::vector<std::shared_ptr<const Sound>> ended_;
+    float volume_ = 1;
+    bool used_ = false;
+
+    int count() const;
+    void release(std::vector<Voice>& from, std::size_t index);
+};
 
 } // namespace stone

@@ -247,4 +247,138 @@ std::string write_wav(const Sound& s) {
     return out;
 }
 
+// ------------------------------------------------------------------- mixer
+
+int Mixer::count() const {
+    int n = 0;
+    for (const Voice& v : voices_) n += !v.stopping;
+    return n;
+}
+
+void Mixer::release(std::vector<Voice>& from, std::size_t index) {
+    ended_.push_back(std::move(from[index].sound));
+    from.erase(from.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+void Mixer::play(int source, std::shared_ptr<const Sound> sound, Settings settings) {
+    std::vector<std::shared_ptr<const Sound>> ended;  // freed after the lock
+    std::lock_guard<std::mutex> lock(mutex_);
+    ended.swap(ended_);
+    if (sound->frames() == 0) return;
+    if (count() >= kVoices) {
+        std::size_t oldest = 0;
+        while (oldest < voices_.size() && (voices_[oldest].stopping || voices_[oldest].settings.loop)) ++oldest;
+        if (oldest == voices_.size()) return;
+        voices_[oldest].stopping = true;
+    }
+    // Voices still fading out are few, whatever the script does in a frame.
+    if (voices_.size() >= 2 * kVoices) {
+        for (std::size_t i = 0; i < voices_.size(); ++i) {
+            if (!voices_[i].stopping) continue;
+            release(voices_, i);
+            break;
+        }
+    }
+    Voice v;
+    v.source = source;
+    v.sound = std::move(sound);
+    v.settings = settings;
+    voices_.push_back(std::move(v));
+    used_ = true;
+}
+
+void Mixer::change(int source, Settings settings) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (Voice& v : voices_) {
+        if (v.source == source) v.settings = settings;
+    }
+}
+
+void Mixer::stop(int source) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (Voice& v : voices_) v.stopping = v.stopping || v.source == source;
+}
+
+void Mixer::stop_all() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (Voice& v : voices_) v.stopping = true;
+}
+
+bool Mixer::playing(int source) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const Voice& v : voices_) {
+        if (v.source == source && !v.stopping) return true;
+    }
+    return false;
+}
+
+int Mixer::voices() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return count();
+}
+
+void Mixer::set_volume(float volume) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    volume_ = volume;
+}
+
+float Mixer::volume() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return volume_;
+}
+
+bool Mixer::used() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return used_;
+}
+
+void Mixer::mix(std::int16_t* out, std::size_t frames) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    while (frames > 0) {
+        // Gains go to their new value along each piece, so nothing clicks.
+        const std::size_t n = std::min(frames, kRamp);
+        float sum[2 * kRamp] = {};
+        for (std::size_t k = 0; k < voices_.size();) {
+            Voice& v = voices_[k];
+            const float level = v.stopping ? 0 : v.settings.volume * volume_;
+            const float left = level * std::min(1.0f, 1 - v.settings.pan), right = level * std::min(1.0f, 1 + v.settings.pan);
+            if (v.left < 0) {
+                v.left = left;
+                v.right = right;
+            }
+            const Sound& s = *v.sound;
+            const std::size_t have = s.frames(), ch = static_cast<std::size_t>(s.channels);
+            const double step = static_cast<double>(s.rate) / kRate * static_cast<double>(v.settings.pitch);
+            bool over = false;
+            for (std::size_t i = 0; i < n; ++i) {
+                if (v.at >= static_cast<double>(have)) {
+                    if (!v.settings.loop) {
+                        over = true;
+                        break;
+                    }
+                    v.at = std::fmod(v.at, static_cast<double>(have));
+                }
+                const std::size_t a = static_cast<std::size_t>(v.at);
+                const std::size_t b = a + 1 < have ? a + 1 : v.settings.loop ? 0 : a;
+                const float t = static_cast<float>(v.at - static_cast<double>(a));
+                const float l = s.data[a * ch] + (s.data[b * ch] - s.data[a * ch]) * t;
+                const float r = ch == 1 ? l : s.data[a * ch + 1] + (s.data[b * ch + 1] - s.data[a * ch + 1]) * t;
+                const float along = static_cast<float>(i + 1) / static_cast<float>(n);
+                sum[2 * i] += l * (v.left + (left - v.left) * along);
+                sum[2 * i + 1] += r * (v.right + (right - v.right) * along);
+                v.at += step;
+            }
+            v.left = left;
+            v.right = right;
+            if (over || v.stopping) release(voices_, k);
+            else ++k;
+        }
+        for (std::size_t i = 0; i < 2 * n; ++i) {
+            out[i] = static_cast<std::int16_t>(std::min(32767.0f, std::max(-32768.0f, sum[i] * 32767)));
+        }
+        out += 2 * n;
+        frames -= n;
+    }
+}
+
 } // namespace stone
