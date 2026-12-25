@@ -846,7 +846,8 @@ Um som tem:
 - **Dígitos:** `Digits` aceita inteiro ou texto; o texto mantém zeros à
   esquerda e números longos. Um caractere que não é dígito é erro.
 - **Limites:** frequências de 0 a 22050 Hz; até 60 segundos por som gerado e
-  64 MB por som. Os sons gerados têm 16 bits, 44100 Hz e um canal.
+  16 milhões de pontos por som (64 MB de memória): uns 3 minutos em estéreo
+  ou 6 em mono, a 44100 Hz. Os sons gerados têm 16 bits, 44100 Hz e um canal.
 - **Mixer:** 44100 Hz, estéreo, 32 sons ao mesmo tempo. Com os 32 ocupados,
   sai o mais antigo que não está em `loop`; se todos estão, o novo não toca.
 - **Arquivos:** `Load` procura nas mesmas pastas do `import`, depois nos sons

@@ -511,6 +511,46 @@ void files() {
     CHECK(g.run(s + "x.wav\")", 1, false).find("Save") != std::string::npos);  // nowhere to save
 }
 
+// Loose scripts share a storage folder, but not their sounds.
+void save_folders() {
+    Game g;
+    const auto run_in = [&](const std::string& folder, const std::string& src) -> std::string {
+        fs::create_directories(g.root / folder);
+        std::ofstream(g.root / folder / "main.ss") << src;
+        Runtime::Options o;
+        o.storage_dir = g.saves.string();
+        Runtime rt(o);
+        Diagnostics d("main.ss");
+        if (!rt.load_file((g.root / folder / "main.ss").string(), d)) return "syntax";
+        rt.step();
+        return rt.errors().empty() ? "" : rt.errors().front();
+    };
+    const std::string save = "audio.Tone(\"saw\", 200, 0.1).Save(\"x.wav\")", load = "audio.Load(\"x.wav\")";
+    CHECK_EQ(run_in("\u00e9", save), "");
+    CHECK_EQ(run_in("\u00e9", load), "");
+    CHECK(run_in("\u00e3", load).find("not found") != std::string::npos);
+    std::string deep = "a";
+    for (int i = 0; i < 12; ++i) deep += "/pasta-de-nome-comprido-" + std::to_string(i);
+#ifndef _WIN32  // where the whole path has its own limit
+    CHECK_EQ(run_in(deep, save), "");
+    CHECK_EQ(run_in(deep, load), "");
+#endif
+}
+
+void too_long() {
+    std::string wav = write_wav(from_samples({1, 2}, 8000, 8));
+    const std::uint32_t size = static_cast<std::uint32_t>(Sound::kMaxSamples) + 1;
+    wav.resize(44 + size, '\x40');
+    for (int i = 0; i < 4; ++i) {
+        wav[40 + i] = static_cast<char>(size >> (8 * i));
+        wav[4 + i] = static_cast<char>((size + 36) >> (8 * i));
+    }
+    Sound s;
+    std::string error;
+    CHECK(!read_wav(wav, s, error));
+    CHECK(error.find("16 million samples") != std::string::npos);  // 16 MB of file: not "64 MB"
+}
+
 } // namespace
 
 int main() {
@@ -522,5 +562,7 @@ int main() {
     notes();
     library();
     files();
+    save_folders();
+    too_long();
     return finish("audio");
 }

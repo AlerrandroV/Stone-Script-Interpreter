@@ -11,7 +11,7 @@ namespace stone {
 // A sound in memory (SPEC 14.3). Samples go from -1 to 1 whatever `bits` is:
 // `bits` says how fine they are, and the scale of to_samples and write_wav.
 struct Sound {
-    static constexpr std::size_t kMaxSamples = 16 * 1024 * 1024;  // 64 MB
+    static constexpr std::size_t kMaxSamples = 16 * 1024 * 1024;  // 64 MB of memory
     std::vector<float> data;  // left and right alternate when stereo
     int rate = 44100;
     int bits = 16;  // 8, 16 or 32

@@ -185,7 +185,7 @@ bool read_wav(const std::string& b, Sound& out, std::string& error) {
                 return false;
             }
             if (count > Sound::kMaxSamples) {
-                error = "the sound is longer than 64 MB";
+                error = "the sound has over 16 million samples (about 3 minutes of stereo at 44100 Hz)";
                 return false;
             }
             Sound s;

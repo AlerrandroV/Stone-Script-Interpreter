@@ -2,6 +2,9 @@
 // sound: nothing before a click, sound after it, and silence while the page
 // is hidden. Usage: node sound.mjs page.html
 import { chromium } from "playwright";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const browser = await chromium.launch({ args: ["--autoplay-policy=user-gesture-required"] });
@@ -46,13 +49,22 @@ async function expect(what, wanted, get) {
   errors.push(`${what}: got ${got}`);
 }
 
-await page.goto(pathToFileURL(process.argv[2]).href);
+// The first mix also makes the memory grow, which moves it: the page must cope.
+const grown = join(mkdtempSync(join(tmpdir(), "mindstone-")), "page.html");
+const html = readFileSync(process.argv[2], "utf8");
+const made = "M = await createMindstone();";
+if (!html.includes(made)) throw new Error("the page changed: " + made);
+writeFileSync(grown, html.replace(made, () => made + `
+  const mix = M._ms_mix;
+  M._ms_mix = (n) => { const at = mix(n); if (!window.grew) window.grew = M._malloc(96 << 20); return at; };`));
+await page.goto(pathToFileURL(grown).href);
 await page.waitForTimeout(1500);
 await expect("no sound before a click", (s) => s === "", states);
 await page.mouse.click(400, 300);
 await expect("running after the click", (s) => s === "running", states);
 await expect("the game is heard", (v) => v > 0.05, () => page.evaluate(() => loudness()));
 await page.waitForTimeout(1000);
+await expect("after the memory grew", (v) => v > 0, () => page.evaluate(() => window.grew || 0));
 await expect("and goes on", (v) => v > 0.05, () => page.evaluate(() => loudness()));
 await page.evaluate(() => hide(true));
 await expect("suspended when hidden", (s) => s === "suspended", states);

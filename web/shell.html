@@ -321,7 +321,8 @@
     const heard = audio.currentTime;
     if (audioAt < heard) audioAt = heard + 0.03;  // starting, or late
     for (; audioAt < heard + AHEAD; audioAt += PIECE / RATE) {
-      const samples = new Int16Array(M.HEAPU8.buffer, M._ms_mix(PIECE), 2 * PIECE);
+      const at = M._ms_mix(PIECE);  // first: it may make the memory grow, which replaces the buffer
+      const samples = new Int16Array(M.HEAPU8.buffer, at, 2 * PIECE);
       const piece = audio.createBuffer(2, PIECE, RATE);
       for (let side = 0; side < 2; side++) {
         const out = piece.getChannelData(side);

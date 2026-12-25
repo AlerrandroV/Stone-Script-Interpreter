@@ -46,6 +46,8 @@ namespace {
 
 using Args = std::vector<Value>;
 
+const char* const kTooLong = " over 16 million samples (about 3 minutes of stereo at 44100 Hz)";
+
 struct NamedSynth {
     std::string name;  // lower case
     Synth synth;
@@ -219,12 +221,12 @@ std::string save_folder(const Interpreter& in) {
     if (o.storage_dir.empty()) return "";
     std::string dir = o.storage_dir + "/audio";
     if (o.files || !o.storage_base.empty()) return dir;
-    dir += "/_";
-    for (char c : in.main_dir()) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
-        dir += ok ? c : '_';
-    }
-    return dir;
+    // The folder's whole path as a number (FNV-1a): it may be long or have accents.
+    std::uint64_t h = 14695981039346656037u;
+    for (char c : in.main_dir()) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211u;
+    char name[24];
+    std::snprintf(name, sizeof(name), "/_%016llx", static_cast<unsigned long long>(h));
+    return dir + name;
 }
 
 Value load(const Call& c) {
@@ -259,7 +261,7 @@ Value load(const Call& c) {
     if (!data) {
         std::error_code ec;
         const auto size = fs::file_size(file, ec);
-        if (ec || size > 4 * Sound::kMaxSamples + 4096) c.fail(": '%s' is longer than 64 MB", path.c_str());
+        if (ec || size > 4 * Sound::kMaxSamples + 4096) c.fail(": '%s' has%s", path.c_str(), kTooLong);
         bytes.resize(static_cast<std::size_t>(size));
         std::FILE* f = std::fopen(file.c_str(), "rb");
         const std::size_t got = f ? std::fread(&bytes[0], 1, bytes.size(), f) : 0;
@@ -357,7 +359,7 @@ const Method kSoundMethods[] = {
         const Sound& s = *self(c).sound;
         const int bits = c.bits(c.a[0]), rate = c.a.size() == 2 ? c.rate(c.a[1]) : s.rate;
         if (static_cast<double>(s.data.size()) * rate / s.rate > static_cast<double>(Sound::kMaxSamples)) {
-            c.fail(": the sound would be longer than 64 MB");
+            c.fail(": the sound would have%s", kTooLong);
         }
         return c.sound(convert(s, bits, rate));
     }},
@@ -401,7 +403,7 @@ const Method kAudioMethods[] = {
     {"audio.FromSamples", 3, 3, [](const Call& c) {
         const int rate = c.rate(c.a[1]), bits = c.bits(c.a[2]);
         const std::vector<double> v = c.numbers(c.a[0]);
-        if (v.size() > Sound::kMaxSamples) c.fail(": the sound is longer than 64 MB");
+        if (v.size() > Sound::kMaxSamples) c.fail(": the sound has%s", kTooLong);
         return c.sound(from_samples(v, rate, bits));
     }},
     {"audio.Note", 2, 3, [](const Call& c) {

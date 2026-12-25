@@ -92,13 +92,13 @@ std::vector<ScriptImport> script_imports(const std::string& text) {
 }
 
 struct SoundUse {
-    std::string path;  // empty: worked out by the script, so unknown here
+    std::string path;  // empty: worked out by the script, or the function kept to be called later
     int line;
 };
 
 // Every audio.Load(...) in a script, or in Lua code inside or outside one.
 std::vector<SoundUse> sound_uses(const std::string& text, bool lua) {
-    const std::string low = to_lower_ascii(text), key = "audio.load";
+    const std::string low = to_lower_ascii(text), key = "audio";
     std::vector<SoundUse> found;
     const auto skip_spaces = [&](std::size_t i) {
         while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i;
@@ -108,11 +108,17 @@ std::vector<SoundUse> sound_uses(const std::string& text, bool lua) {
         if (at > 0 && (std::isalnum(static_cast<unsigned char>(text[at - 1])) || text[at - 1] == '_')) continue;
         const std::size_t line_start = at == 0 ? 0 : text.rfind('\n', at - 1) + 1;  // npos + 1 is 0
         if (text.compare(skip_spaces(line_start), 2, lua ? "--" : "//") == 0) continue;
+        // audio.Load, or Lua's audio:Load
         std::size_t i = skip_spaces(at + key.size());
+        if (i >= text.size() || (text[i] != '.' && text[i] != ':')) continue;
+        i = skip_spaces(i + 1);
+        if (low.compare(i, 4, "load") != 0) continue;
+        i += 4;
+        if (i < text.size() && (std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '_')) continue;
+        i = skip_spaces(i);
         const bool paren = i < text.size() && text[i] == '(';
         if (paren) i = skip_spaces(i + 1);
         const bool quoted = i < text.size() && (text[i] == '"' || text[i] == '\'');
-        if (!paren && !quoted) continue;  // the function itself, not a call
         SoundUse use{"", 1 + static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'))};
         if (quoted) {
             const std::size_t end = text.find(text[i], i + 1);
