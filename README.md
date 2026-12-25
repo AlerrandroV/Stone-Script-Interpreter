@@ -313,6 +313,11 @@ isso em **Gerar jogo** (veja [`android/README.md`](android/README.md#gerar-jogo)
   `openssl pkcs12 -in chave.p12 -nodes -out chave.pem` (de um `.jks`, antes
   `keytool -importkeystore -srckeystore chave.jks -destkeystore chave.p12
   -deststoretype PKCS12`). Só chaves RSA.
+- **Tamanho:** o jogo leva só o que usa. O Cripta fica com 0,8 MB, e Lua, que
+  só entra se algum script usar, custa mais 0,3 MB. Uma linha
+  `processors = arm64` num `project.cfg` ao lado do script tira o motor dos
+  celulares de 32 bits e deixa o jogo com metade do tamanho. Com um APK do
+  MindStone de até a versão 0.1.0.59, o jogo sai como antes, com quase 10 MB.
 - **Identificador:** o pacote do app é `io.github.mindstone.game.NOME`
   (`--package com.seunome.jogo` para escolher). Mudar o pacote ou a chave
   cria outro app.

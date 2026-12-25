@@ -118,6 +118,17 @@ aparece com o arquivo e a linha; toque nele para abrir o editor ali.
   jogar por um link, inclusive no iPhone, ponha o arquivo num site, como o
   GitHub Pages ou o itch.io (que o quer com o nome `index.html`).
 
+O app leva só o que o jogo usa, e a tela diz o que foi junto depois do tamanho:
+
+| O que vai | Quando | Quanto pesa |
+|---|---|---|
+| A tela do jogo, o som e o motor de StoneScript | sempre | 0,8 MB |
+| Lua | se a palavra `lua` aparecer em algum script do jogo, fora de linhas que começam com `//` | mais 0,3 MB |
+| Um motor para cada processador | celulares de 64 e de 32 bits; veja `processors` abaixo | já contado |
+
+A IDE nunca vai junto. Instalado, o jogo ocupa mais que o arquivo, porque o
+Android descompacta o motor: o Cripta tem 0,8 MB e ocupa perto de 1,9 MB.
+
 As escolhas ficam em `project.cfg` e vão junto no `.zip`:
 
 ```
@@ -135,6 +146,17 @@ O `version_code` cresce sozinho a cada app gerado. Se você renomear um script
 pelo app, uma linha `save.NOVO = ANTIGO` guarda o nome com que ele salva, para
 quem já tem o jogo não perder o progresso ao atualizar. Renomear com `mv` no
 terminal não faz isso.
+
+Para um jogo ainda menor, escreva você mesmo no `project.cfg`:
+
+```
+processors = arm64
+```
+
+O Cripta fica com menos de 0,5 MB, mas não instala em celulares de 32 bits,
+que são os mais antigos. Os valores são `arm64`, `arm` ou os dois, separados
+por vírgula, que é o mesmo que não ter a linha. Emuladores de PC com
+processador x86 podem não instalar os jogos.
 
 ### A chave dos seus jogos
 
@@ -393,13 +415,26 @@ arquivo. Os jogos gerados e a chave de assinatura não entram nesse backup.
 
 ## Jogos feitos com `mindstone build`
 
-O mesmo APK serve de runtime para `mindstone build jogo.ss --runtime
-mindstone-VERSÃO.apk`, que gera um APK só com o jogo (veja o
-[README](../README.md#android)). Esse APK tem o jogo em `assets/game.msb`;
-quando o arquivo existe, a `MainActivity` abre direto a `GameActivity` com
-ele, sem o editor. O arquivo `src/main/assets/mindstone-runtime.txt` marca
-os APKs que sabem fazer isso: o build recusa um APK sem ele.
+São dois apps neste projeto Gradle, com o código do jogo em comum:
+
+| Pasta | O que é |
+|---|---|
+| `player/` | a tela do jogo, a entrada, o som e a ponte com o motor; os dois apps compilam estes arquivos |
+| `app/` | o MindStone: a IDE, que roda os jogos com a mesma tela |
+| `game/` | o app que vira os jogos: só a tela, sem Material, com dois motores por processador (`libmindstone_jni.so` sem Lua e `libmindstone_lua.so` com) |
+
+O APK de `game/` vai dentro do MindStone, em `assets/mindstone-game.apk`. O
+`mindstone build`, no celular ou no PC (`--runtime mindstone-VERSÃO.apk`, veja
+o [README](../README.md#android)), tira-o de lá, põe o jogo em
+`assets/game.msb`, deixa só o motor de que ele precisa e assina.
+
+A tela de entrada dos jogos se chama `io.github.alerrandrov.mindstone.MainActivity`
+desde a primeira versão. **Não mude esse nome**: o Android o guarda, e o ícone
+dos jogos já instalados sumiria da tela inicial ao atualizar.
+
+`tools/check-game-base.sh` confere o app de `game/`, e o CI também recusa um
+Cripta com 1 MB ou mais.
 
 No CI, os emuladores também instalam dois jogos gerados assim a partir do APK de
-depuração, ao lado do MindStone (`tools/test-game-apk.sh`), e conferem que os
+depuração, um com Lua e outro sem, ao lado do MindStone (`tools/test-game-apk.sh`), e conferem que os
 dois rodam.

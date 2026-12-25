@@ -102,8 +102,27 @@ jobs:
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
             ./gradlew --no-daemon assembleRelease assembleDebug
           else
-            ./gradlew --no-daemon assembleDebug
+            ./gradlew --no-daemon assembleDebug :game:assembleRelease
           fi
+
+      # The app that becomes the games: nothing of the IDE in it, and a whole
+      # game made with it stays under 1 MB. It needs no key: each game is
+      # signed by whoever makes it.
+      - name: Check the games' app and the size of a game
+        run: |
+          base=android/game/build/outputs/apk
+          sh android/tools/check-game-base.sh $base/debug/game-debug-unsigned.apk arm64-v8a armeabi-v7a x86_64
+          sh android/tools/check-game-base.sh $base/release/game-release-unsigned.apk arm64-v8a armeabi-v7a
+          cmake -S . -B build-host -DMINDSTONE_WINDOW=OFF
+          cmake --build build-host -j4 --target mindstone
+          build() { build-host/mindstone build "$1" --name "$2" --runtime $base/release/game-release-unsigned.apk -o "$RUNNER_TEMP/$3"; }
+          build examples/cripta.ss Cripta cripta.apk
+          build tests/bundle/main.ss "Com Lua" lua.apk
+          cripta=$(stat -c %s "$RUNNER_TEMP/cripta.apk")
+          lua=$(stat -c %s "$RUNNER_TEMP/lua.apk")
+          echo "Tamanho dos jogos: Cripta $cripta bytes, com Lua $lua bytes" >> "$GITHUB_STEP_SUMMARY"
+          [ "$cripta" -lt 1000000 ] || { echo "::error::Cripta has $cripta bytes; the limit is 999,999"; exit 1; }
+          [ "$lua" -le 1200000 ] || { echo "::error::a game with Lua has $lua bytes; the limit is 1,200,000"; exit 1; }
 
       - name: Unit tests
         working-directory: android
@@ -185,17 +204,17 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 
-      # `mindstone build` turns the debug app into a game (tests/bundle),
-      # signed by mindstone itself; Android's own apksigner must accept it.
-      # Two of them, because apps that share a provider name cannot be
-      # installed together. The emulator runs both after the UI tests.
+      # `mindstone build` makes games with the debug app, signed by mindstone
+      # itself; Android's own apksigner must accept them. Two of them, one for
+      # each engine: with Lua (tests/bundle) and without. The emulator
+      # installs both side by side and runs them after the UI tests.
       - name: Build two game APKs with mindstone build
         run: |
           cmake -S . -B build-host -DMINDSTONE_WINDOW=OFF
           cmake --build build-host -j4 --target mindstone
           runtime=android/app/build/outputs/apk/debug/app-debug.apk
           build-host/mindstone build tests/bundle/main.ss --name "Teste Android" --runtime $runtime -o game.apk
-          build-host/mindstone build tests/bundle/main.ss --name "Outro jogo" --runtime $runtime -o game2.apk
+          build-host/mindstone build tests/bundle_plain/main.ss --name "Outro jogo" --runtime $runtime -o game2.apk
           build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)"
           for apk in game.apk game2.apk; do
             "${build_tools}apksigner" verify --verbose --min-sdk-version 24 $apk

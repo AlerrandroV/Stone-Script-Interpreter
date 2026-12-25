@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs games made with `mindstone build` (from tests/bundle/main.ss) on
+# Installs games made with `mindstone build` (from tests/bundle*/main.ss) on
 # the running emulator, all at once and beside the IDE, and checks that each
 # app opens straight into its game and runs it: the script saves "rodou" in
 # its storage on every frame. A game must not create the IDE's projects.
