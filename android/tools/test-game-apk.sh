@@ -28,7 +28,9 @@ while [ $# -ge 2 ]; do
 done
 
 for pkg in $packages; do
-    adb shell am start -W -n "$pkg/io.github.alerrandrov.mindstone.MainActivity" || fail "$pkg did not start"
+    # As the home screen does it: Android treats Back differently then.
+    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+        -n "$pkg/io.github.alerrandrov.mindstone.MainActivity" || fail "$pkg did not start"
     ran=0
     for _ in $(seq 1 30); do
         if adb shell run-as "$pkg" cat files/storage/bundle__main.ss.txt 2>/dev/null | grep -q rodou; then

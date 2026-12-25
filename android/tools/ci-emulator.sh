@@ -11,7 +11,9 @@ logcat=$!
 # leaveApksInstalledAfterRun keeps the app, and so its screenshots, after the tests.
 # They take under 20 minutes; a hung one must not use up the whole job.
 code=0
-timeout -k 30 25m ./gradlew --no-daemon connectedDebugAndroidTest \
+# QUIT makes Java say what each thread was doing. Only :app has tests; :game
+# is not even installable by itself.
+timeout -s QUIT -k 60 25m ./gradlew --no-daemon :app:connectedDebugAndroidTest \
     -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || code=$?
 if [ $code != 0 ]; then failed; fi
 if [ $code = 124 ] || [ $code = 137 ]; then

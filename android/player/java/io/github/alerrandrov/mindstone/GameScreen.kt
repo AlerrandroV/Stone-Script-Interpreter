@@ -20,6 +20,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.window.OnBackInvokedDispatcher
 
 /**
  * Runs a script full screen. A game thread steps the interpreter at
@@ -50,6 +51,10 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Above the keyboard's own: one left from the editor would take the first Back.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { finish() }
+        }
         handle = open(java.io.File(filesDir, "storage").path)
         if (handle == 0L) {
             finish()
@@ -135,6 +140,15 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
         }
         handle = 0L
     }
+
+    /**
+     * Since Android 12, Back only hides an app opened by its icon; a game
+     * stuck in an error would still be there when opened again. Android 16
+     * calls the callback of [onCreate] instead of this.
+     */
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION", "MissingSuperCall", "GestureBackNavigation")
+    override fun onBackPressed() = finish()
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
