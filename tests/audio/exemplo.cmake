@@ -1,0 +1,10 @@
+# An example with sound: what it plays in its first second is not silence.
+file(REMOVE ${WORK})
+execute_process(COMMAND ${MINDSTONE} --no-storage --seed 3 --frames 30 --audio ${WORK} ${SCRIPT} RESULT_VARIABLE code OUTPUT_QUIET)
+if(NOT code EQUAL 0)
+  message(FATAL_ERROR "mindstone --audio failed: ${code}")
+endif()
+file(READ ${WORK} sound OFFSET 44 LIMIT 100000 HEX)
+if(sound MATCHES "^0*$")
+  message(FATAL_ERROR "the game is silent")
+endif()

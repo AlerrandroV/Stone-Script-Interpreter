@@ -253,6 +253,9 @@ add_test(NAME audio COMMAND test_audio)
 add_test(NAME audio_record
          COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSCRIPT=${CMAKE_SOURCE_DIR}/tests/audio/tocar.ss
                  -DWORK=${CMAKE_BINARY_DIR}/audio_record.wav -P ${CMAKE_SOURCE_DIR}/tests/audio/record.cmake)
+add_test(NAME audio_cripta
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSCRIPT=${CMAKE_SOURCE_DIR}/examples/cripta.ss
+                 -DWORK=${CMAKE_BINARY_DIR}/audio_cripta.wav -P ${CMAKE_SOURCE_DIR}/tests/audio/exemplo.cmake)
 add_test(NAME audio_build
          COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/audio
                  -DWORK=${CMAKE_BINARY_DIR}/audio_build -DEXE=${CMAKE_EXECUTABLE_SUFFIX}

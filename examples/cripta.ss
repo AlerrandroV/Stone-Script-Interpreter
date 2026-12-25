@@ -1,16 +1,17 @@
 // Cripta: tiro em primeira pessoa com corredores e monstros.
 //
 // Teclado: W/S ou ↑/↓ anda, ←/→ vira, A/D anda de lado, Shift corre,
-//          Espaço ou Ctrl atira, Tab mostra o mapa, P pausa.
+//          Espaço ou Ctrl atira, Tab mostra o mapa, P pausa, M tira o som.
 // Controle: analógico esquerdo anda, direito vira, R2/R1/✕ atira,
 //          L1 corre, Share/Select mostra o mapa, Options pausa.
 // Toque:   arraste no lado esquerdo para andar, no direito para mirar;
-//          ATIRAR atira, MAPA e PAUSA no canto de cima. No terminal e
+//          ATIRAR atira; SOM, MAPA e PAUSA no canto de cima. No terminal e
 //          no Android, o mouse faz o mesmo: arraste com o botão esquerdo
 //          e clique.
 //
 // Ache a saída verde de cada fase. O melhor tempo fica salvo no storage.
-// Usa as extensões keyboard e gamepad do mindstone (SPEC 15.6).
+// Usa as extensões keyboard e gamepad (SPEC 15.6) e audio (SPEC 14.3) do
+// mindstone. Com fones dá para ouvir de que lado cada monstro está.
 config.title = "Cripta"
 config.width = 120
 config.height = 36
@@ -330,11 +331,124 @@ var FASES = [
     "M.........................h.aM",
     "MMMMMMMMMMMMMMMMMMMMMMMMMMMXMM"]]]
 
+// ---------------------------------------------------------------- som
+// Tudo é gerado aqui, sem arquivos.
+
+var S_TIRO = null
+var S_VAZIO = null
+var S_ACERTO = null
+var S_PASSO = null
+var S_DOR = null
+var S_CORACAO = null
+var S_VIDA = null
+var S_CARGA = null
+var S_PESADO = null
+var S_ACORDA = []     // um por tipo de monstro, como nos dois seguintes
+var S_ATAQUE = []
+var S_MORTE = []
+var S_FASE = null
+var S_FIM = null
+var S_VITORIA = null
+var MUSICA = []       // camadas de mesma duração, tocadas juntas
+var VMUSICA = [0.3, 0.22, 0.16]
+var mudo = storage.Get("mudo", 0) = 1
+var acordaT = 0       // frames até outro monstro poder rosnar
+
+func InitSom()
+  audio.AddSynth("baque", "noise", 0, 0.12, 0, 0.04)
+  audio.AddSynth("estrondo", "noise", 0, 0.6, 0, 0.15)
+  audio.AddSynth("rosnado", "saw", 0.03, 0.25, 0.4, 0.15)
+  audio.AddSynth("sino", "triangle", 0.01, 0.5, 0.15, 0.4)
+
+  S_TIRO = audio.Frequencies([2100, 1500, 1050, 720, 480, 300], 0.022, "saw")
+  S_VAZIO = audio.Frequencies([240, 0, 160], 0.02)
+  S_ACERTO = audio.Note("C5", 0.09, "baque")
+  S_PASSO = audio.Note("A2", 0.09, "baque")
+  S_DOR = audio.Frequencies([230, 190, 150, 115], 0.045, "saw")
+  S_CORACAO = audio.Frequencies([98, 0, 0, 82], 0.07, "square")
+  S_VIDA = audio.Notes(["C5", "E5", "G5"], 0.07, "chip")
+  S_CARGA = audio.Notes(["G4", "D5"], 0.07, "chip")
+  S_PESADO = audio.Note("C2", 0.2, "baque")
+
+  S_ACORDA.Add(audio.Notes(["E3", "D#3", "A2"], 0.11, "rosnado"))
+  S_ACORDA.Add(audio.Notes(["B4", "F5", "C5", "F#5"], 0.07, "sino"))
+  S_ACORDA.Add(audio.Notes([["C2", "F#2"], ["B1", "F2"]], 0.35, "rosnado"))
+  S_ATAQUE.Add(audio.Frequencies([520, 300, 180], 0.04, "saw"))
+  S_ATAQUE.Add(audio.Frequencies([420, 520, 640, 780, 940], 0.03, "triangle"))
+  S_ATAQUE.Add(audio.Note("E2", 0.4, "estrondo"))
+  S_MORTE.Add(audio.Frequencies([330, 280, 220, 170, 120, 85], 0.05, "saw"))
+  S_MORTE.Add(audio.Frequencies([1400, 700, 1100, 520, 800, 300, 400, 150], 0.045, "square"))
+  S_MORTE.Add(audio.Note("C2", 1.0, "estrondo"))
+
+  S_FASE = audio.Notes(["A3", "C4", "E4", "A4"], 0.11, "chip")
+  S_FIM = audio.Notes([["A2", "C3", "E3"], ["G2", "A#2", "D3"], ["F2", "G#2", "C3"], ["E2", "G2", "B2"]], 0.45, "lead")
+  S_VITORIA = audio.Notes(["A3", "C#4", "E4", "A4", 0, "E4", ["A3", "C#4", "E4", "A4"], ["A3", "C#4", "E4", "A4"]], 0.16, "lead")
+
+  // 12,8 segundos: acordes, baixo e um sino distante.
+  MUSICA.Add(audio.Notes([["A3", "E4", "C5"], ["A3", "F4", "C5"], ["G#3", "E4", "B4"], ["A3", "E4", "C5"],
+    ["D4", "A4", "F5"], ["A#3", "F4", "D5"], ["G#3", "D4", "B4"], ["E3", "B3", "G#4"]], 1.6, "pad"))
+  MUSICA.Add(audio.Notes(["A3", 0, 0, "A3", 0, "C4", 0, 0, "F3", 0, 0, "F3", 0, "A3", 0, 0,
+    "E3", 0, 0, "E3", 0, "G#3", 0, 0, "A3", 0, 0, "A3", 0, "E3", 0, 0,
+    "D3", 0, 0, "D3", 0, "F3", 0, 0, "A#3", 0, 0, "A#3", 0, "F3", 0, 0,
+    "B3", 0, 0, "B3", 0, "G#3", 0, 0, "E3", 0, "E3", 0, "F3", 0, "G#3", 0], 0.2, "bass"))
+  MUSICA.Add(audio.Notes([0, "E5", 0, 0, 0, "C5", 0, "B4", 0, 0, "E5", 0, 0, 0, 0, 0,
+    0, "A5", 0, "F5", 0, 0, "D5", 0, 0, "B4", 0, 0, "G#4", 0, 0, 0], 0.4, "sino"))
+  for m : MUSICA
+    m.loop = true
+  ?mudo
+    audio.volume = 0
+
+// Cada fase toca a mesma música mais grave e mais lenta.
+func TocaMusica()
+  S_FIM.Stop()
+  S_VITORIA.Stop()
+  VolumeMusica(1)
+  for i = 0 .. 2
+    MUSICA[i].Stop()
+    MUSICA[i].pitch = 1.0 - (nivel - 1) * 0.08
+    MUSICA[i].Play()
+
+func VolumeMusica(v)
+  for i = 0 .. 2
+    MUSICA[i].volume = VMUSICA[i] * v
+
+func ParaMusica()
+  for m : MUSICA
+    m.Stop()
+
+func Toca(som, volume)
+  som.volume = volume
+  som.Play()
+
+// Um som no mapa: mais baixo longe e do lado de onde vem.
+func TocaEm(som, volume, x, y)
+  var dx = x - px
+  var dy = y - py
+  var d = math.Sqrt(dx * dx + dy * dy)
+  som.pan = 0
+  ?d > 0.3
+    som.pan = math.Clamp((dy * dirX - dx * dirY) / d, -1, 1) * 0.8
+  Toca(som, volume * math.Clamp(1.1 - d / 14, 0.1, 1))
+
+func TrocaSom()
+  mudo = !mudo
+  ?mudo
+    audio.volume = 0
+    storage.Set("mudo", 1)
+    msg = "Som desligado"
+  :
+    audio.volume = 1
+    storage.Set("mudo", 0)
+    msg = "Som ligado"
+  msgT = 45
+
+// ---------------------------------------------------------------- mapa
+
 var mapa = []
 var MW = 0
 var MH = 0
 var nivel = 1
-// monstro: [tipo, x, y, vida, acordado, recarga, dano, passo, vivo, vê, ataque]
+// monstro: [tipo, x, y, vida, acordado, recarga, dano, passo, vivo, vê, ataque, rosnou]
 var monstros = []
 // item: [tipo, x, y, ativo]   tipo 1 vida, 2 carga
 var itens = []
@@ -362,11 +476,11 @@ func LoadLevel(n)
         px = x + 0.5
         py = y + 0.5
       :?string.Equals(ch, "r")
-        monstros.Add([1, x + 0.5, y + 0.5, 3, false, 0, 0, 0.0, true, false, 0])
+        monstros.Add([1, x + 0.5, y + 0.5, 3, false, 0, 0, 0.0, true, false, 0, false])
       :?string.Equals(ch, "v")
-        monstros.Add([2, x + 0.5, y + 0.5, 2, false, 30, 0, 0.0, true, false, 0])
+        monstros.Add([2, x + 0.5, y + 0.5, 2, false, 30, 0, 0.0, true, false, 0, false])
       :?string.Equals(ch, "C")
-        monstros.Add([3, x + 0.5, y + 0.5, 9, false, 0, 0, 0.0, true, false, 0])
+        monstros.Add([3, x + 0.5, y + 0.5, 9, false, 0, 0, 0.0, true, false, 0, false])
       :?string.Equals(ch, "h")
         itens.Add([1, x + 0.5, y + 0.5, true])
       :?string.Equals(ch, "a")
@@ -379,6 +493,7 @@ func LoadLevel(n)
   mortos = 0
   banner = 90
   saiu = false
+  TocaMusica()
 
 func Cell(x, y)
   var cx = math.FloorToInt(x)
@@ -418,6 +533,7 @@ var vis = []
 
 ?loc.begin
   InitArt()
+  InitSom()
   for i = 0 .. W - 1
     zbuf.Add(100.0)
   LoadLevel(1)
@@ -439,6 +555,7 @@ var FY = 21
 var FW = 19
 var FH = 9
 var MX = 86
+var SX = 74
 var PX = 98
 var BY = 1
 var BW = 10
@@ -449,7 +566,7 @@ func InBox(x, y, bx, by, bw, bh)
 
 // Um dedo que começou num botão não mira nem anda.
 func OnButton(x, y)
-  return InBox(x, y, FX, FY, FW, FH) | InBox(x, y, MX, BY, BW, BH) | InBox(x, y, PX, BY, BW, BH)
+  return InBox(x, y, FX, FY, FW, FH) | InBox(x, y, SX, BY, BW, BH) | InBox(x, y, MX, BY, BW, BH) | InBox(x, y, PX, BY, BW, BH)
 
 func ReadTouch()
   var sx = 0
@@ -532,6 +649,10 @@ func Hurt(n)
   ?vida <= 0
     vida = 0
     estado = 2
+    ParaMusica()
+    Toca(S_FIM, 0.45)
+  :
+    Toca(S_DOR, 0.35)
 
 func Shoot()
   var alvo = null
@@ -546,6 +667,7 @@ func Shoot()
   carga--
   recarga = 6
   clarao = 3
+  Toca(S_TIRO, 0.28)
   for m : monstros
     ?m[8]
       rx = m[1] - px
@@ -568,6 +690,9 @@ func Shoot()
     ?alvo[3] <= 0
       alvo[8] = false
       mortos++
+      TocaEm(S_MORTE[alvo[0] - 1], 0.33, alvo[1], alvo[2])
+    :
+      TocaEm(S_ACERTO, 0.35, alvo[1], alvo[2])
 
 func UpdatePlayer()
   var vel = 0.075
@@ -580,15 +705,18 @@ func UpdatePlayer()
   plY = dirX * PLANE
   ?fwd ! 0 | lado ! 0
     MovePlayer((dirX * fwd - dirY * lado) * vel, (dirY * fwd + dirX * lado) * vel)
+    ?math.FloorToInt((passo + vel * 2.2) / math.pi) > math.FloorToInt(passo / math.pi)
+      Toca(S_PASSO, 0.22)
     passo = passo + vel * 2.2
   ?recarga > 0
     recarga--
   ?atira & recarga = 0
     ?carga > 0
       Shoot()
-    :?keyboard.Pressed("space") | gamepad.Pressed("r1") | gamepad.Pressed("a")
+    :?keyboard.Pressed("space") | gamepad.Pressed("r1") | gamepad.Pressed("a") | touch.PressedIn(FX, FY, FW, FH)
       msg = "Sem carga! Procure as baterias amarelas."
       msgT = 60
+      Toca(S_VAZIO, 0.4)
   for it : itens
     ?it[3] & math.Abs(it[1] - px) < 0.5 & math.Abs(it[2] - py) < 0.5
       ?it[0] = 1 & vida < 100
@@ -597,12 +725,16 @@ func UpdatePlayer()
         pegouT = 5
         msg = "+25 de vida"
         msgT = 45
+        Toca(S_VIDA, 0.4)
       :?it[0] = 2 & carga < 99
         carga = math.Min(carga + 15, 99)
         it[3] = false
         pegouT = 5
         msg = "+15 de carga"
         msgT = 45
+        Toca(S_CARGA, 0.4)
+  ?vida < 30 & vida > 0 & time % 28 = 0
+    Toca(S_CORACAO, 0.3)
 
 // ---------------------------------------------------------------- monstros
 
@@ -629,6 +761,8 @@ func UpdateMonsters()
   var d = 0.0
   var vel = 0.0
   var i = 0
+  ?acordaT > 0
+    acordaT--
   for m : monstros
     i++
     ?m[8]
@@ -645,6 +779,12 @@ func UpdateMonsters()
         m[6]--
       ?m[10] > 0
         m[10]--
+      // Um tiro acorda vários de uma vez: só o primeiro rosna.
+      ?m[4] & !m[11]
+        m[11] = true
+        ?acordaT = 0
+          TocaEm(S_ACORDA[m[0] - 1], 0.5, m[1], m[2])
+          acordaT = 10
       ?m[4] & d > 0.01
         ?m[0] = 1
           vel = 0.05
@@ -652,6 +792,7 @@ func UpdateMonsters()
             MoveMonster(m, dx / d * vel, dy / d * vel)
             m[7] = m[7] + 0.15
           :?m[5] = 0
+            TocaEm(S_ATAQUE[0], 0.35, m[1], m[2])
             Hurt(6 + rng % 5)
             m[5] = 22
             m[10] = 8
@@ -659,8 +800,11 @@ func UpdateMonsters()
           vel = 0.032
           ?d > 0.95
             MoveMonster(m, dx / d * vel, dy / d * vel)
+            ?math.FloorToInt((m[7] + 0.08) / 2) > math.FloorToInt(m[7] / 2)
+              TocaEm(S_PESADO, 0.6, m[1], m[2])
             m[7] = m[7] + 0.08
           :?m[5] = 0
+            TocaEm(S_ATAQUE[2], 0.4, m[1], m[2])
             Hurt(15 + rng % 6)
             m[5] = 40
             m[10] = 10
@@ -673,6 +817,7 @@ func UpdateMonsters()
           m[7] = m[7] + 0.1
           ?m[5] = 0 & m[9] & d < 12
             orbes.Add([m[1], m[2], dx / d * 0.11, dy / d * 0.11, true])
+            TocaEm(S_ATAQUE[1], 0.4, m[1], m[2])
             m[5] = 60 + rng % 40
             m[10] = 8
   for o : orbes
@@ -952,6 +1097,11 @@ func RenderTouch()
     draw.Bg(FX, FY, "#5a1010", FW, FH)
   draw.Box(FX, FY, FW, FH, "#c05050", -1)
   >`@FX + 6@,@FY + 4@,#ff8080,ATIRAR
+  draw.Box(SX, BY, BW, BH, "#707880", -1)
+  ?mudo
+    >`@SX + 2@,@BY + 1@,#6a737e,MUDO
+  :
+    >`@SX + 3@,@BY + 1@,#b0b8c0,SOM
   draw.Box(MX, BY, BW, BH, "#707880", -1)
   >`@MX + 3@,@BY + 1@,#b0b8c0,MAPA
   draw.Box(PX, BY, BW, BH, "#707880", -1)
@@ -1021,12 +1171,16 @@ func RenderHud()
 
 // ---------------------------------------------------------------- frame
 
-?estado = 1 & (keyboard.Pressed("p") | gamepad.Pressed("start"))
+?estado = 1 & (keyboard.Pressed("p") | gamepad.Pressed("start") | usouToque & touch.PressedIn(PX, BY, BW, BH))
   pausa = !pausa
-?usouToque & estado = 1 & touch.PressedIn(PX, BY, BW, BH)
-  pausa = !pausa
+  ?pausa
+    VolumeMusica(0)
+  :
+    VolumeMusica(1)
 ?keyboard.Pressed("tab") | gamepad.Pressed("select") | usouToque & touch.PressedIn(MX, BY, BW, BH)
   verMapa = !verMapa
+?keyboard.Pressed("m") | usouToque & touch.PressedIn(SX, BY, BW, BH)
+  TrocaSom()
 
 ?estado = 1 & !pausa
   tempo++
@@ -1036,8 +1190,11 @@ func RenderHud()
   ?saiu
     ?nivel < FASES.Count()
       LoadLevel(nivel + 1)
+      Toca(S_FASE, 0.5)
     :
       estado = 3
+      ParaMusica()
+      Toca(S_VITORIA, 0.5)
       ?melhor = 0 | tempo < melhor
         melhor = tempo
         storage.Set("melhor", melhor)
