@@ -49,6 +49,7 @@ endif()
 add_library(stone_core STATIC
   src/advanced_math.cpp
   src/ast_dump.cpp
+  src/audio.cpp
   src/bundle_format.cpp
   src/color.cpp
   src/crypto.cpp
@@ -81,7 +82,7 @@ if(NOT MSVC)
   if(MINDSTONE_X86_32)
     list(APPEND MINDSTONE_EXACT_MATH -msse2 -mfpmath=sse)
   endif()
-  set_source_files_properties(src/advanced_math.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
+  set_source_files_properties(src/advanced_math.cpp src/audio.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
@@ -235,6 +236,11 @@ add_executable(test_math tests/test_math.cpp)
 target_link_libraries(test_math PRIVATE stone_core)
 target_compile_options(test_math PRIVATE ${MINDSTONE_WARNINGS})
 add_test(NAME math COMMAND test_math)
+
+add_executable(test_audio tests/test_audio.cpp)
+target_link_libraries(test_audio PRIVATE stone_core)
+target_compile_options(test_audio PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME audio COMMAND test_audio)
 
 add_executable(test_lua tests/test_lua.cpp)
 target_link_libraries(test_lua PRIVATE stone_core)
