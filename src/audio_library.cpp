@@ -15,6 +15,26 @@ namespace fs = std::filesystem;
 
 namespace stone {
 
+bool audio_path_ok(const std::string& path) {
+    if (path.empty() || path[0] == '/' || path.find_first_of("\\:") != std::string::npos) return false;
+    for (std::size_t at = 0; at <= path.size();) {
+        const std::size_t end = std::min(path.size(), path.find('/', at));
+        if (path.compare(at, end - at, "..") == 0) return false;
+        at = end + 1;
+    }
+    return true;
+}
+
+std::string audio_file_in(const std::string& dir, const std::string& path) {
+    std::error_code ec;
+    const fs::path base = fs::weakly_canonical(dir.empty() ? fs::path(".") : fs::path(dir), ec);
+    if (ec) return {};
+    const fs::path file = fs::canonical(base / fs::path(path), ec);
+    if (ec || !fs::is_regular_file(file, ec)) return {};
+    const auto [a, b] = std::mismatch(base.begin(), base.end(), file.begin(), file.end());
+    return a == base.end() || (a->empty() && std::next(a) == base.end()) ? file.string() : "";
+}
+
 namespace {
 
 using Args = std::vector<Value>;
@@ -229,31 +249,9 @@ Value sound_value(const std::shared_ptr<Library>& lib, Sound s) {
 
 // ----------------------------------------------------------------- files
 
-// Relative, with no way out of the folder it is looked up in.
-bool stays_inside(const std::string& path) {
-    if (path.empty() || path[0] == '/' || path.find_first_of("\\:") != std::string::npos) return false;
-    for (std::size_t at = 0; at <= path.size();) {
-        const std::size_t end = std::min(path.size(), path.find('/', at));
-        if (path.compare(at, end - at, "..") == 0) return false;
-        at = end + 1;
-    }
-    return true;
-}
-
-// The file at dir/path; empty if there is none, or if a link leads out of dir.
-fs::path file_in(const std::string& dir, const std::string& path) {
-    std::error_code ec;
-    const fs::path base = fs::weakly_canonical(dir.empty() ? fs::path(".") : fs::path(dir), ec);
-    if (ec) return {};
-    const fs::path file = fs::canonical(base / fs::path(path), ec);
-    if (ec || !fs::is_regular_file(file, ec)) return {};
-    const auto [a, b] = std::mismatch(base.begin(), base.end(), file.begin(), file.end());
-    return a == base.end() || (a->empty() && std::next(a) == base.end()) ? file : fs::path();
-}
-
 Value load(const std::shared_ptr<Library>& lib, Interpreter& in, const std::string& path, SourceLoc loc) {
     constexpr const char* name = "audio.Load";
-    if (!stays_inside(path)) refuse(in, loc, name, " expects the path of a file inside the project, got '" + path + "'");
+    if (!audio_path_ok(path)) refuse(in, loc, name, " expects the path of a file inside the project, got '" + path + "'");
     std::string key, bytes;
     const std::string* packed = nullptr;
     const auto files = in.options().files;
@@ -266,14 +264,14 @@ Value load(const std::shared_ptr<Library>& lib, Interpreter& in, const std::stri
             break;
         }
     }
-    fs::path file;
+    std::string file;
     if (!packed) {
         std::vector<std::string> dirs;
         if (!files) dirs = in.search_dirs();
-        for (std::size_t i = 0; i < dirs.size() && file.empty(); ++i) file = file_in(dirs[i], path);
-        if (file.empty() && !lib->save_dir.empty()) file = file_in(lib->save_dir, path);
+        for (std::size_t i = 0; i < dirs.size() && file.empty(); ++i) file = audio_file_in(dirs[i], path);
+        if (file.empty() && !lib->save_dir.empty()) file = audio_file_in(lib->save_dir, path);
         if (file.empty()) refuse(in, loc, name, ": '" + path + "' not found");
-        key = file.string();
+        key = file;
     }
     auto& known = lib->loaded[key];
     if (auto sound = known.lock()) return Value::object(std::make_shared<SoundObject>(lib, sound));

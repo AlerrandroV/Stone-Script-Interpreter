@@ -57,6 +57,12 @@ double note_hz(double midi);
 // Each step is a chord that lasts `seconds_each`, or a rest if empty.
 Sound make_notes(const std::vector<std::vector<int>>& steps, double seconds_each, const Synth& synth);
 
+// What audio.Load accepts, also for `mindstone build`: a relative path with no
+// way out of the folder it is looked up in.
+bool audio_path_ok(const std::string& path);
+// The file at dir/path; empty if there is none, or if a link leads out of dir.
+std::string audio_file_in(const std::string& dir, const std::string& path);
+
 // Mixes what is playing. The script plays and stops sounds while the
 // system's sound thread calls mix().
 class Mixer {

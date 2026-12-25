@@ -1,4 +1,5 @@
 #include "stone/window_runner.hpp"
+#include "stone/audio_output.hpp"
 
 #ifndef MINDSTONE_HAVE_WINDOW
 
@@ -648,6 +649,7 @@ int Window::run(const WindowOptions& opts) {
     const auto start = clock::now();
     auto next = start;
     long frames = 0;
+    AudioOutput audio(rt_);
     while (!rt_.quit_requested()) {
         now_ = std::chrono::duration<double>(clock::now() - start).count();
         SDL_Event e;
@@ -655,6 +657,7 @@ int Window::run(const WindowOptions& opts) {
         if (rt_.quit_requested()) break;
 
         rt_.step();
+        audio.update();
 
         const RuntimeConfig& cfg = rt_.config();
         if (!cfg.title.empty() && cfg.title != title_) {

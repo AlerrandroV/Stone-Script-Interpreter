@@ -1,4 +1,5 @@
 #include "stone/bundle.hpp"
+#include "stone/audio.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/lua_bridge.hpp"
 
@@ -86,6 +87,41 @@ std::vector<ScriptImport> script_imports(const std::string& text) {
             }
             found.push_back({path, line.line()});
         }
+    }
+    return found;
+}
+
+struct SoundUse {
+    std::string path;  // empty: worked out by the script, so unknown here
+    int line;
+};
+
+// Every audio.Load(...) in a script, or in Lua code inside or outside one.
+std::vector<SoundUse> sound_uses(const std::string& text, bool lua) {
+    const std::string low = to_lower_ascii(text), key = "audio.load";
+    std::vector<SoundUse> found;
+    const auto skip_spaces = [&](std::size_t i) {
+        while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i;
+        return i;
+    };
+    for (std::size_t at = low.find(key); at != std::string::npos; at = low.find(key, at + 1)) {
+        if (at > 0 && (std::isalnum(static_cast<unsigned char>(text[at - 1])) || text[at - 1] == '_')) continue;
+        const std::size_t line_start = at == 0 ? 0 : text.rfind('\n', at - 1) + 1;  // npos + 1 is 0
+        if (text.compare(skip_spaces(line_start), 2, lua ? "--" : "//") == 0) continue;
+        std::size_t i = skip_spaces(at + key.size());
+        const bool paren = i < text.size() && text[i] == '(';
+        if (paren) i = skip_spaces(i + 1);
+        const bool quoted = i < text.size() && (text[i] == '"' || text[i] == '\'');
+        if (!paren && !quoted) continue;  // the function itself, not a call
+        SoundUse use{"", 1 + static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'))};
+        if (quoted) {
+            const std::size_t end = text.find(text[i], i + 1);
+            if (end != std::string::npos) {
+                const std::size_t after = skip_spaces(end + 1);
+                if (!paren || (after < text.size() && text[after] == ')')) use.path = text.substr(i + 1, end - i - 1);
+            }
+        }
+        found.push_back(use);
     }
     return found;
 }
@@ -584,6 +620,30 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
                 failed = true;
                 continue;
             }
+        }
+        for (const SoundUse& use : sound_uses(text, cur.lua)) {
+            std::string why;
+            if (use.path.empty()) {
+                why = "o som de audio.Load só é conhecido com o jogo rodando e não vai junto; escreva o caminho entre aspas";
+            } else if (!audio_path_ok(use.path)) {
+                why = "o som '" + use.path + "' está fora do projeto e não vai junto";
+            } else {
+                why = "o som '" + use.path + "' não foi encontrado";
+                for (const auto& [dir, rel_dir] : dirs) {
+                    const std::string file = audio_file_in(dir.string(), use.path);
+                    if (file.empty()) continue;
+                    std::string& data = bundle.files[join(rel_dir, use.path)];
+                    if (data.empty() && !read_all(file, data)) {
+                        err << "mindstone build: não foi possível ler " << file << "\n";
+                        return 1;
+                    }
+                    why.clear();
+                    break;
+                }
+            }
+            if (why.empty()) continue;
+            err << "aviso: " << cur.rel << ':' << use.line << ": " << why << "\n";
+            result.problems.push_back({cur.rel, use.line, 0, why, true});
         }
         for (const std::string& name : lua_imports(text, cur.lua)) {
             int r = add(dirs, lua_module_candidates(name), true, from_dir, from_rel_dir);

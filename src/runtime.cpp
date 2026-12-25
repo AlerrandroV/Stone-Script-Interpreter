@@ -249,7 +249,10 @@ void Runtime::step() {
         record_error(e);  // SPEC 11: abort this frame only
     }
     compose();
-    if (audio_output_ != AudioOutput::On && (recording_ || mixer_->used())) drop_audio();
+    // An output that is about to open gets the first sound whole.
+    const bool opening = audio_output_ == AudioOutput::Waiting && !audio_started_;
+    audio_started_ = mixer_->used();
+    if (audio_output_ != AudioOutput::On && (recording_ || (audio_started_ && !opening))) drop_audio();
     keys_.end_frame();
     keyboard_.end_frame();
     typed_.clear();

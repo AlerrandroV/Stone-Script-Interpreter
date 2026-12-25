@@ -196,7 +196,7 @@ private:
     RuntimeConfig cfg_;
     std::shared_ptr<Mixer> mixer_ = std::make_shared<Mixer>();
     AudioOutput audio_output_ = AudioOutput::None;
-    bool recording_ = false;
+    bool recording_ = false, audio_started_ = false;
     std::vector<std::int16_t> recorded_;
     double audio_owed_ = 0;  // part of a sample left from the last step
     std::unique_ptr<Interpreter> interp_;

@@ -145,6 +145,7 @@ add_library(stone_cli STATIC
   src/terminal_windows.cpp
   src/terminal_runner.cpp
   src/window_runner.cpp
+  src/audio_sdl.cpp
 )
 target_link_libraries(stone_cli PUBLIC stone_build stone_core)
 target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
@@ -164,7 +165,7 @@ if(MINDSTONE_WINDOW)
   set(SDL_TESTS OFF CACHE BOOL "" FORCE)
   set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
   set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
-  set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
+  set(SDL_AUDIO ON CACHE BOOL "" FORCE)
   set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
   # Offline builds: -DFETCHCONTENT_SOURCE_DIR_SDL3=/path/to/SDL
   FetchContent_Declare(SDL3
@@ -247,6 +248,15 @@ add_test(NAME audio COMMAND test_audio)
 add_test(NAME audio_record
          COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSCRIPT=${CMAKE_SOURCE_DIR}/tests/audio/tocar.ss
                  -DWORK=${CMAKE_BINARY_DIR}/audio_record.wav -P ${CMAKE_SOURCE_DIR}/tests/audio/record.cmake)
+add_test(NAME audio_build
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/audio
+                 -DWORK=${CMAKE_BINARY_DIR}/audio_build -DEXE=${CMAKE_EXECUTABLE_SUFFIX}
+                 -P ${CMAKE_SOURCE_DIR}/tests/audio/build.cmake)
+if(MINDSTONE_WINDOW)
+  add_test(NAME audio_output
+           COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/audio
+                   -DWORK=${CMAKE_BINARY_DIR}/audio_output.raw -P ${CMAKE_SOURCE_DIR}/tests/audio/output.cmake)
+endif()
 
 add_executable(test_lua tests/test_lua.cpp)
 target_link_libraries(test_lua PRIVATE stone_core)

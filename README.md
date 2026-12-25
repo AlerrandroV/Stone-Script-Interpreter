@@ -335,7 +335,8 @@ que o SDL usa:
 ```sh
 sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
   libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-  libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libdecor-0-dev
+  libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libdecor-0-dev \
+  libasound2-dev libpulse-dev
 ```
 
 O binário não depende dessas bibliotecas para rodar: o SDL as carrega só

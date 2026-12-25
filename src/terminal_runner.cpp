@@ -1,4 +1,5 @@
 #include "stone/terminal_runner.hpp"
+#include "stone/audio_output.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -130,6 +131,7 @@ int run_in_terminal(Runtime& rt) {
     using clock = std::chrono::steady_clock;
     const auto start = clock::now();
     auto next = start;
+    AudioOutput audio(rt);
     while (!rt.quit_requested()) {
         const double now = std::chrono::duration<double>(clock::now() - start).count();
         for (const auto& ev : term.poll()) {
@@ -162,6 +164,7 @@ int run_in_terminal(Runtime& rt) {
         if (term.take_resized()) renderer.invalidate();
 
         rt.step();
+        audio.update();
 
         const RuntimeConfig& cfg = rt.config();
         if (cfg.title != title) {
