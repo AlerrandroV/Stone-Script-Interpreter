@@ -13,8 +13,8 @@ import java.io.File
 
 /** Hands games to Android: its installer and its share sheet. */
 object GameInstaller {
-    /** Why Android would refuse an APK as an update of what is installed. */
-    enum class Conflict { OTHER_SIGNATURE, NEWER_INSTALLED }
+    /** Why Android would refuse an APK: on this phone, or as an update of what is installed. */
+    enum class Conflict { OTHER_PROCESSOR, OTHER_SIGNATURE, NEWER_INSTALLED }
 
     fun mime(file: File) =
         if (file.extension == BuildTarget.APK.extension) "application/vnd.android.package-archive" else "text/html"
@@ -24,6 +24,7 @@ object GameInstaller {
 
     /** Null when nothing is in the way. Reads the APK: call it off the main thread. */
     fun conflict(context: Context, file: File): Conflict? {
+        if (GameEngineInfo.read(file)?.runsOn(Build.SUPPORTED_ABIS.toList()) == false) return Conflict.OTHER_PROCESSOR
         val packages = context.packageManager
         val game = packages.getPackageArchiveInfo(file.path, SIGNATURES) ?: return null
         val installed = installed(context, game.packageName) ?: return null

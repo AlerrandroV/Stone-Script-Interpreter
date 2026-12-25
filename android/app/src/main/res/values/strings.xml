@@ -97,6 +97,11 @@
     <string name="build_failed">Não foi possível gerar o jogo: %1$s</string>
     <string name="build_no_memory">Não há memória livre para gerar o jogo. Feche outros apps e tente de novo.</string>
     <string name="build_result">✓ %1$s · %2$s</string>
+    <string name="engine_no_lua">Sem Lua: nenhum script usa.</string>
+    <string name="engine_lua">Com Lua: usada em %1$s, linha %2$d.</string>
+    <string name="engine_all">Para celulares de 64 e 32 bits.</string>
+    <string name="engine_only_64">Só para celulares de 64 bits.</string>
+    <string name="engine_only_32">Só para celulares de 32 bits.</string>
     <string name="action_install">Instalar</string>
     <string name="problem_place">%1$s, linha %2$d</string>
     <string name="problem_error">%1$s: %2$s</string>
@@ -105,6 +110,7 @@
     <string name="action_separate">Separar</string>
     <string name="conflict_signature">Já há um jogo instalado com este identificador, mas com outra assinatura, e o Android não deixa um atualizar o outro. Se você tem uma cópia da chave antiga, restaure-a em Chave de assinatura e gere de novo. Senão, desinstale antes o que está no celular. Isso apaga os dados salvos dele.</string>
     <string name="action_app_details">Ver o app</string>
+    <string name="conflict_processor">Este jogo não tem motor para o processador deste aparelho, e o Android não o instalaria aqui. Se o project.cfg tem uma linha processors, apague-a e gere de novo. Ainda dá para compartilhar o jogo.</string>
     <string name="conflict_newer">O jogo instalado é de uma versão mais nova que esta. Gerar de novo com um número maior?</string>
     <string name="action_build_again">Gerar de novo</string>
     <string name="allow_installs">Para instalar os jogos, o Android pede que você permita instalações vindas do MindStone. É só uma vez.</string>

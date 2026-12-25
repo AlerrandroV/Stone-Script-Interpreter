@@ -195,6 +195,7 @@ class ToolsTest : UiTest() {
         prompt("/Meu jogo")
         typeLine("mindstone build")
         find(By.textContains("gerado: ~/builds/Meu jogo/Meu_jogo-1.0.apk"), "apk gerado")
+        find(By.textContains("Sem Lua: nenhum script usa."), "o que foi junto")
         assertEquals(1, p.gameInfo().versionCode)
         p.write("main.ss", "?1 < 2 < 3\n  >oi\n")
         typeLine("mindstone build")

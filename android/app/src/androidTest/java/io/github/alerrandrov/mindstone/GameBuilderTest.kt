@@ -54,6 +54,33 @@ class GameBuilderTest : UiTest() {
         assertEquals(GameInfo("Ação 2", "1.0", 1, "io.github.mindstone.game.acao_2", null), p.gameInfo())
     }
 
+    /** This one has a third engine, for emulators; the workflow measures a game made with the released app. */
+    @Test
+    fun aSmallGameHasNoLua() {
+        val file = apk(project("P", "main.ss" to main)).file
+        assertNull(GameEngineInfo.read(file)!!.luaAt)
+        assertTrue("${file.length()} bytes", file.length() < 2_000_000)
+    }
+
+    @Test
+    fun luaIsFoundInAModule() {
+        val p = project("P", "main.ss" to "var u = import util\n", "util.ss" to "var m = Lua.Import(\"m\")\n", "m.lua" to "return {}\n")
+        assertEquals("util.ss" to 1, GameEngineInfo.read(apk(p).file)!!.luaAt)
+    }
+
+    @Test
+    fun processorsComeFromTheProject() {
+        val p = project("P", "main.ss" to main, "project.cfg" to "processors = arm\n")
+        val file = apk(p).file
+        assertEquals(listOf("arm"), GameEngineInfo.read(file)!!.processors)
+        // Said before Android refuses it, on a phone or an emulator that does not run it.
+        val here = "armeabi-v7a" in android.os.Build.SUPPORTED_ABIS
+        assertEquals(if (here) null else GameInstaller.Conflict.OTHER_PROCESSOR, GameInstaller.conflict(context, file))
+        p.write("project.cfg", "processors = mips\n")
+        val failed = builder.build(p, BuildTarget.APK) as BuildOutcome.Failed
+        assertTrue(failed.message, failed.message.startsWith("project.cfg: processors: não conheço 'mips'"))
+    }
+
     @Test
     fun codeGrowsAndTheKeyStays() {
         val p = project("P", "main.ss" to main)

@@ -72,6 +72,7 @@ class BuildScreenTest : UiTest() {
         find(By.text("Gerar jogo: P"), "título")
         shot("70-gerar")
         build("✓ P-1.0.apk")
+        reach(By.textContains("Sem Lua: nenhum script usa."), "Sem Lua", "o que foi junto")
         shot("71-gerado")
         for (label in listOf("Instalar", "Compartilhar", "Salvar")) reach(action(label), label, label)
         // Still there when coming back.

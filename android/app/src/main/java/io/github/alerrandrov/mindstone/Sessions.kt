@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.text.format.Formatter
 import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
@@ -393,6 +394,9 @@ object ShellSession {
             } catch (e: Throwable) {
                 BuildOutcome.Failed("Não foi possível gerar o jogo: ${e.message}")
             }
+            val done = (r as? BuildOutcome.Done)?.file
+            val engine = done?.let { GameEngineInfo.read(it)?.describe(app) }
+            val size = done?.let { Formatter.formatShortFileSize(app, it.length()) }
             main.post {
                 toolBusy = false
                 val problems = when (r) {
@@ -408,7 +412,8 @@ object ShellSession {
                     is BuildOutcome.Failed -> problem(r.message)
                     BuildOutcome.MissingKey -> problem(app.getString(R.string.key_missing) + "\nEscolha em Gerar jogo, no menu do projeto.")
                     is BuildOutcome.Done -> {
-                        transcript.append(Transcript.green("gerado: ~/builds/${project.name}/${r.file.name}") + "\n")
+                        transcript.append(Transcript.green("gerado: ~/builds/${project.name}/${r.file.name} · $size") + "\n")
+                        engine?.let { transcript.append(it + "\n") }
                         transcript.append(Transcript.dim("para instalar ou compartilhar, abra Gerar jogo no menu do projeto") + "\n")
                         if (r.newKey) transcript.append(Transcript.dim("uma chave de assinatura foi criada: salve uma cópia dela nessa tela") + "\n")
                     }

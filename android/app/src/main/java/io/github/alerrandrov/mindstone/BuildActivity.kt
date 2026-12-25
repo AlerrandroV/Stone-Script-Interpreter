@@ -34,7 +34,7 @@ class BuildActivity : IdeActivity() {
     /** What the screen shows and takes reading files to know. */
     private class Facts(
         val target: BuildTarget, val icon: Bitmap?, val last: File?, val conflict: GameInstaller.Conflict?,
-        val sharedWith: String?, val backedUp: Boolean,
+        val sharedWith: String?, val backedUp: Boolean, val engine: GameEngineInfo?,
     )
 
     private lateinit var store: ProjectStore
@@ -264,6 +264,7 @@ class BuildActivity : IdeActivity() {
                     apk?.let { GameInstaller.conflict(app, it) },
                     info.packageName?.let { id -> store.projectsWithPackage(id).firstOrNull { it.name != project.name }?.name },
                     !keys.exists || keys.backedUp,
+                    apk?.let { GameEngineInfo.read(it) },
                 )
             }.getOrNull()
             runOnUiThread {
@@ -320,7 +321,8 @@ class BuildActivity : IdeActivity() {
         if (apk) actions += R.string.action_install to { install(last) }
         actions += R.string.action_share to { reporting { GameInstaller.share(this, last) } }
         actions += R.string.action_save to { (if (apk) pickPlaceForApk else pickPlaceForPage).launch(last.name) }
-        card(getString(R.string.build_result, last.name, size), *actions.toTypedArray())
+        val result = getString(R.string.build_result, last.name, size)
+        card(listOfNotNull(result, facts.engine?.describe(this)).joinToString("\n"), *actions.toTypedArray())
         if (apk && !facts.backedUp) card(getString(R.string.key_not_backed_up), R.string.action_save_copy to { keys.save() })
     }
 
@@ -372,6 +374,7 @@ class BuildActivity : IdeActivity() {
     }
 
     private fun install(file: File) = when (facts?.conflict) {
+        GameInstaller.Conflict.OTHER_PROCESSOR -> explain(getString(R.string.conflict_processor))
         GameInstaller.Conflict.OTHER_SIGNATURE ->
             confirm(getString(R.string.conflict_signature), getString(R.string.action_app_details)) {
                 project.gameInfo().packageName?.let { startActivity(GameInstaller.detailsScreen(it)) }
