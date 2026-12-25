@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a game made with `mindstone build` is, before it gets its script,
+     name, package and icon (see src/apk.cpp). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="MindStone"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MindStone.Game">
+
+        <!-- Where `mindstone build` finds the icon to give to a game. -->
+        <meta-data
+            android:name="mindstone.game_icon"
+            android:resource="@mipmap/game_icon" />
+
+        <!-- Handles rotation itself so the running game keeps its state. -->
+        <activity
+            android:name=".GameActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode" />
+
+        <!-- Never change this name: home screens keep it, and with another
+             one the icon of a game would disappear when it is updated. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".GameActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

@@ -61,6 +61,21 @@ val copyWebRuntime = tasks.register<CopyWebRuntime>("copyWebRuntime") {
     page.from(chosenPage ?: rootDir.resolve("../build-web/mindstone-web.html"))
 }
 
+// The app that becomes the games, made by ../game. See src/apk.cpp.
+abstract class CopyGameBase : DefaultTask() {
+    @get:InputFiles
+    abstract val base: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val apk = base.asFileTree.files.single { it.extension == "apk" }
+        apk.copyTo(outputDir.get().asFile.resolve("mindstone-game.apk"), overwrite = true)
+    }
+}
+
 // libgit2, for the history of projects. It is downloaded once, here, instead
 // of once for each kind of processor. The version and its hash are in
 // cmake/libgit2.cmake.
@@ -198,5 +213,11 @@ androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyExamples, CopyExamples::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(copyWebRuntime, CopyWebRuntime::outputDir)
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val gameBase = configurations.dependencyScope("gameBase$name")
+        val gameBaseFiles = configurations.resolvable("gameBase${name}Files") { extendsFrom(gameBase.get()) }
+        dependencies.add(gameBase.name, dependencies.project(":game", "gameBase$name"))
+        val copyGameBase = tasks.register<CopyGameBase>("copyGameBase$name") { base.from(gameBaseFiles) }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyGameBase, CopyGameBase::outputDir)
     }
 }
