@@ -29,7 +29,6 @@
     <string name="about_text">Versão %1$s\n\nEditor e interpretador de StoneScript.\n\nOs projetos ficam só neste aparelho: desinstalar o app apaga todos. Exporte em .zip os que quiser guardar.\n\nProjeto de fã, sem vínculo com a Martian Rex.\n\ngithub.com/AlerrandroV/Stone-Script-Interpreter</string>
 
     <string name="status_ok">✓ Sem erros · Linha %1$d, coluna %2$d</string>
-    <string name="status_error">Linha %1$d: %2$s</string>
     <string name="status_error_more">Linha %1$d: %2$s (+%3$d)</string>
     <string name="no_errors">Nenhum erro</string>
     <string name="fix_errors_first">Corrija os erros antes de rodar. Linha %1$d: %2$s</string>
@@ -128,7 +127,6 @@
     <string name="key_missing">Este jogo já foi gerado com uma chave que não está neste celular. Restaure a cópia dela. Com outra chave, quem já tem o jogo só recebe a versão nova depois de desinstalar, e perde os dados salvos.</string>
     <string name="action_new_key">Criar outra chave</string>
     <string name="key_restored">Chave restaurada</string>
-    <string name="cannot_run">Não foi possível rodar</string>
 
     <!-- Versões (git) -->
     <string name="versions">Versões</string>

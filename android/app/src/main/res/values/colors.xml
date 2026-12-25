@@ -70,12 +70,6 @@
     <color name="term_bright_white">#3A3A3C</color>
     <color name="term_dim">#5A5B66</color>
 
-    <!-- The game screen looks the same in light and dark. -->
-    <color name="game_background">#000000</color>
-    <color name="game_error">#FF6B6B</color>
-
-    <color name="ic_launcher_background">#1E1E2E</color>
-
     <!-- Lines that came in and went out of a file; see ContrastTest. -->
     <color name="diff_added">#14521C</color>
     <color name="diff_added_background">#D7F5DC</color>

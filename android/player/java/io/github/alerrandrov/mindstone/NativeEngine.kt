@@ -1,12 +1,12 @@
 package io.github.alerrandrov.mindstone
 
-/** Bridge to the C++ interpreter (app/src/main/cpp/mindstone_jni.cpp). */
+/** Bridge to the C++ interpreter (player/cpp/engine_jni.cpp): one running script. */
 object NativeEngine {
     init {
         System.loadLibrary("mindstone_jni")
     }
 
-    // configInt keys; keep in sync with mindstone_jni.cpp.
+    // configInt keys; keep in sync with engine_jni.cpp.
     const val CFG_FPS = 0
     const val CFG_WIDTH = 1
     const val CFG_HEIGHT = 2
@@ -79,69 +79,6 @@ object NativeEngine {
     @JvmStatic external fun quitRequested(handle: Long): Boolean
     @JvmStatic external fun configInt(handle: Long, key: Int): Int
     @JvmStatic external fun title(handle: Long): String
-    @JvmStatic external fun check(source: String): String
-    /** The same for a Lua module (the column is always 0). */
-    @JvmStatic external fun checkLua(source: String): String
     /** Runtime errors of the run so far, one per line. */
     @JvmStatic external fun errors(handle: Long): String
-
-    // The StoneScript console (stone::Repl).
-    @JvmStatic external fun replCreate(projectDir: String, storageDir: String, storageBase: String?,
-                                       globalPackages: String): Long
-    @JvmStatic external fun replDestroy(handle: Long)
-    /** Returns {output, command (".run", ".clear", ".quit" or ""), argument, next prompt}. */
-    @JvmStatic external fun replFeed(handle: Long, line: String): Array<String>
-    @JvmStatic external fun replHelp(): String
-
-    /**
-     * `mindstone pkg ARGS`, with packages in projectDir/packages (or
-     * globalDir with -g). Blocks while downloading: call it off the main
-     * thread. Returns {exit status, output, errors}.
-     */
-    @JvmStatic external fun pkg(args: Array<String>, projectDir: String, globalDir: String, indexUrl: String?,
-                                fetcher: HttpFetcher): Array<String>
-
-    /**
-     * `mindstone build`: makes [output] from [runtime], the APK of an
-     * installed mindstone or the base of web pages. Makes the [key] if it
-     * does not exist. Slow: call it off the main thread. Returns {exit
-     * status, errors, problems as "file\tline\tcol\t1 if a warning\tmessage"}.
-     */
-    @JvmStatic external fun build(script: String, root: String, runtime: String, output: String, name: String,
-                                  packageName: String, versionCode: Int, versionName: String, icon: String?,
-                                  key: String, globalPackages: String): Array<String>
 }
-
-/** [col] counts UTF-8 bytes from 1, like the terminal tool's messages. */
-data class Diagnostic(val line: Int, val col: Int, val message: String)
-
-/** Converts a 1-based UTF-8 byte column into a 0-based index into [line]. */
-fun byteColumnToIndex(line: CharSequence, byteCol: Int): Int {
-    var bytes = 0
-    var i = 0
-    while (i < line.length && bytes < byteCol - 1) {
-        val cp = Character.codePointAt(line, i)
-        bytes += when {
-            cp < 0x80 -> 1
-            cp < 0x800 -> 2
-            cp < 0x10000 -> 3
-            else -> 4
-        }
-        i += Character.charCount(cp)
-    }
-    return i
-}
-
-/** Parses the "line\tcol\tmessage" lines produced by the native side. */
-fun parseDiagnostics(text: String): List<Diagnostic> =
-    text.lineSequence()
-        .filter { it.isNotBlank() }
-        .map { line ->
-            val parts = line.split('\t', limit = 3)
-            Diagnostic(
-                parts[0].toIntOrNull() ?: 0,
-                parts.getOrNull(1)?.toIntOrNull() ?: 0,
-                parts.getOrElse(2) { "" },
-            )
-        }
-        .toList()

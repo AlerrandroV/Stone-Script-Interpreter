@@ -38,14 +38,14 @@ object ConsoleSession {
     private fun create(context: Context) {
         val store = ProjectStore.open(context)
         val p = project
-        handle = NativeEngine.replCreate(folder(store).path, (p?.saves ?: File(store.files, "storage")).path,
+        handle = NativeTools.replCreate(folder(store).path, (p?.saves ?: File(store.files, "storage")).path,
             p?.dir?.path, store.globalPackages.path)
     }
 
     private fun folder(store: ProjectStore): File = project?.dir ?: store.root
 
     private fun restart(context: Context, message: String) {
-        NativeEngine.replDestroy(handle)
+        NativeTools.replDestroy(handle)
         prompt = "» "
         create(context)
         transcript.append(Transcript.dim(message) + "\n")
@@ -53,7 +53,7 @@ object ConsoleSession {
 
     fun submit(activity: Activity, line: String) {
         transcript.append(Transcript.dim(prompt) + line + "\n")
-        val r = NativeEngine.replFeed(handle, line)
+        val r = NativeTools.replFeed(handle, line)
         transcript.append(r[0])
         prompt = r[3]
         when (r[1]) {
@@ -77,7 +77,7 @@ object ConsoleSession {
      */
     fun leave(project: Project) {
         if (handle == 0L || project.dir != this.project?.dir) return
-        NativeEngine.replDestroy(handle)
+        NativeTools.replDestroy(handle)
         handle = 0L
         this.project = null
         prompt = "» "
@@ -85,7 +85,7 @@ object ConsoleSession {
 
     /** Forgets everything: variables, history and text. */
     fun reset() {
-        if (handle != 0L) NativeEngine.replDestroy(handle)
+        if (handle != 0L) NativeTools.replDestroy(handle)
         handle = 0L
         project = null
         prompt = "» "
@@ -363,7 +363,7 @@ object ShellSession {
         onPromptChanged?.invoke()
         thread(name = "mindstone-pkg", isDaemon = true) {
             val r = try {
-                NativeEngine.pkg(list.toTypedArray(), dir.path, File(app.filesDir, "packages").path, null, HttpFetcher())
+                NativeTools.pkg(list.toTypedArray(), dir.path, File(app.filesDir, "packages").path, null, HttpFetcher())
             } catch (e: Throwable) {
                 arrayOf("1", "", "mindstone pkg: ${e.message}\n")
             }
@@ -476,7 +476,7 @@ object ShellSession {
             }
             "run" -> needFile()?.let { GameActivity.runFile(activity, it) }
             "check" -> needFile()?.let { f ->
-                val diags = parseDiagnostics(NativeEngine.check(f.readText()))
+                val diags = parseDiagnostics(NativeTools.check(f.readText()))
                 if (diags.isEmpty()) out(Transcript.green("${f.name}: sem erros"))
                 diags.forEach { out(Transcript.red("${f.name}:${it.line}:${it.col}: ${it.message}")) }
             }

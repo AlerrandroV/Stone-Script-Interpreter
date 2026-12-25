@@ -14,11 +14,6 @@ import android.widget.TextView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import kotlin.math.roundToInt
-
-fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
-
-fun Context.color(id: Int): Int = getColor(id)
 
 /** A color of the theme, such as colorSurface: follows light, dark and the wallpaper. */
 fun Context.themeColor(attr: Int): Int = MaterialColors.getColor(this, attr, "MindStone")
@@ -42,14 +37,6 @@ fun Activity.fitSystemBars(root: View, withIme: Boolean) {
         val i = insets.getInsets(types)
         v.setPadding(i.left, i.top, i.right, i.bottom)
         WindowInsets.CONSUMED
-    }
-}
-
-/** Android 11-14 need opting in; Android 15+ always draws behind the bars. */
-@Suppress("DEPRECATION")
-fun Activity.drawBehindSystemBars() {
-    if (Build.VERSION.SDK_INT in Build.VERSION_CODES.R until Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-        window.setDecorFitsSystemWindows(false)
     }
 }
 

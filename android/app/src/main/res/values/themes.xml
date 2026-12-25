@@ -42,13 +42,4 @@
     <style name="Widget.MindStone.Overflow" parent="Widget.AppCompat.ActionButton.Overflow">
         <item name="android:minWidth">48dp</item>
     </style>
-
-    <!-- The running game: no Material, black in light and dark. -->
-    <style name="Theme.MindStone.Game" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorAccent">@color/syn_interp</item>
-        <item name="android:windowBackground">@color/game_background</item>
-        <item name="android:windowFullscreen">true</item>
-        <item name="android:statusBarColor">@color/game_background</item>
-        <item name="android:navigationBarColor">@color/game_background</item>
-    </style>
 </resources>

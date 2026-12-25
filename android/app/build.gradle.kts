@@ -110,6 +110,10 @@ android {
     namespace = "io.github.alerrandrov.mindstone"
     compileSdk = 36
 
+    // The game player, which the games made here also have: see ../game.
+    sourceSets["main"].kotlin.directories.add("../player/java")
+    sourceSets["main"].res.directories.add("../player/res")
+
     defaultConfig {
         // Never change: together with the signing key it identifies the app.
         applicationId = "io.github.alerrandrov.mindstone"

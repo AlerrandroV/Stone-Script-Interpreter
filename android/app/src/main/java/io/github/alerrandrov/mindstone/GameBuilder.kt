@@ -69,7 +69,7 @@ class GameBuilder(context: Context, private val store: ProjectStore) {
         try {
             val title = if (target == BuildTarget.APK) "${info.name}-${info.version}" else info.name
             val made = File(aside, Names.sanitizeFile("$title.${target.extension}"))
-            val r = NativeEngine.build(
+            val r = NativeTools.build(
                 script = project.file(main).path, root = project.dir.path, runtime = runtime(target, aside).path,
                 output = made.path, name = info.name, packageName = packageName, versionCode = code,
                 versionName = info.version, icon = info.icon.takeIf { target == BuildTarget.APK }?.let { project.file(it).path },

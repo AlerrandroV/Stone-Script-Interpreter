@@ -163,8 +163,8 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
         val text = tab.editor.text.toString()
         tab.diagnostics = parseDiagnostics(
             when (tab.kind) {
-                Project.Kind.STONE -> NativeEngine.check(text)
-                Project.Kind.LUA -> NativeEngine.checkLua(text)
+                Project.Kind.STONE -> NativeTools.check(text)
+                Project.Kind.LUA -> NativeTools.checkLua(text)
                 else -> ""
             }
         )

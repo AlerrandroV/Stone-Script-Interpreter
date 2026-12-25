@@ -260,7 +260,7 @@ class ProjectActivity : IdeActivity() {
     private fun run(rel: String) {
         if (!tabs.saveAll()) return
         tabs.check()
-        val inScript = parseDiagnostics(NativeEngine.check(project.read(rel))).firstOrNull()
+        val inScript = parseDiagnostics(NativeTools.check(project.read(rel))).firstOrNull()
         val first = if (inScript != null) {
             tabs.open(rel, inScript.line, inScript.col)
             inScript

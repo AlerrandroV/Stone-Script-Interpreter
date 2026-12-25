@@ -19,7 +19,11 @@ foreach(config RELEASE RELWITHDEBINFO)
 endforeach()
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../.. mindstone_core)
 
-add_library(mindstone_jni SHARED mindstone_jni.cpp)
+# engine_jni.cpp is the player, which the games made here have too.
+set(PLAYER ${CMAKE_CURRENT_SOURCE_DIR}/../../../../player/cpp)
+include_directories(${PLAYER})
+
+add_library(mindstone_jni SHARED ${PLAYER}/engine_jni.cpp tools_jni.cpp)
 target_link_libraries(mindstone_jni PRIVATE stone_build stone_core log)
 target_compile_options(mindstone_jni PRIVATE -Wall -Wextra)
 
