@@ -294,9 +294,9 @@ foreach(script ${SAMPLE_SCRIPTS})
 endforeach()
 
 # The examples must run without runtime errors.
-foreach(example hello snake cripta ilha)
+foreach(example hello snake cripta ilha sons)
   add_test(NAME example_${example}
-           COMMAND mindstone --no-storage --seed 3 --frames 300 --press 20:down --press 60:left
+           COMMAND mindstone --no-storage --seed 3 --frames 300 --press 20:down --press 60:left --press 100:primary
                    ${CMAKE_SOURCE_DIR}/examples/${example}.ss)
 endforeach()
 

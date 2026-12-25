@@ -108,6 +108,7 @@ ctest --test-dir build
 ./build/mindstone examples/cripta.ss  # tiro em primeira pessoa (terminal 120x37)
 ./build/mindstone --window examples/cripta.ss  # o mesmo jogo numa janela
 ./build/mindstone examples/ilha.ss    # mapa sem fim, com as funções de math da SPEC 14.2
+./build/mindstone examples/sons.ss    # efeitos e música feitos de números (audio, SPEC 14.3)
 ./build/mindstone --check jogo.ss     # só verifica a sintaxe
 ./build/mindstone --help              # todas as opções
 ```
@@ -284,7 +285,7 @@ servidor: abre com dois cliques, e serve para mandar a alguém ou hospedar
   num site `https`, abra no Safari e use Compartilhar → **Adicionar à Tela
   de Início**: o jogo ganha ícone e abre em tela cheia, como um app.
 - Aberto sem jogo, o `mindstone-web.html` pede um script `.ss` do disco e o
-  roda (para jogos com `import`, abra todos os arquivos juntos).
+  roda (para jogos com `import` ou sons, abra todos os arquivos juntos).
 
 Para compilar o runtime web, instale o [Emscripten](https://emscripten.org)
 e rode `emcmake cmake -S . -B build-web && cmake --build build-web`; sai

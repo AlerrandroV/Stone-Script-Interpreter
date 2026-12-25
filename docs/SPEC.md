@@ -677,6 +677,7 @@ Implementada conforme o manual, com estas decisões:
 | `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
 | `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo, com o nome tirado do caminho do script. [M] No IDE Android, o caminho conta a partir da pasta do projeto: mover ou renomear o projeto não perde os dados. Só guarda números, texto, booleanos e `null`. [D] |
 | global | `Type` | Ver seção 5. |
+| `audio` | `AddSynth`, `available`, `Digits`, `Frequencies`, `FromSamples`, `Load`, `Note`, `NoteHz`, `Notes`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 
 ### 14.1 Lua (`lua`) [D]
@@ -794,6 +795,81 @@ O exemplo `examples/ilha.ss` faz um mapa sem fim com `Fractal` e um título
 animado com `Ease`.
 
 ---
+
+### 14.3 Áudio (`audio`) [D]
+
+Extensão do mindstone: `audio` **não existe no Stone Story**. Os sons são
+feitos de números (frequências em Hz, notas ou os pontos da própria onda) ou
+lidos de arquivos WAV.
+
+```
+var tiro = audio.Frequencies([1800, 900, 380], 0.03)
+var musica = audio.Notes(["A3", "C4", 0, ["C4", "E4", "G4"]], 0.2, "lead")
+musica.loop = true
+?loc.begin
+  musica.Play()
+?key = primaryBegin
+  tiro.Play()
+```
+
+| Uso | Resultado |
+|---|---|
+| `audio.Tone(onda, hz, seg)` | som de uma onda: `square`, `triangle`, `saw`, `sine` ou `noise` |
+| `audio.Frequencies(lista, seg[, onda])` | cada número da lista toca por `seg` segundos naquela frequência; 0 é pausa. Onda padrão: `square` |
+| `audio.Digits(digitos, base, seg[, onda])` | cada dígito vira `dígito × base` Hz: `audio.Digits(314, 100, 0.1)` toca 300, 100 e 400 Hz |
+| `audio.Note(nota, seg[, timbre])` | uma nota eletrônica. A nota é um nome (`"A4"`, `"C#5"`, `"Bb3"`) ou o número MIDI (69 é o lá de 440 Hz) |
+| `audio.Notes(lista, seg[, timbre])` | melodia: cada item é uma nota, `0` para pausa ou uma lista de 1 a 8 notas para acorde |
+| `audio.NoteHz(nota)` | a frequência da nota, para usar com `Frequencies` e `Tone` |
+| `audio.AddSynth(nome, onda, ataque, queda, sustentacao, soltura)` | cria um timbre: tempos em segundos, sustentação de 0 a 1. O nome de um timbre pronto é erro |
+| `audio.FromSamples(lista, taxa, bits)` | os números são a própria onda: 8 bits de 0 a 255, 16 de -32768 a 32767, 32 de -1 a 1. O que passa da faixa fica no limite dela. Taxa de 1000 a 192000 |
+| `audio.Load(caminho)` | um WAV do projeto: 8, 16, 24 ou 32 bits, inteiro ou ponto flutuante, mono ou estéreo |
+| `audio.volume` | volume geral, de 0 a 1 |
+| `audio.available` | `false` se não há saída de som |
+| `audio.Stop()` | para tudo |
+
+Um som tem:
+
+| Membro | Significado |
+|---|---|
+| `Play()`, `Stop()` | `Play` de novo toca por cima; `Stop` para todas as vezes em que ele está tocando |
+| `playing` | se está tocando |
+| `volume` (0 a 1), `pan` (-1 esquerda a 1 direita), `pitch` (0.1 a 10), `loop` | mudam também o que já está tocando. `pitch` 2 toca duas vezes mais rápido e uma oitava acima |
+| `length`, `rate`, `bits`, `channels` | segundos, pontos por segundo, 8/16/32, 1 ou 2 |
+| `Convert(bits[, taxa])` | um som novo, em 8, 16 ou 32 bits |
+| `Samples()` | os números da onda, na faixa de `bits`; em estéreo, esquerda e direita alternadas |
+| `Save(nome)` | grava um WAV na pasta de dados do jogo; `Load` também procura lá. O nome termina em `.wav` e não tem pastas |
+
+- **Timbres:** `chip` (padrão, som de console antigo), `lead` (duas serras
+  levemente desafinadas), `bass` (quadrada com uma oitava abaixo), `pluck`
+  (serra que abafa rápido), `pad` (entrada lenta) e `bell` (metálico). São
+  eletrônicos: nenhum imita um instrumento.
+- **Notas:** de C0 a B8 (12 a 119), com A4 em 440 Hz. `Notes` dura
+  exatamente `seg` × itens, para o `loop` não perder o ritmo.
+- **Dígitos:** `Digits` aceita inteiro ou texto; o texto mantém zeros à
+  esquerda e números longos. Um caractere que não é dígito é erro.
+- **Limites:** frequências de 0 a 22050 Hz; até 60 segundos por som gerado e
+  64 MB por som. Os sons gerados têm 16 bits, 44100 Hz e um canal.
+- **Mixer:** 44100 Hz, estéreo, 32 sons ao mesmo tempo. Com os 32 ocupados,
+  sai o mais antigo que não está em `loop`; se todos estão, o novo não toca.
+- **Arquivos:** `Load` procura nas mesmas pastas do `import`, depois nos sons
+  salvos. Um caminho absoluto, com `..` ou que saia do projeto por um atalho
+  é erro. Scripts soltos, fora de um projeto, salvam separados pela pasta do script.
+- **Jogos gerados:** `mindstone build` leva os WAV citados em
+  `audio.Load("…")`, em StoneScript e em Lua, e avisa quando o caminho é
+  calculado, o arquivo falta ou fica fora do projeto.
+- **Em Lua:** `stone.audio.Tone("sine", 440, 1):Play()`.
+
+| Onde | Som |
+|---|---|
+| Android | Tem. Pausa quando o jogo sai da tela |
+| Janela e terminal no Windows, macOS e Linux | Tem, pela placa de som do sistema |
+| Web | Tem, depois do primeiro clique, toque ou tecla: regra dos navegadores |
+| Console, e o mindstone compilado sem janela | Não tem; `audio.available` é `false` |
+
+A saída só abre quando o jogo toca o primeiro som. Sem ela, tudo roda igual,
+mudo, e os sons terminam no tempo certo. `--frames N --audio ARQ` grava num
+WAV o que o jogo tocaria. O exemplo `examples/sons.ss` é uma mesa de efeitos
+e uma música nos seis timbres.
 
 ## 15. Runtime de terminal (`mindstone`)
 
@@ -1042,7 +1118,7 @@ scripts, com o caminho relativo à pasta do script principal.
   runtime na frente). Se a assinatura estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
   dentro do pacote. O jogo aceita só opções de execução (`--frames`,
   `--press`, `--seed`, `--width`, `--height`, `--fps`, `--storage`,
-  `--no-storage`, `--window`, `--terminal`, `--screenshot`). O `storage` fica em
+  `--no-storage`, `--window`, `--terminal`, `--screenshot`, `--audio`). O `storage` fica em
   `$XDG_DATA_HOME/mindstone/games/NOME/` (ou
   `~/.local/share/mindstone/games/NOME/`); no Windows, em
   `%LOCALAPPDATA%\mindstone\games\NOME\`.
@@ -1191,6 +1267,7 @@ por `file://`).
 | Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
 | Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
 | Matemática avançada (seção 14.2) | Implementado (terminal, janela, Android e web) |
+| Áudio (seção 14.3) | Implementado (terminal, janela, Android e web) |
 | Lua embutido (seção 14.1) | Implementado (terminal, janela, Android e web) |
 | Pacotes (seção 15.12) | Implementado (`mindstone pkg` no PC e no terminal do app Android) |
 | `ui`, namespaces do jogo, simulação de combate (seção 13) | Não iniciado |
