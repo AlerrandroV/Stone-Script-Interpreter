@@ -4,9 +4,21 @@
 # says that the emulator worked and some test did not pass.
 failed() { touch ../tests-failed; }
 
+# Written as it happens: a run that hangs still tells in which test it was.
+adb logcat > ../logcat.txt 2>/dev/null &
+logcat=$!
+
 # leaveApksInstalledAfterRun keeps the app, and so its screenshots, after the tests.
-./gradlew --no-daemon connectedDebugAndroidTest \
-    -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || failed
+# They take under 20 minutes; a hung one must not use up the whole job.
+code=0
+timeout -k 30 25m ./gradlew --no-daemon connectedDebugAndroidTest \
+    -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || code=$?
+if [ $code != 0 ]; then failed; fi
+if [ $code = 124 ] || [ $code = 137 ]; then
+    echo "::error::the UI tests did not finish; last one: $(grep 'TestRunner: started' ../logcat.txt | tail -1)"
+    mkdir -p ../screenshots
+    timeout 30 adb exec-out screencap -p > ../screenshots/travou.png || true
+fi
 sh tools/collect-screenshots.sh .. || failed
 sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android \
     ../game2.apk io.github.mindstone.game.outro_jogo || failed
@@ -27,5 +39,5 @@ if ! app_git fsck --strict || [ -n "$(app_git status --porcelain)" ] || [ "$(app
     failed
 fi
 rm -rf ../screenshots/projeto-com-git
-adb logcat -d > ../logcat.txt || true
+kill $logcat || true
 test ! -f ../tests-failed
