@@ -12,6 +12,8 @@ sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste
     ../game2.apk io.github.mindstone.game.outro_jogo || failed
 sh tools/test-built-game.sh ../game-apk ../screenshots/gerado-1.apk ../screenshots/gerado-2.apk || failed
 rm -f ../screenshots/gerado-*.apk
+echo "=== update of a game made by 0.1.0.59"
+sh tools/test-built-game.sh ../game-apk/antigo ../old1.apk ../old2.apk || failed
 # A PC opens the key's copy as android/README.md says. A key made for the test.
 openssl pkcs12 -in ../screenshots/chave-de-teste.p12 -passin pass:senha-boa-1 -nodes -legacy 2>&1 \
     | grep -q "BEGIN PRIVATE KEY" || { echo "::error::openssl did not open the key's copy"; failed; }
