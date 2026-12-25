@@ -209,6 +209,8 @@ jobs:
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node smoke.mjs ../../game.html ../../web-game.png
+          ../../build-host/mindstone build ../audio/laco.ss --name Som --runtime ../../mindstone-web.html -o ../../sound.html
+          node sound.mjs ../../sound.html
 
       - uses: actions/upload-artifact@v6
         with:

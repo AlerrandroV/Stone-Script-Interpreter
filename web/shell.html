@@ -292,6 +292,56 @@
     window.addEventListener("pagehide", () => save(true));
   }
 
+  // ------------------------------------------------------------ sound
+  // Pieces of the game's sound are lined up a little ahead of what is heard.
+  // Browsers only let a page sound after a click, a tap or a key; until then
+  // the game drops its sound, so nothing plays late.
+  const RATE = 44100, PIECE = 1024, AHEAD = 0.12;
+  const NONE = 0, WAITING = 1, ON = 2;  // Runtime::AudioOutput
+  let audio = null, audioAt = 0, touched = false;
+  function wakeSound() {
+    touched = true;
+    if (audio && audio.state !== "running" && !document.hidden) audio.resume().catch(() => {});
+  }
+  function openSound() {
+    try {
+      audio = new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
+    } catch (e) {
+      touched = false;
+      M._ms_audio_output(NONE);
+      return;
+    }
+    audio.onstatechange = () => M._ms_audio_output(audio.state === "running" ? ON : WAITING);
+    audio.onstatechange();
+    wakeSound();
+  }
+  function playSound() {
+    if (!audio && touched && M._ms_audio_used()) openSound();
+    if (!audio || audio.state !== "running") return;
+    const heard = audio.currentTime;
+    if (audioAt < heard) audioAt = heard + 0.03;  // starting, or late
+    for (; audioAt < heard + AHEAD; audioAt += PIECE / RATE) {
+      const samples = new Int16Array(M.HEAPU8.buffer, M._ms_mix(PIECE), 2 * PIECE);
+      const piece = audio.createBuffer(2, PIECE, RATE);
+      for (let side = 0; side < 2; side++) {
+        const out = piece.getChannelData(side);
+        for (let i = 0; i < PIECE; i++) out[i] = samples[2 * i + side] / 32768;
+      }
+      const source = audio.createBufferSource();
+      source.buffer = piece;
+      source.connect(audio.destination);
+      source.start(audioAt);
+    }
+  }
+  function listenSound() {
+    for (const type of ["pointerdown", "pointerup", "touchend", "keydown"]) window.addEventListener(type, wakeSound);
+    document.addEventListener("visibilitychange", () => {
+      if (!audio) return;
+      if (document.hidden) audio.suspend().catch(() => {});
+      else audio.resume().catch(() => {});
+    });
+  }
+
   // ------------------------------------------------------------ running
   let next = 0;
   function frame(t) {
@@ -309,8 +359,10 @@
       draw();
       save(false);
     }
+    playSound();
     if (M._ms_quit()) {
       save(true);
+      if (audio) audio.close();
       show(document.title, "Fim de jogo.", "", [button("Jogar de novo", () => location.reload())]);
       return;
     }
@@ -363,6 +415,7 @@
     setIcon(name);
     panel.hidden = true;
     listenInput();
+    listenSound();
     setupFullscreen();
     canvas.focus();
     draw();
@@ -374,10 +427,10 @@
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
-    input.accept = ".ss,.txt,.stone";
+    input.accept = ".ss,.txt,.stone,.wav";
     input.onchange = () => open(Array.from(input.files));
     show("mindstone", "Abra um script StoneScript (.ss) para jogar, ou arraste para cá. " +
-         "Para um jogo com import, abra todos os arquivos dele juntos.", "",
+         "Para um jogo com import ou sons, abra todos os arquivos dele juntos.", "",
          [button("Abrir script…", () => input.click())]);
     window.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("dragging"); });
     window.addEventListener("dragleave", () => document.body.classList.remove("dragging"));
@@ -389,9 +442,12 @@
     async function open(files) {
       const scripts = files.filter((f) => /\.(ss|txt|stone)$/i.test(f.name));
       if (!scripts.length) return;
-      for (const f of scripts) {
-        const text = await f.text();
-        withStrings([f.name, text], (n, t) => M._ms_add_file(n, t));
+      for (const f of files.filter((f) => scripts.includes(f) || /\.wav$/i.test(f.name))) {
+        const data = new Uint8Array(await f.arrayBuffer());
+        const at = M._malloc(data.length || 1);
+        M.HEAPU8.set(data, at);
+        withStrings([f.name], (n) => M._ms_add_file(n, at, data.length));
+        M._free(at);
       }
       const main = (scripts.find((f) => /^main\./i.test(f.name)) || scripts[0]).name;
       start(main, main.replace(/\.[^.]*$/, ""));
