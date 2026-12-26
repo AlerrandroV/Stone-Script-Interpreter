@@ -231,12 +231,36 @@ class RemotesTest {
         assertEquals("dois", p.read("main.ss"))
     }
 
+    /** As git writes them on a PC, with a name or for SSH: the same place, by the only way the app has. */
+    @Test
+    fun addressesFromAPcWork() {
+        val p = downloaded("main.ss" to "um")
+        val config = File(p.dir, ".git/config")
+        val text = config.readText()
+        for ((i, url) in listOf("https://ana@github.com/ana/jogo.git", "git@github.com:ana/jogo.git", "ssh://git@github.com/ana/jogo").withIndex()) {
+            config.writeText(text.replace("https://github.com/ana/jogo", url))
+            assertEquals("ana/jogo", remotes.state(p)!!.repo)
+            there.commit("Do PC $i", "main.ss" to "pc $i")
+            site.asked.clear()
+            assertTrue(remotes.hasNews(p, quiet))
+            remotes.receive(p, emptyMap(), quiet)
+            assertEquals("pc $i", p.read("main.ss"))
+            p.write("main.ss", "daqui $i")
+            saveAll(p, "Daqui $i")
+            remotes.send(p, quiet)
+            assertEquals(Versions(store, p).history().first().id, there.main)
+            assertTrue(site.asked.toString(), site.asked.all { " https://github.com/ana/jogo/" in it })
+            assertTrue("the project's settings changed", url in config.readText())
+        }
+    }
+
     @Test
     fun anotherSiteIsLeftAlone() {
         val p = downloaded("main.ss" to "um")
         val config = File(p.dir, ".git/config")
-        config.writeText(config.readText().replace("https://github.com/", "https://evil.com/"))
+        config.writeText(config.readText().replace("https://github.com/", "https://senha@evil.com/"))
         assertNull(remotes.state(p)!!.repo)
+        assertEquals("https://evil.com/ana/jogo", remotes.state(p)!!.shown)
         site.asked.clear()
         assertTrue("GitHub" in problem { remotes.check(p, quiet) })
         assertEquals(emptyList<String>(), site.asked)

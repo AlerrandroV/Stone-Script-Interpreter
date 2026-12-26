@@ -42,7 +42,7 @@ class GitCommandTest {
 
     @Test
     fun cloneNeedsALinkToGitHub() {
-        for (args in listOf(listOf("clone"), listOf("clone", "https://gitlab.com/ana/jogo"), listOf("clone", "git@github.com:ana/jogo.git"),
+        for (args in listOf(listOf("clone"), listOf("clone", "https://gitlab.com/ana/jogo"), listOf("clone", "git@gitlab.com:ana/jogo.git"),
             listOf("clone", "ana/jogo", "pasta"))) {
             val r = GitCommand.parse(args)
             assertTrue("$args: $r", r is GitCommand.Unknown && "https://github.com/" in r.message)

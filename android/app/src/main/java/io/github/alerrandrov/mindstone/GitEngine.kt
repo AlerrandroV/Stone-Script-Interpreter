@@ -18,6 +18,9 @@ data class GitDiff(val binary: Boolean, val cut: Boolean, val lines: List<GitLin
 data class GitRemote(val url: String, val toSend: Int, val toReceive: Int, val branch: String, val last: String) {
     /** "ana/jogo"; null if it is not at GitHub, as in a project that came from a PC. */
     val repo get() = GitHubUrl.parse(url)
+
+    /** The address without the name or the password that it may have. */
+    val shown get() = url.replace(Regex("//[^/]*@"), "//")
 }
 
 /** A file that changed on both sides: 'N'ew, 'M'odified or 'D'eleted on each. */

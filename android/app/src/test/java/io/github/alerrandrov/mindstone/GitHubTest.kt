@@ -273,7 +273,7 @@ class GitHubTest {
         signIn()
         for (url in listOf(
             "http://github.com/ana/jogo", "https://github.com.evil.com/ana/jogo", "https://evil.com/github.com/jogo",
-            "https://x@evil.com/ana/jogo", "https://ana:1@github.com/ana/jogo", "https://github.com:8443/ana/jogo",
+            "https://x@evil.com/ana/jogo", "https://github.com:8443/ana/jogo",
             "https://github.com@evil.com/ana/jogo", "https://github.com\\@evil.com/ana/jogo", "https://evilgithub.com/ana/jogo",
             "file:///data/x", "https://gist.github.com/ana/jogo", "ftp://github.com/x", "",
         )) {
@@ -285,6 +285,17 @@ class GitHubTest {
             problem { github.connection().open("$repo/info/refs?service=git-upload-pack", "") }
         }
         assertEquals("followed out", 3, site.asked.size)
+    }
+
+    /** Neither the name nor the password of an address from a PC goes out: only this app's access, to the plain address. */
+    @Test
+    fun anAddressFromAPcIsAskedPlain() {
+        signIn()
+        for (url in listOf("https://ana:1@github.com/ana/jogo", "https://ana@github.com/ana/jogo.git", "git@github.com:ana/jogo.git")) {
+            site.says(200, "x")
+            github.connection().open("$url/info/refs?service=git-upload-pack", "")
+            assertEquals("https://github.com/ana/jogo/info/refs?service=git-upload-pack", site.asked.last().url)
+        }
     }
 
     @Test
@@ -317,9 +328,10 @@ class GitHubTest {
         for (text in listOf(
             "https://github.com/ana/jogo", "https://github.com/ana/jogo.git", "https://github.com/ana/jogo/", " github.com/ana/jogo ",
             "https://www.github.com/ana/jogo", "https://GitHub.com/ana/jogo", "ana/jogo", "https://tok@github.com/ana/jogo.git",
+            "git@github.com:ana/jogo.git", "ssh://git@github.com/ana/jogo.git",
         )) assertEquals(text, "ana/jogo", GitHubUrl.parse(text))
         for (text in listOf(
-            "", "jogo", "git@github.com:ana/jogo.git", "https://gitlab.com/ana/jogo", "https://github.com/ana", "https://github.com/ana/jogo/tree/main",
+            "", "jogo", "git@evil.com:ana/jogo.git", "git@github.com.evil.com:ana/jogo", "https://gitlab.com/ana/jogo", "https://github.com/ana", "https://github.com/ana/jogo/tree/main",
             "https://github.com/ana/..", "https://evil.com/github.com/ana/jogo", "ana/jo go", "http://github.com/ana/jogo",
         )) assertNull(text, GitHubUrl.parse(text))
         assertEquals("https://github.com/ana/jogo", GitHubUrl.of("ana/jogo"))

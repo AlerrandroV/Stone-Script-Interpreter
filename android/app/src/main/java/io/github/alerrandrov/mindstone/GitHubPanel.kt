@@ -70,7 +70,7 @@ class GitHubPanel(context: Context, onPublish: () -> Unit, onSend: () -> Unit, o
         text.text = when {
             working -> context.workInWords()
             remote == null -> null
-            !here -> context.getString(R.string.github_other_site, remote.url)
+            !here -> context.getString(R.string.github_other_site, remote.shown)
             else -> context.countsInWords(remote)
         }
         text.visibility = if (text.text.isEmpty()) GONE else VISIBLE

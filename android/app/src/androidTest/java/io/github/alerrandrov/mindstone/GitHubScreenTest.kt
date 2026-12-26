@@ -206,6 +206,23 @@ class GitHubScreenTest : UiTest() {
         assertEquals(Versions(store, p).history().first().id, there.main)
     }
 
+    /** The list waits for the work; what it is, and how to stop it, does not. */
+    @Test
+    fun comingBackWhileSendingStillOffersToCancel() {
+        val p = downloaded("main.ss" to "um")
+        p.write("main.ss", "dois")
+        Versions(store, p).saveAll("Do celular")
+        site.holding = true
+        open(p)
+        press("Enviar")
+        find(By.textStartsWith("Enviando"), "andamento")
+        open(p)
+        find(By.textStartsWith("Enviando"), "andamento, de volta")
+        press("Cancelar")
+        workEnds()
+        find(By.text("1 versão para enviar"), "ainda por enviar")
+    }
+
     @Test
     fun conflictsNeedEveryChoice() {
         val p = downloaded("a.ss" to "um\n", "b.ss" to "um\n", "main.ss" to "")

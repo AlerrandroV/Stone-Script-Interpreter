@@ -8,7 +8,10 @@ import java.text.Normalizer
 object GitHubUrl {
     private const val SITE = "github.com"
     private const val API = "api.github.com"
-    private val LINK = Regex("(?:https://(?:[^/@\\s]*@)?(?:www\\.)?|(?:www\\.)?)github\\.com/(.+)", RegexOption.IGNORE_CASE)
+    private val LINK = Regex(
+        "(?:(?:https://(?:[^/@\\s]*@)?)?(?:www\\.)?github\\.com/|git@github\\.com:|ssh://git@github\\.com/)(.+)",
+        RegexOption.IGNORE_CASE,
+    )
     private val REPO = Regex("[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")
 
     /** "ana/jogo", from a link to a repository or from that itself; null if it is something else. */
@@ -23,6 +26,17 @@ object GitHubUrl {
     fun isValidName(name: String) = NAME.matches(name) && name !in listOf(".", "..")
 
     fun of(repo: String) = "https://$SITE/$repo"
+
+    private val SERVICE = Regex("(.+)(/info/refs\\?service=.*|/git-(?:upload|receive)-pack)")
+
+    /**
+     * What git asks of a repository, asked of the same one as [of] writes it:
+     * a project from a PC may have a name in its address, or one for SSH.
+     */
+    fun plain(url: String): String {
+        val (address, service) = SERVICE.matchEntire(url)?.destructured ?: return url
+        return parse(address)?.let { of(it) + service } ?: url
+    }
 
     /** A project's name as GitHub takes it. */
     fun suggest(project: String): String =

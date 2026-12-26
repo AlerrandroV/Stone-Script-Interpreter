@@ -130,14 +130,15 @@ abstract class UiTest {
 
     /** Finds something and uses it; the screen may be drawn again between the two. */
     protected fun <T> steady(step: () -> T): T {
-        repeat(3) {
+        val end = SystemClock.uptimeMillis() + TIMEOUT
+        while (true) {
             try {
                 return step()
             } catch (e: StaleObjectException) {
-                device.waitForIdle()
+                if (SystemClock.uptimeMillis() > end) throw e
+                SystemClock.sleep(100)
             }
         }
-        return step()
     }
 
     protected fun tap(selector: BySelector, what: String) = steady { find(selector, what).click() }

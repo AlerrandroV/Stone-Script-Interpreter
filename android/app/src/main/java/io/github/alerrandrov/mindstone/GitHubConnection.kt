@@ -21,8 +21,9 @@ class GitHubConnection(private val github: GitHub, private val authorization: ()
     private var to = ""
 
     /** A GET if [type] is empty; otherwise a POST of that, whose body comes by [write]. */
-    fun open(url: String, type: String) = step {
+    fun open(asked: String, type: String) = step {
         close()
+        val url = GitHubUrl.plain(asked)
         this.type = type
         val key = authorization()
         signedIn = key != null
