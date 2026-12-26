@@ -62,6 +62,21 @@ class ProjectListTest : UiTest() {
         assertEquals("main.ss", store.get("Snake")!!.main())
     }
 
+    /** After an update of the app: the new examples, without touching what is already there. */
+    @Test
+    fun examplesCanBeAddedLater() {
+        withoutExamples()
+        project("Cripta", "main.ss" to "// minha\n")
+        openList()
+        menu("Exemplos")
+        find(By.text("Piano"), "exemplo Piano")
+        shot("50-exemplos")
+        tap(By.text("Cripta"), "exemplo Cripta")
+        find(By.text("Cripta 2"), "projeto aberto")
+        assertEquals("// minha\n", store.get("Cripta")!!.file("main.ss").readText())
+        assertTrue(store.get("Cripta 2")!!.file("main.ss").readText().contains("func Atirando()"))
+    }
+
     @Test
     fun newProjectOpensWithoutErrors() {
         openList()

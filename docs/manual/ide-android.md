@@ -10,6 +10,8 @@ mais novo.
 
 Cada jogo é um **projeto**: uma pasta com os scripts, os arquivos e os pacotes
 dele. A lista de projetos é a primeira tela, e os exemplos já vêm nela.
+Depois de atualizar o app, **Exemplos**, no menu ⋮ da lista, cria um projeto
+com a versão nova de cada um, sem mexer nos seus.
 
 - **☰** abre a árvore de arquivos: criar, importar, renomear, mover, duplicar
   e apagar. Segure um arquivo para ver as opções.

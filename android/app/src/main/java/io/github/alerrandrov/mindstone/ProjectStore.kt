@@ -56,6 +56,10 @@ class ProjectStore(val files: File) {
         }
     }
 
+    /** A new project of an example, numbered if there is one already: it may have the user's changes. */
+    fun createExample(context: Context, name: String): Project =
+        create(uniqueName(name), context.assets.open("examples/${name.lowercase()}.ss").use { it.readBytes().decodeToString() })
+
     fun rename(project: Project, newName: String): Project {
         if (newName == project.name) return project
         checkName(newName)
@@ -215,12 +219,12 @@ class ProjectStore(val files: File) {
         }
 
         private fun installExamples(context: Context, store: ProjectStore) {
-            for (asset in context.assets.list("examples").orEmpty()) {
-                val name = asset.substringBeforeLast('.').replaceFirstChar { it.uppercase() }
-                if (store.isTaken(name)) continue
-                store.create(name, context.assets.open("examples/$asset").use { it.readBytes().decodeToString() })
-            }
+            for (name in examples(context)) if (!store.isTaken(name)) store.createExample(context, name)
         }
+
+        /** The names of the examples that come with this version of the app. */
+        fun examples(context: Context): List<String> = context.assets.list("examples").orEmpty().sorted()
+            .map { it.substringBeforeLast('.').replaceFirstChar { c -> c.uppercase() } }
 
         /** Makes [open] look again at what is on disk, as in a new process. */
         @Synchronized

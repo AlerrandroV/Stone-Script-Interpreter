@@ -49,6 +49,7 @@ class MainActivity : IdeActivity() {
         val toolbar = makeToolbar(getString(R.string.projects))
         toolbar.menu.add(0, MENU_IMPORT, 0, R.string.action_import_project)
         toolbar.menu.add(0, MENU_DOWNLOAD, 0, R.string.action_download_github)
+        toolbar.menu.add(0, MENU_EXAMPLES, 0, R.string.action_examples)
         toolbar.menu.add(0, MENU_TERMINAL, 1, R.string.action_terminal)
         toolbar.menu.add(0, MENU_CONSOLE, 2, R.string.action_console)
         toolbar.menu.add(0, MENU_KEY, 3, R.string.signing_key)
@@ -119,6 +120,7 @@ class MainActivity : IdeActivity() {
         when (id) {
             MENU_IMPORT -> pickImport()
             MENU_DOWNLOAD -> CloneActivity.open(this)
+            MENU_EXAMPLES -> pickExample()
             MENU_ABOUT -> showAbout()
             MENU_KEY -> keys.show()
             MENU_CONSOLE -> ToolsActivity.open(this, ToolsActivity.TAB_CONSOLE, null)
@@ -134,6 +136,17 @@ class MainActivity : IdeActivity() {
         askName(getString(R.string.action_new_project), store.uniqueName("Meu jogo"), getString(R.string.project_name)) { name ->
             ProjectActivity.open(this, store.create(name, Templates.GAME).name)
         }
+
+    /** The examples of this version: an update of the app does not touch the projects made from older ones. */
+    private fun pickExample() {
+        val names = ProjectStore.examples(this)
+        choose(getString(R.string.action_examples), names) { i ->
+            inBackground({ store.createExample(this, names[i]) }) { project ->
+                refresh()
+                ProjectActivity.open(this, project.name)
+            }
+        }
+    }
 
     private fun showActions(project: Project) {
         val actions = listOf<Pair<Int, () -> Unit>>(
@@ -234,5 +247,6 @@ class MainActivity : IdeActivity() {
         const val MENU_TERMINAL = 4
         const val MENU_KEY = 5
         const val MENU_DOWNLOAD = 6
+        const val MENU_EXAMPLES = 7
     }
 }

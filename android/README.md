@@ -286,6 +286,9 @@ você digita vai para a entrada dele. O botão `^C` (ou Ctrl+C num teclado
 físico) interrompe o comando reiniciando o shell, na mesma pasta. ↑ e ↓ andam
 pelo histórico.
 
+Os exemplos viram projetos só na primeira abertura. Depois de atualizar o app,
+**Exemplos**, no menu ⋮ da lista, cria um projeto novo com o que você escolher.
+
 Exemplos que vêm no app: Hello, Snake (cobrinha), Ilha, Sons, Piano, que grava
 o que você toca e copia a música como código, e Cripta, um
 tiro em primeira pessoa com corredores, três fases e monstros, feito todo em

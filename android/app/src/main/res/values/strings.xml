@@ -187,6 +187,7 @@
     <!-- GitHub -->
     <string name="action_publish_github">Publicar no GitHub</string>
     <string name="action_download_github">Baixar do GitHub</string>
+    <string name="action_examples">Exemplos</string>
     <string name="action_sign_in">Entrar no GitHub</string>
     <string name="action_sign_out">Sair do GitHub</string>
     <string name="github_account">Conta no GitHub: %1$s</string>
