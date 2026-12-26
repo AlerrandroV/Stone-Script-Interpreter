@@ -111,6 +111,23 @@ std::string ran(const std::string& source, const std::string& name) {
     return rt.interpreter().to_text(v);
 }
 
+// A tap shorter than a frame is a note all the same.
+void test_piano_hears_quick_taps() {
+    Game g("piano");
+    std::string code;
+    g.key("space", 1);
+    g.rt->key_event("z", true);
+    g.rt->key_event("z", false);
+    g.step(19);
+    g.rt->touch_event(Runtime::kTouchDown, 0, 11, 20);
+    g.rt->touch_event(Runtime::kTouchUp, 0, 11, 20);
+    g.step(19);
+    g.key("space", 1);
+    g.key("p", 1);
+    CHECK(g.rt->take_copied(code));
+    CHECK(code.find("[\"C4\", 0, 0, \"E4\"]") != std::string::npos);
+}
+
 void test_piano_records_and_copies_code() {
     Game g("piano");
     std::string code;
@@ -196,6 +213,7 @@ void test_piano_slides() {
 }  // namespace
 
 int main() {
+    test_piano_hears_quick_taps();
     test_piano_records_and_copies_code();
     test_piano_slides();
     test_cripta_aims_with_the_fire_button();

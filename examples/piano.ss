@@ -327,12 +327,13 @@ for i = 0 .. BOTOES.Count() - 1
   ?touch.PressedIn(i * 8, 0, 8, 4) | keyboard.Pressed(atalhos[i])
     Botao(i)
 
+// Pressed também: um toque rápido pode descer e subir no mesmo frame.
 for t = 0 .. TECLAS - 1
-  agora[t] = keyboard.Down(LETRAS[t])
+  agora[t] = keyboard.Down(LETRAS[t]) | keyboard.Pressed(LETRAS[t])
   acesas[t] = false
 var tecla = -1
 for i = 0 .. 9
-  ?touch.Down(i)
+  ?touch.Down(i) | touch.Pressed(i)
     tecla = TeclaEm(touch.X(i), touch.Y(i))
     ?tecla >= 0
       agora[tecla] = true
