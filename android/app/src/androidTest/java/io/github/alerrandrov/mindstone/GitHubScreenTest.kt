@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +30,14 @@ class GitHubScreenTest : UiTest() {
         GitAuthor("Ana", "ana@example.com").save(context.filesDir)
         github = site.open(context.filesDir, ReversedSealer)
         GitHub.instead = github
+    }
+
+    /** What a test leaves going on would keep the projects from the next one. */
+    @After
+    fun stopWork() {
+        site.holding = false
+        instrumentation.runOnMainSync { VersionWork.cancel() }
+        workEnds()
     }
 
     private fun signIn() = assertTrue(github.waitFor(github.startLogin()) { false })
@@ -278,7 +287,7 @@ class GitHubScreenTest : UiTest() {
         tap(By.desc("Arquivo outro.ss"), "outro arquivo")
         assertEditorHas("a")
         tap(By.desc("Arquivos"), "gaveta")
-        tap(By.desc("Arquivo main.ss"), "principal")
+        tap(By.desc("Arquivo principal main.ss"), "principal")
         write("digitado agora")
         menu("Versões")
         press("Receber")

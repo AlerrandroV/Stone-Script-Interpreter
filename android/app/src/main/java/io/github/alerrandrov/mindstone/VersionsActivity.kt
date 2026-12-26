@@ -329,7 +329,12 @@ class VersionsActivity : IdeActivity() {
         account.title = f?.user?.let { getString(R.string.github_account, it.login) } ?: getString(R.string.action_sign_in)
         disconnect.isVisible = f?.remote != null
         disconnect.isEnabled = !busy
-        adapter.submitList(if (f == null) emptyList() else rows(f))
+        adapter.submitList(when {
+            f != null -> rows(f)
+            // Reading the project waits for this work, which may take long: at least say so, and offer to stop it.
+            VersionWork.online != null -> listOf(Row.GitHub)
+            else -> emptyList()
+        })
     }
 
     private fun rows(f: Facts): List<Row> = buildList {
