@@ -43,7 +43,7 @@ async function desktop() {
   await expect(page, "busca", "#/desenho/cores");
   await page.waitForTimeout(600);
   await shot(page, "secao");
-  await page.mouse.click(60, 265);  // the menu: Laços
+  await page.mouse.click(60, 281);  // the menu: Laços; one row (16) lower for each page added above it
   await expect(page, "menu", "#/lacos");
   await page.goBack();
   await expect(page, "voltar", "#/desenho/cores");
