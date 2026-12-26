@@ -7,6 +7,7 @@
 #include <thread>
 #include <unordered_map>
 
+#include "stone/crypto.hpp"
 #include "stone/terminal.hpp"
 
 namespace stone {
@@ -127,7 +128,8 @@ int run_in_terminal(Runtime& rt) {
     }
     Renderer renderer;
     HeldKeys held;
-    std::string title;
+    std::string title, copied;
+    rt.set_clipboard(true);
     using clock = std::chrono::steady_clock;
     const auto start = clock::now();
     auto next = start;
@@ -171,6 +173,8 @@ int run_in_terminal(Runtime& rt) {
         }
         rt.step();
         audio.update();
+        // OSC 52: the terminal puts the text in the clipboard, over ssh too.
+        if (rt.take_copied(copied)) term.write("\x1b]52;c;" + crypto::base64_encode(copied) + "\x07");
 
         const RuntimeConfig& cfg = rt.config();
         if (cfg.title != title) {

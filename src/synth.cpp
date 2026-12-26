@@ -124,8 +124,11 @@ Sound make_notes(const std::vector<std::vector<int>>& steps, double seconds_each
     s.data.resize(frame_at(static_cast<double>(steps.size()) * seconds_each));
     for (std::size_t n = 0; n < steps.size(); ++n) {
         const std::size_t from = frame_at(static_cast<double>(n) * seconds_each);
-        const std::size_t to = std::min(s.data.size(), frame_at(static_cast<double>(n + 1) * seconds_each));
+        std::size_t next = n + 1;
+        while (next < steps.size() && steps[next] == std::vector<int>{kHoldNote}) ++next;
+        const std::size_t to = std::min(s.data.size(), frame_at(static_cast<double>(next) * seconds_each));
         for (int midi : steps[n]) {
+            if (midi == kHoldNote) continue;
             if (to > from) add_note(&s.data[from], to - from, note_hz(midi), kLevel / static_cast<double>(steps[n].size()), synth);
         }
     }

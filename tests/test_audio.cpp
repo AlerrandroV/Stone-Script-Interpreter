@@ -450,6 +450,12 @@ void library() {
     CHECK(g.refuses("audio.Note(200, 1)", "200"));
     CHECK(g.refuses("audio.Note(\"C4\", 1, \"flute\")", "flute"));
     CHECK(g.refuses("audio.Notes([[]], 1)", "8"));
+    // "-" holds the note, chord or rest before it.
+    CHECK_EQ(g.show("audio.Notes([\"C4\", \"-\", 0, \"-\", [\"C4\", \"E4\"], \"-\"], 0.01).Samples()"),
+             g.show("audio.Notes([\"C4\", 0, [\"C4\", \"E4\"]], 0.02).Samples()"));
+    CHECK_EQ(g.show("audio.Notes([\"C4\", \"-\", \"-\"], 0.01).length"), "0.03");
+    CHECK(g.refuses("audio.Notes([\"-\", \"C4\"], 1)", "before"));
+    CHECK(g.refuses("audio.Notes([[\"C4\", \"-\"]], 1)", "note"));
     CHECK(g.refuses("audio.Notes([[60, 61, 62, 63, 64, 65, 66, 67, 68]], 1)", "8"));
     CHECK(g.refuses("audio.AddSynth(\"chip\", \"saw\", 0, 0, 1, 0)", "chip"));
     CHECK(g.refuses("audio.AddSynth(\"a\", \"saw\", -1, 0, 1, 0)", "0 to 60"));

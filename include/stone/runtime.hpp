@@ -209,6 +209,9 @@ public:
     // script asks for is taken after each frame: {"open", url}, {"copy",
     // text} or {"path", path}.
     void set_web_path(const std::string& path) { web_path_ = path; }
+    // The host can put text in the clipboard: it asks for it after each step.
+    void set_clipboard(bool available) { clipboard_ = available; }
+    bool take_copied(std::string& text);  // false if sys.Copy was not called
     std::vector<std::pair<std::string, std::string>> take_requests() { return std::exchange(requests_, {}); }
 
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
@@ -249,6 +252,7 @@ private:
     int view_w_ = 0, view_h_ = 0;
     std::string web_path_;
     std::vector<std::pair<std::string, std::string>> requests_;
+    bool clipboard_ = false;
 
     void register_globals();
     void drop_audio();

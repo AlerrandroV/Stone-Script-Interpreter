@@ -46,6 +46,7 @@ Android ainda não o implementa: lá valem `width` e `height`.
 | `sys.os` | `"Linux"`, `"macOS"`, `"Windows"`, `"Android"` ou `"Web"` |
 | `sys.isMobile`, `sys.isPC` | celular ou computador |
 | `sys.fileUrl` | sempre `"local"` |
+| `sys.Copy(texto)` | copia para a área de transferência; `false` se não há uma. No terminal, depende do programa de terminal |
 
 ## web
 

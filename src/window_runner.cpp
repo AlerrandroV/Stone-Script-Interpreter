@@ -674,6 +674,7 @@ int Window::run(const WindowOptions& opts) {
         }
         rt_.step();
         audio.update();
+        if (std::string copied; rt_.take_copied(copied)) SDL_SetClipboardText(copied.c_str());
 
         const RuntimeConfig& cfg = rt_.config();
         if (!cfg.title.empty() && cfg.title != title_) {
@@ -712,6 +713,7 @@ bool window_runtime_built() {
 }
 
 int run_in_window(Runtime& rt, const WindowOptions& opts, std::string& error) {
+    rt.set_clipboard(true);
     int result;
     {
         Window w(rt);

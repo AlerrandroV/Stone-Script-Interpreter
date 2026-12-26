@@ -2,6 +2,8 @@ package io.github.alerrandrov.mindstone
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.graphics.Rect
@@ -248,11 +250,16 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
             val wantsVertical = NativeEngine.configInt(handle, NativeEngine.CFG_VERTICAL) == 1
             val quit = NativeEngine.quitRequested(handle)
             val typing = NativeEngine.typing(handle)
+            val copied = NativeEngine.copied(handle)
             runOnUiThread {
                 if (!running) return@runOnUiThread
                 gameView.show(frame, error)
                 applyOrientation(wantsVertical)
                 keyboard?.follow(typing)
+                if (copied != null) {
+                    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                        .setPrimaryClip(ClipData.newPlainText("", copied))
+                }
                 if (quit) finish()
             }
             if (quit) break

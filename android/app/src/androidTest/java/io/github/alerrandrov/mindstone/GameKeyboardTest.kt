@@ -1,5 +1,7 @@
 package io.github.alerrandrov.mindstone
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
 import android.view.KeyEvent
 import android.view.View
@@ -7,13 +9,14 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Text fields of the ui, with the keyboard on the screen (SPEC 15.13). */
+/** Text fields of the ui, with the keyboard on the screen (SPEC 15.13), and copying. */
 @RunWith(AndroidJUnit4::class)
 class GameKeyboardTest : UiTest() {
     private val script = """
@@ -98,5 +101,27 @@ class GameKeyboardTest : UiTest() {
         assertEquals(true, appIsRunning())
         device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
         assertGameCloses("Esc did not leave the game")
+    }
+
+    @Test
+    fun thePianoCopiesTheMusicAsCode() {
+        fun copied(): String {
+            var text = ""
+            instrumentation.runOnMainSync {
+                val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                text = manager.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+            }
+            return text
+        }
+        play(example("piano"))
+        find(By.pkg(pkg).depth(0), "piano")
+        Thread.sleep(2000)
+        for (key in listOf(KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_P)) {
+            device.pressKeyCode(key)
+            Thread.sleep(300)
+        }
+        shot("82-piano")
+        waitFor("música copiada") { copied().contains("var musica = audio.Notes([\"C4\"") }
+        assertTrue(copied(), copied().contains("\"E4\""))
     }
 }

@@ -812,7 +812,7 @@ musica.loop = true
 | `audio.Frequencies(lista, seg[, onda])` | cada número da lista toca por `seg` segundos naquela frequência; 0 é pausa. Onda padrão: `square` |
 | `audio.Digits(digitos, base, seg[, onda])` | cada dígito vira `dígito × base` Hz: `audio.Digits(314, 100, 0.1)` toca 300, 100 e 400 Hz |
 | `audio.Note(nota, seg[, timbre])` | uma nota eletrônica. A nota é um nome (`"A4"`, `"C#5"`, `"Bb3"`) ou o número MIDI (69 é o lá de 440 Hz) |
-| `audio.Notes(lista, seg[, timbre])` | melodia: cada item é uma nota, `0` para pausa ou uma lista de 1 a 8 notas para acorde |
+| `audio.Notes(lista, seg[, timbre])` | melodia: cada item é uma nota, `0` para pausa, uma lista de 1 a 8 notas para acorde ou `"-"`, que prolonga o item anterior |
 | `audio.NoteHz(nota)` | a frequência da nota, para usar com `Frequencies` e `Tone` |
 | `audio.AddSynth(nome, onda, ataque, queda, sustentacao, soltura)` | cria um timbre: tempos em segundos, sustentação de 0 a 1. O nome de um timbre pronto é erro |
 | `audio.FromSamples(lista, taxa, bits)` | os números são a própria onda: 8 bits de 0 a 255, 16 de -32768 a 32767, 32 de -1 a 1. O que passa da faixa fica no limite dela. Taxa de 1000 a 192000 |
@@ -865,7 +865,8 @@ Um som tem:
 A saída só abre quando o jogo toca o primeiro som. Sem ela, tudo roda igual,
 mudo, e os sons terminam no tempo certo. `--frames N --audio ARQ` grava num
 WAV o que o jogo tocaria. O exemplo `examples/sons.ss` é uma mesa de efeitos
-e uma música nos seis timbres.
+e uma música nos seis timbres, e `examples/piano.ss` grava o que se toca nele
+e copia a música como código.
 
 ---
 
@@ -955,6 +956,7 @@ lidos como tecla segurada.
 | `loc.Leave()` | encerra o programa |
 | `loc.name`, `loc.id` | `config.title` |
 | `sys.os`, `sys.isPC`, `sys.isMobile` | o sistema (`"Linux"`, `"macOS"`…), `true`, `false`. No app Android: `"Android"`, `false`, `true` |
+| `sys.Copy(texto)` [D] | copia o texto para a área de transferência. Devolve `false` se quem roda o jogo não tem uma, como em `--frames`. No terminal usa a sequência OSC 52, que alguns terminais ignoram |
 | `input.x`, `input.y` | célula do ponteiro: onde o mouse está (seção 15.8) ou onde um dedo tocou por último (seção 15.7); `-1` antes do primeiro evento |
 
 Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e

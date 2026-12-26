@@ -340,6 +340,20 @@ void Runtime::key_event(const std::string& name, bool down) {
     else keyboard_.release(key);
 }
 
+bool Runtime::take_copied(std::string& text) {
+    bool found = false;
+    for (auto it = requests_.begin(); it != requests_.end();) {
+        if (it->first != "copy") {
+            ++it;
+            continue;
+        }
+        text = std::move(it->second);  // the last one wins
+        found = true;
+        it = requests_.erase(it);
+    }
+    return found;
+}
+
 void Runtime::text_event(const std::string& utf8) { typed_ += utf8; }
 
 void Runtime::touch_event(int action, int slot, int x, int y) {
@@ -879,7 +893,13 @@ void Runtime::register_globals() {
     sys->value("isPC", Value::boolean(!options_.mobile))
         .value("isMobile", Value::boolean(options_.mobile))
         .value("os", Value::string(os))
-        .value("fileUrl", Value::string("local"));
+        .value("fileUrl", Value::string("local"))
+        .method("Copy", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "sys.Copy", loc);
+            const bool can = options_.web || clipboard_;
+            if (can) requests_.emplace_back("copy", in.to_text(a[0]));
+            return Value::boolean(can);
+        });
     in.set_global("sys", Value::object(sys));
 
     auto player = std::make_shared<HostObject>("player");

@@ -55,8 +55,23 @@ Uma nota é um nome, como `"A4"`, `"C#5"` ou `"Bb3"`, ou o número MIDI, em que
 |---|---|---|---|---|---|---|
 | dó | ré | mi | fá | sol | lá | si |
 
-Cada item de `Notes` dura `seg` segundos e é uma nota, `0` para pausa ou uma
-lista de 1 a 8 notas para um acorde.
+Cada item de `Notes` dura `seg` segundos e é:
+
+| Item | Significa |
+|---|---|
+| `"C4"` ou `60` | uma nota |
+| `["C4", "E4", "G4"]` | um acorde, de 1 a 8 notas |
+| `"-"` | continua o item anterior, para notas longas |
+| `0` | silêncio |
+
+```stonescript
+var tema = audio.Notes(["C4", "-", "E4", "G4", "-", "-", 0, "C5"], 0.15, "pluck")
+```
+
+### Compor tocando
+
+O [Piano](exemplos.md#piano) faz esse código para você: toque uma melodia,
+grave, e **COPIAR** leva o `audio.Notes([…])` pronto para colar no seu jogo.
 
 ### Timbres
 

@@ -286,7 +286,8 @@ você digita vai para a entrada dele. O botão `^C` (ou Ctrl+C num teclado
 físico) interrompe o comando reiniciando o shell, na mesma pasta. ↑ e ↓ andam
 pelo histórico.
 
-Exemplos que vêm no app: Hello, Snake (cobrinha) e Cripta, um
+Exemplos que vêm no app: Hello, Snake (cobrinha), Ilha, Sons, Piano, que grava
+o que você toca e copia a música como código, e Cripta, um
 tiro em primeira pessoa com corredores, três fases e monstros, feito todo em
 StoneScript. Na Cripta: analógico esquerdo anda, direito vira, R2 atira, L1
 corre, Share mostra o mapa e Options pausa. No teclado: WASD ou setas, Espaço

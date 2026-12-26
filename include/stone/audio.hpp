@@ -54,7 +54,9 @@ const Synth* builtin_synth(const std::string& name);  // null if there is none
 constexpr int kLowestNote = 12, kHighestNote = 119;  // C0 to B8
 bool note_number(const std::string& name, int& midi);  // "A4", "C#5", "Bb3"
 double note_hz(double midi);
-// Each step is a chord that lasts `seconds_each`, or a rest if empty.
+// Each step is a chord that lasts `seconds_each`, or a rest if empty. A step
+// with only kHoldNote makes the one before it last longer.
+constexpr int kHoldNote = -1;
 Sound make_notes(const std::vector<std::vector<int>>& steps, double seconds_each, const Synth& synth);
 
 // What audio.Load accepts, also for `mindstone build`: a relative path with no

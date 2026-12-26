@@ -415,6 +415,11 @@ const Method kAudioMethods[] = {
         for (std::size_t i = 0; i < list.size(); ++i) {
             const Value p = c.in.primitive_of(list[i]);
             if (p.is_number() && p.as_double() == 0) continue;
+            if (!p.is_object() && c.in.to_text(p) == "-") {
+                if (i == 0) c.fail(" expects a note before the first \"-\"");
+                steps[i].push_back(kHoldNote);
+                continue;
+            }
             if (!p.is_object()) {
                 steps[i].push_back(c.note(p));
                 continue;

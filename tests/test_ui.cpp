@@ -304,9 +304,27 @@ void test_fit() {
     CHECK_EQ(rt.screen().text(), "10x200\n");
 }
 
+// sys.Copy: the clipboard of whatever runs the game, if it has one.
+void test_copy() {
+    for (const bool clipboard : {true, false}) {
+        Runtime rt(Runtime::Options{});
+        rt.set_clipboard(clipboard);
+        Diagnostics d("main.ss");
+        CHECK(rt.load_text("main.ss", "var ok = sys.Copy(\"olá \" + 1)\n>`0,0,@ok@\n", d));
+        rt.step();
+        CHECK_EQ(rt.last_error(), "");
+        std::string text;
+        CHECK_EQ(rt.take_copied(text), clipboard);
+        CHECK_EQ(text, std::string(clipboard ? "olá 1" : ""));
+        CHECK(!rt.take_copied(text));
+        CHECK(rt.screen().at(0, 0).ch == (clipboard ? U't' : U'f'));
+    }
+}
+
 } // namespace
 
 int main() {
+    test_copy();
     test_layout();
     test_centered_by_default();
     test_text_markup();

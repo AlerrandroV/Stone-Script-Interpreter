@@ -85,6 +85,7 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
         e->rt = std::make_unique<stone::Runtime>(o);
         e->rt->set_audio_output(stone::Runtime::AudioOutput::Waiting);
         e->rt->keys().set_precise(true);
+        e->rt->set_clipboard(true);
         stone::Diagnostics diags(bundle.main);
         const std::string main = stone::Interpreter::kBundlePrefix + bundle.main;
         if (!e->rt->load_text(main, bundle.files.at(bundle.main), diags)) {
@@ -271,6 +272,13 @@ JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_last
     Engine* e = engine(handle);
     std::lock_guard<std::mutex> lock(e->mutex);
     return to_jstring(env, e->rt->last_error());
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_copied(JNIEnv* env, jclass, jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    std::string text;
+    return e->rt && e->rt->take_copied(text) ? to_jstring(env, text) : nullptr;
 }
 
 JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_typing(JNIEnv*, jclass, jlong handle) {
