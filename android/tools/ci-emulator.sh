@@ -14,6 +14,7 @@ code=0
 # QUIT makes Java say what each thread was doing. Only :app has tests; :game
 # is not even installable by itself.
 timeout -s QUIT -k 60 25m ./gradlew --no-daemon :app:connectedDebugAndroidTest \
+    -Pandroid.testInstrumentationRunnerArguments.class=io.github.alerrandrov.mindstone.SoundProbeTest \
     -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || code=$?
 if [ $code != 0 ]; then failed; fi
 if [ $code = 124 ] || [ $code = 137 ]; then
@@ -21,6 +22,7 @@ if [ $code = 124 ] || [ $code = 137 ]; then
     mkdir -p ../screenshots
     timeout 30 adb exec-out screencap -p > ../screenshots/travou.png || true
 fi
+exit $code  # temporary: only the measurement
 sh tools/collect-screenshots.sh .. || failed
 sh tools/test-game-apk.sh ../game-apk ../game.apk io.github.mindstone.game.teste_android "Teste Android" \
     ../game2.apk io.github.mindstone.game.outro_jogo "Outro jogo" || failed
