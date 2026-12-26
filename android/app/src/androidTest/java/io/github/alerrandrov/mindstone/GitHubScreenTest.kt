@@ -274,6 +274,8 @@ class GitHubScreenTest : UiTest() {
         press("Receber")
         find(By.desc("main.ss: do GitHub"), "escolha")
         device.pressBack()
+        // Android 16 may spend the first one on the keyboard of the test before, already gone.
+        if (!device.wait(Until.gone(By.desc("main.ss: do GitHub")), 2_000)) device.pressBack()
         find(By.text("1 versão para enviar · 1 para receber"), "como antes")
         assertEquals("daqui\n", p.read("main.ss"))
     }

@@ -133,6 +133,7 @@ class ToolsTest : UiTest() {
         p.file("sub/a.ss").writeText("depois\n")
         typeLine("git diff a.ss")
         find(By.textContains("+ depois"), "git diff")
+        assertTrue("the line of the change", device.hasObject(By.textContains("@ linha 1")))
         shot("20-git-no-terminal")
         typeLine("git restore a.ss")
         find(By.textContains("sub/a.ss está como na última versão"), "git restore")
@@ -142,6 +143,9 @@ class ToolsTest : UiTest() {
         find(By.textContains("rm novo.ss"), "arquivo novo não é apagado")
         assertEquals("só aqui", p.read("sub/novo.ss"))
         typeLine("git push")
+        find(By.textContains("não está no GitHub"), "projeto só daqui")
+        typeLine("clear")
+        typeLine("git rebase")
         find(By.textContains("só estes comandos"), "comando que não existe")
     }
 

@@ -218,7 +218,7 @@ void diff_shows_lines() {
     d.lines.resize(4);
     std::string numbers;
     for (const auto& l : d.lines) numbers += std::to_string(l.old_line) + ":" + std::to_string(l.new_line) + " ";
-    CHECK_EQ(numbers, std::string("-1:-1 1:1 2:-1 -1:2 "));
+    CHECK_EQ(numbers, std::string("1:1 1:1 2:-1 -1:2 "));
     const std::string second = save(dir, "Segunda");
     CHECK_EQ(diff(dir, "", "a.ss"), std::string(""));
     CHECK_EQ(diff(dir, second, "a.ss"), std::string("@| a|-b|+c"));
@@ -240,6 +240,20 @@ void diff_shows_lines() {
     // A name is a name, not a pattern.
     write(dir / "[ab]*.ss", "p\n");
     CHECK_EQ(diff(dir, "", "[ab]*.ss"), std::string("@|+p"));
+
+    // Each part tells where it starts, on both sides.
+    std::string lines;
+    for (int i = 1; i <= 30; ++i) lines += std::to_string(i) + "\n";
+    write(dir / "longo.ss", lines);
+    std::string saved;
+    OK(git::commit(dir.string(), {"longo.ss"}, "longo", kAna, saved, g_error));
+    write(dir / "longo.ss", "0\n" + lines.substr(0, lines.size() - 3) + "fim\n");
+    OK(git::diff(dir.string(), "", "longo.ss", d, g_error));
+    std::string parts;
+    for (const auto& l : d.lines) {
+        if (l.kind == '@') parts += std::to_string(l.old_line) + ">" + std::to_string(l.new_line) + " ";
+    }
+    CHECK_EQ(parts, std::string("1>1 27>28 "));
 }
 
 void version_lists_its_changes() {

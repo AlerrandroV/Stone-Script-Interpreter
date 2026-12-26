@@ -528,7 +528,7 @@ bool read_diff(git_diff* list, Diff& out) {
             return 0;
         }
         static int hunk(const git_diff_delta*, const git_diff_hunk* h, void* p) {
-            return add(*static_cast<Diff*>(p), {'@', -1, -1, std::string(h->header, h->header_len)});
+            return add(*static_cast<Diff*>(p), {'@', h->old_start, h->new_start, std::string(h->header, h->header_len)});
         }
         static int line(const git_diff_delta*, const git_diff_hunk*, const git_diff_line* l, void* p) {
             if (l->origin != '+' && l->origin != '-' && l->origin != ' ') return 0;  // about the end of the file

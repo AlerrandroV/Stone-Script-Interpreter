@@ -46,7 +46,7 @@ sealed interface GitCommand {
                     for (l in diff.lines.take(left)) line(when (l.kind) {
                         '+' -> Transcript.green("+ ${l.text}")
                         '-' -> Transcript.red("- ${l.text}")
-                        '@' -> Transcript.dim("@ linha ${l.new}")
+                        '@' -> Transcript.dim("@ linha ${maxOf(l.new, 1)}")
                         else -> "  ${l.text}"
                     })
                     if (diff.cut || diff.lines.size > left) line(Transcript.dim("… só as primeiras linhas"))

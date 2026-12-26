@@ -8,7 +8,7 @@ data class GitVersion(val id: String, val author: String, val email: String, val
     val title get() = message.lineSequence().first()
 }
 
-/** [kind]: '+' came in, '-' went out, '=' is the same, '@' starts another part. [old] and [new] count from 1. */
+/** [kind]: '+' came in, '-' went out, '=' is the same, '@' starts another part. [old] and [new] count from 1, but '@' may start at 0. */
 data class GitLine(val kind: Char, val old: Int, val new: Int, val text: String)
 
 /** [binary]: not text, or too large. [cut]: only the first lines. */

@@ -43,7 +43,7 @@ bool log(const std::string& dir, const std::string& after, int limit, std::vecto
 
 struct Line {
     char kind;               // '+' came in, '-' went out, ' ' is the same, '@' starts another part of the file
-    int old_line, new_line;  // from 1; -1 on the side that does not have it
+    int old_line, new_line;  // from 1; -1 on the side that does not have it. '@': where the part starts, 0 in an empty file
     std::string text;
 };
 
