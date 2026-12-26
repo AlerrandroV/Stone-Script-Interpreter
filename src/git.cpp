@@ -277,6 +277,9 @@ public:
         Blob blob;
         git_blob_filter_options options;
         git_blob_filter_options_init(&options, GIT_BLOB_FILTER_OPTIONS_VERSION);
+        // Otherwise it leaves `text` empty for a picture or a sound. The
+        // filters themselves leave alone what is not text.
+        options.flags &= ~static_cast<std::uint32_t>(GIT_BLOB_FILTER_CHECK_FOR_BINARY);
         git_buf text = GIT_BUF_INIT;
         if (git_blob_lookup(blob.out(), repo, &id) || git_blob_filter(&text, blob, path.c_str(), &options)) {
             return failed(error, "Não foi possível ler \"" + path + "\" no histórico");
@@ -403,6 +406,148 @@ bool keep_ignoring(const std::string& dir, git_repository* repo, std::string& er
 
 bool blank(const std::string& s) { return s.find_first_not_of(" \t\r\n") == std::string::npos; }
 
+bool unsaved(const std::string& path, const std::string& doing, std::string& error) {
+    return fail(error, "\"" + path + "\" mudou e ainda não está em nenhuma versão. Salve uma versão antes de " + doing);
+}
+
+// Makes ready what is needed for the files of `now` to be those of `target`, but `except`.
+// `rules_change`: a .gitignore is one of them.
+bool plan_files(const std::string& dir, git_repository* repo, git_tree* now, git_tree* target, const std::string& except,
+                const std::string& doing, Moves& moves, bool& rules_change, std::string& error) {
+    // What is different between the last version and that one. Submodules stay.
+    struct Step {
+        bool had = false, has = false;
+        git_oid old_id{}, new_id{};
+    };
+    std::map<std::string, Step> steps;
+    DiffList list;
+    if (git_diff_tree_to_tree(list.out(), repo, now, target, nullptr)) return failed(error, "Não foi possível comparar as versões");
+    for (std::size_t i = 0; i < git_diff_num_deltas(list); ++i) {
+        const git_diff_delta* d = git_diff_get_delta(list, i);
+        const auto note = [&](const git_diff_file& f, bool Step::*there, git_oid Step::*blob) {
+            if (f.mode == GIT_FILEMODE_UNREADABLE || f.mode == GIT_FILEMODE_COMMIT) return;
+            Step& step = steps[f.path];
+            step.*there = true;
+            step.*blob = f.id;
+        };
+        note(d->old_file, &Step::had, &Step::old_id);
+        note(d->new_file, &Step::has, &Step::new_id);
+    }
+
+    for (const auto& [path, step] : steps) {
+        if (!safe(path)) return fail(error, "Essa versão tem um caminho que não é permitido: " + path);
+        if (fs::u8path(path).filename() == ".gitignore") rules_change = true;
+        if (path == except) continue;
+        if (is_file(dir, path)) {
+            if (step.has && same(repo, path, step.new_id)) continue;
+            if (!step.had) continue;  // ignored, or made just now: it stays
+            if (!same(repo, path, step.old_id)) return unsaved(path, doing, error);
+            if (!step.has) moves.remove(path);
+        }
+        if (step.has && !moves.put(repo, path, step.new_id, error)) return false;
+    }
+    return true;
+}
+
+// Puts what is ready in its place, and the branch at `version`, which has the files of `made`; null: it stays.
+bool land(const std::string& dir, git_repository* repo, Moves& moves, bool rules_change, git_tree* made, const git_oid* version,
+          const std::string& note, std::string& error) {
+    if (!moves.check(error) || (rules_change && !keep_ignoring(dir, repo, error)) || !moves.finish(error)) return false;
+    if (!version) return true;
+    Ref branch, moved;
+    if (git_repository_head(branch.out(), repo) || git_reference_set_target(moved.out(), branch, version, note.c_str())) {
+        return failed(error, "Os arquivos mudaram, mas a versão nova não foi salva");
+    }
+    // Only makes the next comparison faster, and shows nothing staged on a PC.
+    Index index;
+    if (!git_repository_index(index.out(), repo) && !git_index_read_tree(index, made)) git_index_write(index);
+    return true;
+}
+
+bool move_to(const std::string& dir, git_repository* repo, git_tree* now, git_tree* made, const git_oid& version,
+             const std::string& note, const std::string& doing, std::string& error) {
+    Moves moves(dir);
+    bool rules_change = false;
+    return plan_files(dir, repo, now, made, "", doing, moves, rules_change, error) &&
+           land(dir, repo, moves, rules_change, made, &version, note, error);
+}
+
+bool with_own(git_repository* repo, git_tree* tree, const Own& own, git_oid& out) {
+    Builder builder;
+    git_oid blob;
+    if (git_treebuilder_new(builder.out(), repo, tree)) return false;
+    if (own.exists) {
+        if (git_blob_create_from_buffer(&blob, repo, own.text.data(), own.text.size()) ||
+            git_treebuilder_insert(nullptr, builder, own.path.c_str(), &blob, GIT_FILEMODE_BLOB)) {
+            return false;
+        }
+    } else if (git_treebuilder_get(builder, own.path.c_str()) && git_treebuilder_remove(builder, own.path.c_str())) {
+        return false;
+    }
+    return !git_treebuilder_write(&out, builder);
+}
+
+bool text_at(git_repository* repo, git_tree* tree, const std::string& path, bool& exists, std::string& text, std::string& error) {
+    exists = false;
+    text.clear();
+    Entry entry;
+    Blob blob;
+    if (!tree || git_tree_entry_bypath(entry.out(), tree, path.c_str()) || git_tree_entry_type(entry) != GIT_OBJECT_BLOB) return true;
+    if (git_blob_lookup(blob.out(), repo, git_tree_entry_id(entry))) {
+        return failed(error, "Não foi possível ler \"" + path + "\" no histórico");
+    }
+    exists = true;
+    text.assign(static_cast<const char*>(git_blob_rawcontent(blob)), static_cast<std::size_t>(git_blob_rawsize(blob)));
+    return true;
+}
+
+git_diff_options one_file(char** path) {
+    git_diff_options options;
+    git_diff_options_init(&options, GIT_DIFF_OPTIONS_VERSION);
+    options.flags = GIT_DIFF_INCLUDE_UNTRACKED | GIT_DIFF_RECURSE_UNTRACKED_DIRS | GIT_DIFF_SHOW_UNTRACKED_CONTENT |
+                    GIT_DIFF_DISABLE_PATHSPEC_MATCH | GIT_DIFF_IGNORE_SUBMODULES;
+    options.max_size = 1024 * 1024;
+    options.pathspec = {path, 1};
+    return options;
+}
+
+// Takes the lines out of a libgit2 diff.
+bool read_diff(git_diff* list, Diff& out) {
+    struct Hooks {
+        static int binary(const git_diff_delta*, const git_diff_binary*, void* p) {
+            static_cast<Diff*>(p)->binary = true;
+            return 0;
+        }
+        static int add(Diff& d, Line line) {
+            if (d.lines.size() >= static_cast<std::size_t>(kMaxLines)) {
+                d.cut = true;
+                return GIT_EUSER;
+            }
+            while (!line.text.empty() && (line.text.back() == '\n' || line.text.back() == '\r')) line.text.pop_back();
+            d.lines.push_back(std::move(line));
+            return 0;
+        }
+        static int hunk(const git_diff_delta*, const git_diff_hunk* h, void* p) {
+            return add(*static_cast<Diff*>(p), {'@', -1, -1, std::string(h->header, h->header_len)});
+        }
+        static int line(const git_diff_delta*, const git_diff_hunk*, const git_diff_line* l, void* p) {
+            if (l->origin != '+' && l->origin != '-' && l->origin != ' ') return 0;  // about the end of the file
+            return add(*static_cast<Diff*>(p),
+                       {l->origin, l->old_lineno, l->new_lineno, std::string(l->content, l->content_len)});
+        }
+    };
+    return !git_diff_foreach(list, nullptr, Hooks::binary, Hooks::hunk, Hooks::line, &out) || out.cut;
+}
+
+bool tree_diff(git_repository* repo, git_tree* before, git_tree* after, const std::string& path, Diff& out, std::string& error) {
+    out = Diff{};
+    char* only = const_cast<char*>(path.c_str());
+    const git_diff_options options = one_file(&only);
+    DiffList list;
+    return (!git_diff_tree_to_tree(list.out(), repo, before, after, &options) && read_diff(list, out)) ||
+           failed(error, "Não foi possível comparar os arquivos");
+}
+
 }  // namespace internal
 using namespace internal;
 
@@ -513,16 +658,15 @@ bool diff(const std::string& dir, const std::string& version, const std::string&
     out = Diff{};
     Repo repo;
     if (!open(dir, repo, error)) return false;
-    git_diff_options options;
-    git_diff_options_init(&options, GIT_DIFF_OPTIONS_VERSION);
-    options.flags = GIT_DIFF_INCLUDE_UNTRACKED | GIT_DIFF_RECURSE_UNTRACKED_DIRS | GIT_DIFF_SHOW_UNTRACKED_CONTENT |
-                    GIT_DIFF_DISABLE_PATHSPEC_MATCH | GIT_DIFF_IGNORE_SUBMODULES;
-    options.max_size = 1024 * 1024;
+    if (!version.empty()) {
+        Tree before, after;
+        return version_trees(repo, version, before, after, error) && tree_diff(repo, before, after, path, out, error);
+    }
     char* only = const_cast<char*>(path.c_str());
-    options.pathspec = {&only, 1};
+    const git_diff_options options = one_file(&only);
     const std::string what = "Não foi possível comparar os arquivos";
     DiffList list;
-    if (version.empty()) {
+    {
         // Through a link, it would show a file from elsewhere.
         std::map<std::string, char> found;
         if (!folder_changes(dir, repo, found, error)) return false;
@@ -535,37 +679,8 @@ bool diff(const std::string& dir, const std::string& version, const std::string&
         } else if (git_diff_tree_to_workdir(list.out(), repo, last, &options)) {
             return failed(error, what);
         }
-    } else {
-        Tree before, after;
-        if (!version_trees(repo, version, before, after, error)) return false;
-        if (git_diff_tree_to_tree(list.out(), repo, before, after, &options)) return failed(error, what);
     }
-    struct Hooks {
-        static int binary(const git_diff_delta*, const git_diff_binary*, void* p) {
-            static_cast<Diff*>(p)->binary = true;
-            return 0;
-        }
-        static int add(Diff& d, Line line) {
-            if (d.lines.size() >= static_cast<std::size_t>(kMaxLines)) {
-                d.cut = true;
-                return GIT_EUSER;
-            }
-            while (!line.text.empty() && (line.text.back() == '\n' || line.text.back() == '\r')) line.text.pop_back();
-            d.lines.push_back(std::move(line));
-            return 0;
-        }
-        static int hunk(const git_diff_delta*, const git_diff_hunk* h, void* p) {
-            return add(*static_cast<Diff*>(p), {'@', -1, -1, std::string(h->header, h->header_len)});
-        }
-        static int line(const git_diff_delta*, const git_diff_hunk*, const git_diff_line* l, void* p) {
-            if (l->origin != '+' && l->origin != '-' && l->origin != ' ') return 0;  // about the end of the file
-            return add(*static_cast<Diff*>(p),
-                       {l->origin, l->old_lineno, l->new_lineno, std::string(l->content, l->content_len)});
-        }
-    };
-    const int rc = git_diff_foreach(list, nullptr, Hooks::binary, Hooks::hunk, Hooks::line, &out);
-    if (rc && !out.cut) return failed(error, what);
-    return true;
+    return read_diff(list, out) || failed(error, what);
 }
 
 bool version_changes(const std::string& dir, const std::string& version, std::vector<Change>& out, std::string& error) {
@@ -611,23 +726,15 @@ bool file_at(const std::string& dir, const std::string& version, const std::stri
     text.clear();
     Repo repo;
     Tree before, tree;
-    Entry entry;
-    Blob blob;
     if (!open(dir, repo, error)) return false;
     if (!(version.empty() ? head_tree(repo, tree, error) : version_trees(repo, version, before, tree, error))) return false;
-    if (!tree || git_tree_entry_bypath(entry.out(), tree, path.c_str()) || git_tree_entry_type(entry) != GIT_OBJECT_BLOB) return true;
-    if (git_blob_lookup(blob.out(), repo, git_tree_entry_id(entry))) {
-        return failed(error, "Não foi possível ler \"" + path + "\" no histórico");
-    }
-    exists = true;
-    text.assign(static_cast<const char*>(git_blob_rawcontent(blob)), static_cast<std::size_t>(git_blob_rawsize(blob)));
-    return true;
+    return text_at(repo, tree, path, exists, text, error);
 }
 
 bool go_back(const std::string& dir, const std::string& version, const Own& own, const std::string& message,
              const Author& author, std::string& id, std::string& error) {
     id.clear();
-    const std::string what = "Não foi possível voltar para essa versão";
+    const std::string what = "Não foi possível voltar para essa versão", doing = "voltar";
     Repo repo;
     Commit last;
     Tree before, target, now, made;
@@ -640,43 +747,9 @@ bool go_back(const std::string& dir, const std::string& version, const Own& own,
         return fail(error, "Nome ou e-mail não aceito: preencha os dois");
     }
 
-    // What is different between the last version and that one. Submodules stay.
-    struct Step {
-        bool had = false, has = false;
-        git_oid old_id{}, new_id{};
-    };
-    std::map<std::string, Step> steps;
-    DiffList list;
-    if (git_diff_tree_to_tree(list.out(), repo, now, target, nullptr)) return failed(error, what);
-    bool rules_change = false;
-    for (std::size_t i = 0; i < git_diff_num_deltas(list); ++i) {
-        const git_diff_delta* d = git_diff_get_delta(list, i);
-        const auto note = [&](const git_diff_file& f, bool Step::*there, git_oid Step::*blob) {
-            if (f.mode == GIT_FILEMODE_UNREADABLE || f.mode == GIT_FILEMODE_COMMIT) return;
-            Step& step = steps[f.path];
-            step.*there = true;
-            step.*blob = f.id;
-        };
-        note(d->old_file, &Step::had, &Step::old_id);
-        note(d->new_file, &Step::has, &Step::new_id);
-    }
-
     Moves moves(dir);
-    const auto unsaved = [&](const std::string& path) {
-        return fail(error, "\"" + path + "\" mudou e ainda não está em nenhuma versão. Salve uma versão antes de voltar");
-    };
-    for (const auto& [path, step] : steps) {
-        if (!safe(path)) return fail(error, "Essa versão tem um caminho que não é permitido: " + path);
-        if (fs::u8path(path).filename() == ".gitignore") rules_change = true;
-        if (path == own.path) continue;
-        if (is_file(dir, path)) {
-            if (step.has && same(repo, path, step.new_id)) continue;
-            if (!step.had) continue;  // ignored, or made just now: it stays
-            if (!same(repo, path, step.old_id)) return unsaved(path);
-            if (!step.has) moves.remove(path);
-        }
-        if (step.has && !moves.put(repo, path, step.new_id, error)) return false;
-    }
+    bool rules_change = false;
+    if (!plan_files(dir, repo, now, target, own.path, doing, moves, rules_change, error)) return false;
 
     // The new version: that one, with the file that has its own text.
     git_oid tree_id = *git_tree_id(target);
@@ -684,19 +757,11 @@ bool go_back(const std::string& dir, const std::string& version, const Own& own,
         Entry entry;
         const bool had = !git_tree_entry_bypath(entry.out(), now, own.path.c_str());
         const bool there = is_file(dir, own.path);
-        if (there && had && !same(repo, own.path, *git_tree_entry_id(entry))) return unsaved(own.path);
+        if (there && had && !same(repo, own.path, *git_tree_entry_id(entry))) return unsaved(own.path, doing, error);
         if (!there || had) {
             if (own.exists && !moves.put(own.path, own.text.data(), own.text.size(), error)) return false;
             if (!own.exists && there) moves.remove(own.path);
-            Builder builder;
-            git_oid blob;
-            if (git_treebuilder_new(builder.out(), repo, target) ||
-                (own.exists ? git_blob_create_from_buffer(&blob, repo, own.text.data(), own.text.size()) ||
-                                  git_treebuilder_insert(nullptr, builder, own.path.c_str(), &blob, GIT_FILEMODE_BLOB)
-                            : git_treebuilder_get(builder, own.path.c_str()) && git_treebuilder_remove(builder, own.path.c_str())) ||
-                git_treebuilder_write(&tree_id, builder)) {
-                return failed(error, what);
-            }
+            if (!with_own(repo, target, own, tree_id)) return failed(error, what);
         }
     }
     const bool different = !git_oid_equal(&tree_id, git_tree_id(now));
@@ -707,16 +772,8 @@ bool go_back(const std::string& dir, const std::string& version, const Own& own,
         return failed(error, what);
     }
 
-    if (!moves.check(error) || (rules_change && !keep_ignoring(dir, repo, error)) || !moves.finish(error)) return false;
-    if (!different) return true;
-    Ref branch, moved;
-    if (git_repository_head(branch.out(), repo) || git_reference_set_target(moved.out(), branch, &commit_id, message.c_str())) {
-        return failed(error, "Os arquivos voltaram, mas a versão nova não foi salva");
-    }
-    id = git_oid_tostr_s(&commit_id);
-    // Only makes the next comparison faster, and shows nothing staged on a PC.
-    Index index;
-    if (!git_repository_index(index.out(), repo) && !git_index_read_tree(index, made)) git_index_write(index);
+    if (!land(dir, repo, moves, rules_change, made, different ? &commit_id : nullptr, message, error)) return false;
+    if (different) id = git_oid_tostr_s(&commit_id);
     return true;
 }
 

@@ -428,6 +428,246 @@ void nothing_to_send() {
     CHECK_EQ(site.bodies_received, 0);
 }
 
+// What stands in the way, "main.ss MM, a.ss DM"; "" when it was received.
+std::string receive(const fs::path& dir, const std::vector<git::Choice>& choices = {}, const git::Sides& own = {}) {
+    std::vector<git::Conflict> list;
+    g_error.clear();
+    if (!git::receive(dir.string(), choices, own, kAna, list, g_error)) return "error: " + g_error;
+    std::string out;
+    for (const auto& c : list) out += (out.empty() ? "" : ", ") + c.path + " " + c.here + c.there;
+    return out;
+}
+
+std::string lines(int from, int to) {
+    std::string out;
+    for (int i = from; i <= to; ++i) out += "linha " + std::to_string(i) + "\n";
+    return out;
+}
+
+void bring(Site& site, const fs::path& dir) { OK(git::fetch(dir.string(), site, kQuiet, g_error)); }
+
+void only_there_moved() {
+    Site site("ff");
+    const fs::path dir = published(site, "here");
+    CHECK_EQ(receive(dir), std::string(""));  // nothing yet
+    from_pc(site, "main.ss", ">pc\n", "Do PC 1");
+    from_pc(site, "sub/novo.ss", "1", "Do PC 2");
+    bring(site, dir);
+    CHECK_EQ(receive(dir), std::string(""));
+    CHECK_EQ(log(dir), std::string("Do PC 2|Do PC 1|Primeira"));
+    CHECK_EQ(changes(dir), std::string(""));
+    CHECK_EQ(read(dir / "main.ss") + read(dir / "sub/novo.ss"), std::string(">pc\n1"));
+    CHECK_EQ(counts(dir), std::string("0, 0"));
+    on_pc(dir, "fsck --strict");
+    CHECK_EQ(on_pc(dir, "status --porcelain -b"), std::string("## main...origin/main"));
+}
+
+void both_moved_apart() {
+    Site site("apart");
+    const fs::path dir = published(site, "here");
+    write(dir / "main.ss", lines(1, 20));
+    write(dir / "vai.ss", "1");
+    save(dir, "Linhas");
+    OK(git::push(dir.string(), site, kQuiet, g_error));
+    from_pc(site, "main.ss", lines(1, 19) + "PC\n", "Do PC");
+    from_pc(site, "pc.ss", "pc", "Do PC 2");
+    write(dir / "main.ss", "AQUI\n" + lines(2, 20));
+    write(dir / "aqui.ss", "aqui");
+    fs::remove(dir / "vai.ss");
+    save(dir, "Aqui");
+    bring(site, dir);
+    CHECK_EQ(receive(dir), std::string(""));
+    CHECK_EQ(read(dir / "main.ss"), "AQUI\n" + lines(2, 19) + "PC\n");
+    CHECK_EQ(read(dir / "pc.ss") + read(dir / "aqui.ss"), std::string("pcaqui"));
+    CHECK(!fs::exists(dir / "vai.ss"));
+    CHECK_EQ(changes(dir), std::string(""));
+    CHECK_EQ(counts(dir), std::string("2, 0"));
+    CHECK_EQ(on_pc(dir, "log -1 --format=%s:%p").find("Junta com o GitHub:"), std::size_t{0});
+    CHECK_EQ(on_pc(dir, "rev-list --count --min-parents=2 HEAD"), std::string("1"));
+    on_pc(dir, "fsck --strict");
+    OK(git::push(dir.string(), site, kQuiet, g_error));
+    on_pc(site.repo, "fsck --strict");
+    // The history shows what came in, and still goes back.
+    std::vector<git::Version> list;
+    OK(git::log(dir.string(), "", 50, list, g_error));
+    std::vector<git::Change> came;
+    OK(git::version_changes(dir.string(), list.front().id, came, g_error));
+    CHECK_EQ(came.size(), std::size_t{2});
+    std::string id;
+    OK(git::go_back(dir.string(), list.back().id, {}, "Volta", kAna, id, g_error));
+    CHECK_EQ(read(dir / "main.ss"), std::string(">oi\n"));
+    CHECK(!fs::exists(dir / "pc.ss"));
+}
+
+// main.ss changed on both sides, in the same line.
+fs::path clashing(Site& site, const std::string& name) {
+    const fs::path dir = published(site, name);
+    from_pc(site, "main.ss", ">pc\n", "Do PC");
+    write(dir / "main.ss", ">aqui\n");
+    write(dir / "outro.ss", "1");
+    save(dir, "Aqui");
+    bring(site, dir);
+    return dir;
+}
+
+void same_line_asks() {
+    for (const bool theirs : {true, false}) {
+        Site site("clash");
+        const fs::path dir = clashing(site, "here");
+        const std::string before = on_pc(dir, "rev-parse HEAD");
+        CHECK_EQ(receive(dir), std::string("main.ss MM"));
+        CHECK_EQ(receive(dir, {{"outro.ss", true}}), std::string("main.ss MM"));
+        CHECK_EQ(read(dir / "main.ss"), std::string(">aqui\n"));
+        CHECK_EQ(on_pc(dir, "rev-parse HEAD"), before);
+        CHECK_EQ(on_pc(dir, "status --porcelain"), std::string(""));
+        git::Diff d;
+        OK(git::compare(dir.string(), "main.ss", d, g_error));
+        std::string shown;
+        for (const auto& l : d.lines) shown += l.kind == '@' ? "" : l.kind + l.text;
+        CHECK_EQ(shown, std::string("->aqui+>pc"));
+        CHECK_EQ(receive(dir, {{"main.ss", theirs}}), std::string(""));
+        CHECK_EQ(read(dir / "main.ss"), std::string(theirs ? ">pc\n" : ">aqui\n"));
+        CHECK_EQ(read(dir / "outro.ss"), std::string("1"));
+        CHECK_EQ(changes(dir), std::string(""));
+        CHECK_EQ(counts(dir), std::string("2, 0"));
+        for (const char* m : {"Junta com o GitHub", "Do PC", "Aqui"}) CHECK(log(dir).find(m) != std::string::npos);
+        on_pc(dir, "fsck --strict");
+    }
+}
+
+void deleted_on_one_side_asks() {
+    for (const bool theirs : {true, false}) {
+        Site site("deleted");
+        const fs::path dir = published(site, "here");
+        write(dir / "some.ss", "1");
+        save(dir, "Some");
+        OK(git::push(dir.string(), site, kQuiet, g_error));
+        const fs::path pc = fresh("pc");
+        on_pc(g_root, "clone -q '" + site.repo.string() + "' pc");
+        fs::remove(pc / "main.ss");
+        write(pc / "some.ss", "pc");
+        on_pc(pc, "commit -q -a -m 'Do PC'");
+        on_pc(pc, "push -q");
+        write(dir / "main.ss", ">aqui\n");
+        fs::remove(dir / "some.ss");
+        save(dir, "Aqui");
+        bring(site, dir);
+        CHECK_EQ(receive(dir), std::string("main.ss MD, some.ss DM"));
+        CHECK_EQ(receive(dir, {{"main.ss", theirs}}), std::string("main.ss MD, some.ss DM"));
+        CHECK_EQ(receive(dir, {{"main.ss", theirs}, {"some.ss", theirs}}), std::string(""));
+        CHECK_EQ(fs::exists(dir / "main.ss"), !theirs);
+        CHECK_EQ(read(dir / "some.ss"), std::string(theirs ? "pc" : ""));
+        CHECK_EQ(changes(dir), std::string(""));
+    }
+}
+
+void a_binary_on_both_sides_asks() {
+    Site site("binary");
+    const fs::path dir = published(site, "here");
+    const auto bytes = [](char c) { return std::string("a\0b", 3) + c; };
+    from_pc(site, "som.bin", bytes('p'), "Do PC");
+    write(dir / "som.bin", bytes('a'));
+    save(dir, "Aqui");
+    bring(site, dir);
+    CHECK_EQ(receive(dir), std::string("som.bin NN"));
+    CHECK_EQ(receive(dir, {{"som.bin", true}}), std::string(""));
+    CHECK(read(dir / "som.bin") == bytes('p'));
+}
+
+// project.cfg says which game it is: those lines are the caller's, the others join as in any file.
+void own_file_joins_with_the_lines_given() {
+    const auto cfg = [](const std::string& title, int code, const std::string& icon) {
+        return "title = " + title + "\n\n\ncode = " + std::to_string(code) + "\n\n\nicon = " + icon + "\n";
+    };
+    Site site("own");
+    const fs::path dir = published(site, "here");
+    write(dir / "project.cfg", cfg("Jogo", 1, "a"));
+    save(dir, "Config");
+    OK(git::push(dir.string(), site, kQuiet, g_error));
+    from_pc(site, "project.cfg", cfg("Jogo", 5, "pc"), "Do PC");
+    write(dir / "project.cfg", cfg("Aqui", 7, "a"));
+    save(dir, "Aqui");
+    bring(site, dir);
+    git::Sides s;
+    OK(git::sides(dir.string(), "project.cfg", s, g_error));
+    CHECK_EQ(s.before.text + s.here.text + s.there.text, cfg("Jogo", 1, "a") + cfg("Aqui", 7, "a") + cfg("Jogo", 5, "pc"));
+    s.before.text = cfg("Jogo", 7, "a"), s.here.text = cfg("Aqui", 7, "a"), s.there.text = cfg("Jogo", 7, "pc");
+    CHECK_EQ(receive(dir, {}, s), std::string(""));
+    CHECK_EQ(read(dir / "project.cfg"), cfg("Aqui", 7, "pc"));
+    CHECK_EQ(changes(dir), std::string(""));
+    OK(git::push(dir.string(), site, kQuiet, g_error));
+
+    // Only there moved, but not as this game may be: one more version says so.
+    from_pc(site, "project.cfg", cfg("Aqui", 2, "novo"), "Do PC 2");
+    bring(site, dir);
+    OK(git::sides(dir.string(), "project.cfg", s, g_error));
+    s.there.text = cfg("Aqui", 7, "novo");
+    CHECK_EQ(receive(dir, {}, s), std::string(""));
+    CHECK_EQ(read(dir / "project.cfg"), cfg("Aqui", 7, "novo"));
+    CHECK_EQ(counts(dir), std::string("1, 0"));
+    CHECK_EQ(on_pc(dir, "rev-list --count --min-parents=2 HEAD"), std::string("1"));
+
+    // It is not there.
+    OK(git::sides(dir.string(), "nada.cfg", s, g_error));
+    CHECK(!s.before.exists && !s.here.exists && !s.there.exists);
+}
+
+void receiving_loses_nothing() {
+    Site site("unsaved");
+    const fs::path dir = published(site, "here");
+    from_pc(site, "main.ss", ">pc\n", "Do PC");
+    from_pc(site, "novo.ss", "pc", "Do PC 2");
+    bring(site, dir);
+    write(dir / "main.ss", ">sem salvar\n");
+    CHECK(receive(dir).find("Salve uma versão antes de receber") != std::string::npos);
+    CHECK_EQ(read(dir / "main.ss"), std::string(">sem salvar\n"));
+    CHECK(!fs::exists(dir / "novo.ss"));
+    CHECK_EQ(log(dir), std::string("Primeira"));
+}
+
+void unrelated_histories_are_refused() {
+    Site site("unrelated");
+    published(site, "first");
+    const fs::path dir = fresh("here");
+    fs::create_directories(dir);
+    OK(git::create(dir.string(), g_error));
+    write(dir / "main.ss", "outro");
+    save(dir, "Outro jogo");
+    OK(git::set_remote(dir.string(), kUrl, g_error));
+    bring(site, dir);
+    CHECK(receive(dir).find("outro projeto") != std::string::npos);
+    CHECK_EQ(read(dir / "main.ss"), std::string("outro"));
+    REFUSED(git::push(dir.string(), site, kQuiet, g_error), "outro projeto");
+}
+
+void a_full_disk_keeps_everything() {
+    Site site("full");
+    const fs::path dir = published(site, "here");
+    std::string big;
+    for (unsigned i = 0; i < 20000; ++i) big += std::to_string(i * 7919 % 10007) + "\n";
+    write(dir / "outro.ss", "1");
+    save(dir, "Aqui");
+    from_pc(site, "main.ss", big, "Do PC");
+    bring(site, dir);
+    std::signal(SIGXFSZ, SIG_IGN);
+    struct rlimit before {};
+    getrlimit(RLIMIT_FSIZE, &before);
+    for (const rlim_t size : {rlim_t{0}, rlim_t{100}, rlim_t{4096}}) {
+        struct rlimit now = before;
+        now.rlim_cur = size;
+        setrlimit(RLIMIT_FSIZE, &now);
+        const std::string result = receive(dir);
+        setrlimit(RLIMIT_FSIZE, &before);
+        CHECK_EQ(result.rfind("error: ", 0), std::size_t{0});
+        CHECK_EQ(read(dir / "main.ss"), std::string(">oi\n"));
+        CHECK_EQ(log(dir), std::string("Aqui|Primeira"));
+        CHECK_EQ(changes(dir), std::string(""));
+    }
+    CHECK_EQ(receive(dir), std::string(""));
+    CHECK(read(dir / "main.ss") == big);
+    on_pc(dir, "fsck --strict");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -446,6 +686,15 @@ int main(int argc, char** argv) {
     a_cut_connection_changes_nothing();
     a_cut_while_sending_changes_nothing();
     nothing_to_send();
+    only_there_moved();
+    both_moved_apart();
+    same_line_asks();
+    deleted_on_one_side_asks();
+    a_binary_on_both_sides_asks();
+    own_file_joins_with_the_lines_given();
+    receiving_loses_nothing();
+    unrelated_histories_are_refused();
+    a_full_disk_keeps_everything();
     fs::remove_all(g_root);
     return finish("git_remote");
 }

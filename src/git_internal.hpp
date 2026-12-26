@@ -56,4 +56,21 @@ bool may_write(git_repository* repo, std::string& error);
 // No name in a version may lead out of the project, or into its history.
 bool safe(const std::string& path);
 
+// The project's files, those of the version `now`, become those of `made`, and
+// the branch goes to `version`, which has them; `note` is for git's own log.
+// What is in no version stays, and a change that is in none refuses it,
+// asking to save before `doing` this. Until all is ready, nothing in the
+// folder changes.
+bool move_to(const std::string& dir, git_repository* repo, git_tree* now, git_tree* made, const git_oid& version,
+             const std::string& note, const std::string& doing, std::string& error);
+
+// `tree` with another text in a file of the top folder, or without the file.
+bool with_own(git_repository* repo, git_tree* tree, const Own& own, git_oid& out);
+
+// A file of a version, without a change in its line ends.
+bool text_at(git_repository* repo, git_tree* tree, const std::string& path, bool& exists, std::string& text, std::string& error);
+
+// The lines of one file, before and after; no tree is no file.
+bool tree_diff(git_repository* repo, git_tree* before, git_tree* after, const std::string& path, Diff& out, std::string& error);
+
 }  // namespace stone::git::internal

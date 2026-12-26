@@ -341,6 +341,25 @@ void going_back_matches_the_version() {
 
 // What .gitignore leaves out is neither saved nor touched, also where that
 // .gitignore did not exist yet.
+// Pictures and sounds: libgit2 filters them into nothing.
+void what_is_not_text_comes_back_whole() {
+    const fs::path dir = project("binary");
+    const std::string one("RIFF\0\r\n\x01", 8), two("RIFF\0\n\x02", 7);
+    write(dir / "som.wav", one);
+    write(dir / "vazio.bin", "");
+    const std::string first = save(dir, "Primeira");
+    write(dir / "som.wav", two);
+    write(dir / "vazio.bin", "x");
+    save(dir, "Segunda");
+    write(dir / "som.wav", "estragado");
+    OK(git::discard(dir.string(), "som.wav", g_error));
+    CHECK(read(dir / "som.wav") == two);
+    OK(back(dir, first));
+    CHECK(read(dir / "som.wav") == one);
+    CHECK_EQ(read(dir / "vazio.bin"), std::string(""));
+    CHECK_EQ(changes(dir), std::string(""));
+}
+
 void going_back_leaves_ignored_files_alone() {
     const fs::path dir = project("ignored");
     write(dir / "a.ss", "1"), write(dir / "notas.log", "velho");
@@ -769,6 +788,7 @@ int main(int argc, char** argv) {
         discard_brings_back_or_removes();
         going_back_matches_the_version();
         going_back_does_not_follow_links();
+        what_is_not_text_comes_back_whole();
         going_back_leaves_ignored_files_alone();
         going_back_refuses_to_lose_anything();
         one_file_may_have_its_own_text();

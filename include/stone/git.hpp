@@ -124,6 +124,33 @@ bool fetch(const std::string& dir, Http& http, const Progress& progress, std::st
 // Sends the versions that are not there yet; refuses if there are others there to receive first.
 bool push(const std::string& dir, Http& http, const Progress& progress, std::string& error);
 
+// A file that changed on both sides, in ways that do not join: 'M'odified, 'D'eleted or 'N'ew on each.
+struct Conflict {
+    std::string path;
+    char here, there;
+};
+struct Choice {
+    std::string path;
+    bool theirs;
+};
+
+// A file as it was when the two histories parted, as it is here and as it is there.
+struct Sides {
+    Own before, here, there;
+};
+bool sides(const std::string& dir, const std::string& path, Sides& out, std::string& error);
+
+// Joins the versions brought by fetch with the project's, as a new version
+// if both have something new. When files changed in ways that do not join
+// and `choices` does not have all of them, they are left in `conflicts` and
+// nothing changes. `own`, if it has a path, is what to take for that file on
+// each side, instead of what is there. Nothing is lost, as in go_back.
+bool receive(const std::string& dir, const std::vector<Choice>& choices, const Sides& own, const Author& author,
+             std::vector<Conflict>& conflicts, std::string& error);
+
+// What changes in a file from here to there.
+bool compare(const std::string& dir, const std::string& path, Diff& out, std::string& error);
+
 // Makes the folder `dir`, which must not exist, with the files and the history of the main branch.
 bool clone(const std::string& dir, const std::string& url, Http& http, const Progress& progress, std::string& error,
            Limits limits = {});

@@ -4,6 +4,8 @@
 #include <git2/sys/transport.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "git_internal.hpp"
 
@@ -342,43 +344,6 @@ bool fetch(const std::string& dir, Http& http, const Progress& progress, std::st
            bring(repo, url, to, call, error);
 }
 
-bool push(const std::string& dir, Http& http, const Progress& progress, std::string& error) {
-    Repo repo;
-    std::string url;
-    There to;
-    Commit last;
-    if (!open(dir, repo, error) || !connected(dir, url, error) || !may_write(repo, error) || !branch_name(repo, to.branch, error) ||
-        !head(repo, last, error)) {
-        return false;
-    }
-    if (!last) return fail(error, "Salve uma versão antes de enviar");
-    Call asking(http, progress, Limits().bytes);
-    int to_send = 0, to_receive = 0;
-    if (!bring(repo, url, to, asking, error) || !count(repo, to.branch, to_send, to_receive, error)) return false;
-    if (to_receive) return fail(error, kReceiveFirst);
-    if (!to_send) return true;
-
-    Call call(http, progress, Limits().bytes);
-    git_push_options options;
-    git_push_options_init(&options, GIT_PUSH_OPTIONS_VERSION);
-    options.callbacks = callbacks(call);
-    options.follow_redirects = GIT_REMOTE_REDIRECT_NONE;
-    // Without a "+", so never over what is there.
-    const std::string name = "refs/heads/" + to.branch;
-    std::string spec = name + ":" + name;
-    char* specs[] = {spec.data()};
-    const git_strarray list = {specs, 1};
-    GitRemote remote;
-    const bool ok = make_remote(repo, url, remote) && !git_remote_push(remote, &list, &options);
-    if (!call.refused.empty()) return fail(error, explain(call));
-    if (!ok) return call_failed(call, "Não foi possível enviar", error);
-    Ref now;
-    if (git_reference_create(now.out(), repo, there(to.branch).c_str(), git_commit_id(last), 1, "push")) {
-        return failed(error, "As versões foram enviadas, mas não foi possível anotar isso");
-    }
-    return true;
-}
-
 namespace {
 
 // What the version has is within the limits, and its names stay in the folder.
@@ -412,7 +377,200 @@ bool acceptable(git_repository* repo, git_tree* tree, const Limits& limits, std:
     return !rc || failed(error, "Não foi possível ler o repositório");
 }
 
+// Both histories: here, there (null when nothing came from there) and where they parted.
+struct Meeting {
+    std::string branch;
+    Commit here, there, before;
+};
+
+bool meet(git_repository* repo, Meeting& m, std::string& error) {
+    if (!branch_name(repo, m.branch, error) || !head(repo, m.here, error) || !version_at(repo, there(m.branch), m.there, error)) {
+        return false;
+    }
+    if (!m.here || !m.there) return true;
+    git_oid id;
+    const int rc = git_merge_base(&id, repo, git_commit_id(m.here), git_commit_id(m.there));
+    if (rc == GIT_ENOTFOUND) {
+        return fail(error, "O repositório no GitHub é de outro projeto: as versões dele não têm nada em comum com as daqui");
+    }
+    return (!rc && !git_commit_lookup(m.before.out(), repo, &id)) || failed(error, "Não foi possível ler o histórico");
+}
+
+// The tree of a version, with the file `own` as given.
+bool side_tree(git_repository* repo, const git_commit* version, const Own& own, Tree& out) {
+    if (own.path.empty()) return !git_commit_tree(out.out(), version);
+    Tree whole;
+    git_oid id;
+    return !git_commit_tree(whole.out(), version) && with_own(repo, whole, own, id) && !git_tree_lookup(out.out(), repo, &id);
+}
+
+// Settles what did not join, or lists all of it if `choices` is not enough.
+bool settle(git_index* index, const std::vector<Choice>& choices, std::vector<Conflict>& conflicts, std::string& error) {
+    struct Clash {
+        std::string path;
+        bool here, there, before;
+        git_index_entry ours, theirs;
+    };
+    std::vector<Clash> clashes;
+    Owned<git_index_conflict_iterator, git_index_conflict_iterator_free> it;
+    const std::string what = "Não foi possível juntar as versões";
+    if (git_index_conflict_iterator_new(it.out(), index)) return failed(error, what);
+    const git_index_entry *before = nullptr, *ours = nullptr, *theirs = nullptr;
+    int rc = 0;
+    while (!(rc = git_index_conflict_next(&before, &ours, &theirs, it))) {
+        const git_index_entry* any = ours ? ours : theirs ? theirs : before;
+        clashes.push_back({any->path, ours != nullptr, theirs != nullptr, before != nullptr, ours ? *ours : git_index_entry{},
+                           theirs ? *theirs : git_index_entry{}});
+    }
+    if (rc != GIT_ITEROVER) return failed(error, what);
+    const auto chosen = [&](const std::string& path) -> const Choice* {
+        for (const Choice& c : choices) {
+            if (c.path == path) return &c;
+        }
+        return nullptr;
+    };
+    bool all = true;
+    for (const Clash& c : clashes) {
+        all = all && chosen(c.path);
+        const char changed = c.before ? 'M' : 'N';
+        conflicts.push_back({c.path, c.here ? changed : 'D', c.there ? changed : 'D'});
+    }
+    if (!all) return true;
+    conflicts.clear();
+    for (Clash& c : clashes) {
+        const bool theirs_wins = chosen(c.path)->theirs;
+        if (git_index_conflict_remove(index, c.path.c_str())) return failed(error, what);
+        if (!(theirs_wins ? c.there : c.here)) continue;
+        git_index_entry e = theirs_wins ? c.theirs : c.ours;
+        e.path = c.path.c_str();
+        e.flags = 0;  // no longer one of the sides
+        e.flags_extended = 0;
+        if (git_index_add(index, &e)) return failed(error, what);
+    }
+    return true;
+}
+
 }  // namespace
+
+bool push(const std::string& dir, Http& http, const Progress& progress, std::string& error) {
+    Repo repo;
+    std::string url;
+    There to;
+    Commit last;
+    if (!open(dir, repo, error) || !connected(dir, url, error) || !may_write(repo, error) || !branch_name(repo, to.branch, error) ||
+        !head(repo, last, error)) {
+        return false;
+    }
+    if (!last) return fail(error, "Salve uma versão antes de enviar");
+    Call asking(http, progress, Limits().bytes);
+    int to_send = 0, to_receive = 0;
+    if (!bring(repo, url, to, asking, error) || !count(repo, to.branch, to_send, to_receive, error)) return false;
+    Meeting m;
+    if (!meet(repo, m, error)) return false;
+    if (to_receive) return fail(error, kReceiveFirst);
+    if (!to_send) return true;
+
+    Call call(http, progress, Limits().bytes);
+    git_push_options options;
+    git_push_options_init(&options, GIT_PUSH_OPTIONS_VERSION);
+    options.callbacks = callbacks(call);
+    options.follow_redirects = GIT_REMOTE_REDIRECT_NONE;
+    // Without a "+", so never over what is there.
+    const std::string name = "refs/heads/" + to.branch;
+    std::string spec = name + ":" + name;
+    char* specs[] = {spec.data()};
+    const git_strarray list = {specs, 1};
+    GitRemote remote;
+    const bool ok = make_remote(repo, url, remote) && !git_remote_push(remote, &list, &options);
+    if (!call.refused.empty()) return fail(error, explain(call));
+    if (!ok) return call_failed(call, "Não foi possível enviar", error);
+    Ref now;
+    if (git_reference_create(now.out(), repo, there(to.branch).c_str(), git_commit_id(last), 1, "push")) {
+        return failed(error, "As versões foram enviadas, mas não foi possível anotar isso");
+    }
+    return true;
+}
+
+bool sides(const std::string& dir, const std::string& path, Sides& out, std::string& error) {
+    out = {};
+    Repo repo;
+    Meeting m;
+    if (!open(dir, repo, error) || !meet(repo, m, error)) return false;
+    for (const auto& [version, own] : {std::pair{m.before.p, &out.before}, {m.here.p, &out.here}, {m.there.p, &out.there}}) {
+        own->path = path;
+        Tree tree;
+        if (version && git_commit_tree(tree.out(), version)) return failed(error, "Não foi possível ler o histórico");
+        if (!text_at(repo, tree, path, own->exists, own->text, error)) return false;
+    }
+    return true;
+}
+
+bool receive(const std::string& dir, const std::vector<Choice>& choices, const Sides& own, const Author& author,
+             std::vector<Conflict>& conflicts, std::string& error) {
+    conflicts.clear();
+    Repo repo;
+    Meeting m;
+    if (!open(dir, repo, error) || !may_write(repo, error) || !meet(repo, m, error)) return false;
+    if (!m.there) return true;
+    if (!m.here) return fail(error, "Salve uma versão antes de receber");
+    if (git_oid_equal(git_commit_id(m.before), git_commit_id(m.there))) return true;  // it is all here
+    const bool only_there = git_oid_equal(git_commit_id(m.before), git_commit_id(m.here));
+
+    const std::string what = "Não foi possível juntar as versões";
+    Tree before, here, there, now, made, received;
+    if (!side_tree(repo, m.before, own.before, before) || !side_tree(repo, m.here, own.here, here) ||
+        !side_tree(repo, m.there, own.there, there) || git_commit_tree(now.out(), m.here) ||
+        git_commit_tree(received.out(), m.there)) {
+        return failed(error, what);
+    }
+    // In memory: the project itself is never in the middle of joining. A
+    // renamed file is one that went and one that came, so nothing is guessed.
+    git_merge_options options;
+    git_merge_options_init(&options, GIT_MERGE_OPTIONS_VERSION);
+    options.flags = 0;
+    Index index;
+    if (git_merge_trees(index.out(), repo, before, here, there, &options)) return failed(error, what);
+    if (!settle(index, choices, conflicts, error)) return false;
+    if (!conflicts.empty()) return true;
+    for (std::size_t i = 0; i < git_index_entrycount(index); ++i) {
+        const std::string path = git_index_get_byindex(index, i)->path;
+        for (std::size_t end = path.find('/'); end != std::string::npos; end = path.find('/', end + 1)) {
+            const std::string folder = path.substr(0, end);
+            if (git_index_get_bypath(index, folder.c_str(), 0)) {
+                return fail(error, "\"" + folder + "\" é um arquivo de um lado e uma pasta do outro. Mude o nome de um deles antes de receber");
+            }
+        }
+    }
+    git_oid tree_id, id = *git_commit_id(m.there);
+    if (git_index_write_tree_to(&tree_id, index, repo) || git_tree_lookup(made.out(), repo, &tree_id)) return failed(error, what);
+    if (!acceptable(repo, made, Limits(), error)) return false;
+    const std::string message = "Junta com o GitHub";
+    if (!only_there || !git_oid_equal(&tree_id, git_tree_id(received))) {
+        Signature who;
+        if (git_signature_now(who.out(), author.name.c_str(), author.email.c_str())) {
+            return fail(error, "Nome ou e-mail não aceito: preencha os dois");
+        }
+        const git_commit* both[] = {m.here, m.there};
+        const git_commit* one[] = {m.there};
+        if (git_commit_create(&id, repo, nullptr, who, who, "UTF-8", message.c_str(), made, only_there ? 1 : 2,
+                              only_there ? one : both)) {
+            return failed(error, what);
+        }
+    }
+    return move_to(dir, repo, now, made, id, message, "receber", error);
+}
+
+bool compare(const std::string& dir, const std::string& path, Diff& out, std::string& error) {
+    out = {};
+    Repo repo;
+    Meeting m;
+    Tree here, there;
+    if (!open(dir, repo, error) || !meet(repo, m, error)) return false;
+    if ((m.here && git_commit_tree(here.out(), m.here)) || (m.there && git_commit_tree(there.out(), m.there))) {
+        return failed(error, "Não foi possível ler o histórico");
+    }
+    return tree_diff(repo, here, there, path, out, error);
+}
 
 bool clone(const std::string& dir, const std::string& url, Http& http, const Progress& progress, std::string& error,
            Limits limits) {
