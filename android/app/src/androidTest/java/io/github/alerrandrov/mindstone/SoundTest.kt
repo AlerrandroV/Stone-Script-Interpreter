@@ -58,6 +58,25 @@ class SoundTest : UiTest() {
         waitFor("silêncio ao sair") { soundThreads() == 0 }
     }
 
+    /** With music on, the output is never empty: whatever waits in it comes before a new sound. */
+    @Test
+    fun aNewSoundIsHeardAtOnce() {
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "atraso").apply { mkdirs() }
+        val script = File(dir, "som.ss").apply { writeText(loop) }
+        val handle = NativeEngine.create(script.path, dir.path, dir.path, null, dir.path)
+        val sound = GameSound(handle)
+        try {
+            NativeEngine.step(handle)
+            sound.update()
+            waitFor("som tocando") { sound.delay > 0 }
+            SystemClock.sleep(3000)
+            assertTrue("a new sound waits ${sound.delay} ms", sound.delay <= 80)
+        } finally {
+            if (sound.close()) NativeEngine.destroy(handle)
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun aSilentGameOpensNoOutput() {
         play(">`0,0,quieto\n")

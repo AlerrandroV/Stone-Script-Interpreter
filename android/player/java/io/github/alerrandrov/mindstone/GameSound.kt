@@ -14,6 +14,10 @@ class GameSound(private val handle: Long) {
     @Volatile private var running = false
     @Volatile private var failed = false
 
+    /** The longest that a sound had to wait for the ones before it, in ms, once the output got going. */
+    @Volatile var delay = 0
+        private set
+
     /** Called from the game thread after each step: opens the output once something plays. */
     @Synchronized
     fun update() {
@@ -83,10 +87,13 @@ class GameSound(private val handle: Long) {
         try {
             track.play()
             val piece = ShortArray(2 * 512)
+            var written = 0L
             while (running) {
                 NativeEngine.mix(handle, piece)
                 if (track.write(piece, 0, piece.size) <= 0) break
                 wrote = true
+                written += piece.size / 2
+                if (written > RATE) delay = maxOf(delay, waiting(track, written))
             }
             track.pause()
             track.flush()
@@ -96,6 +103,12 @@ class GameSound(private val handle: Long) {
             track.release()
         }
         return wrote || !running
+    }
+
+    /** What was written and not played yet, in ms. */
+    private fun waiting(track: AudioTrack, written: Long): Int {
+        val played = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL  // an unsigned number that wraps
+        return (((written - played) and 0xFFFFFFFFL) * 1000 / RATE).toInt()
     }
 
     companion object {
