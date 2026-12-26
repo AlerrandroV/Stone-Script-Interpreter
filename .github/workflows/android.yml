@@ -1,14 +1,13 @@
-# Builds the MindStone Android app. On pushes to main, tags and manual runs
+# Builds the MindStone Android app. On pushes to main and manual runs
 # the release APK is signed with the fixed release key from the repository
 # secrets, so every new APK installs as an update over the previous one.
-# Tags such as v0.1.0 also attach the signed APK to the GitHub Release.
+# release.yml puts the signed APK of a new version in the GitHub Release.
 # See android/README.md for how to create the key.
 name: Android
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -20,12 +19,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  apk:
+  # The interpreter in one HTML page, which goes inside the app to make web
+  # games. The same build as the web job of ci.yml, kept until its sources
+  # change. The cache of a pull request is never seen by main.
+  web-runtime:
+    name: web runtime
     runs-on: ubuntu-24.04
-    outputs:
-      signed: ${{ steps.key.outputs.signed }}
+    env:
+      EMSDK_VERSION: "7.0.5"
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/cache@v5
+        id: page
+        with:
+          path: build-web/mindstone-web.html
+          key: web-runtime-${{ env.EMSDK_VERSION }}-${{ hashFiles('CMakeLists.txt', 'src/**', 'include/**', 'web/**', 'third_party/**') }}
+
+      - name: Build the web runtime
+        if: steps.page.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web -j 4
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web-runtime
+          path: build-web/mindstone-web.html
+          if-no-files-found: error
+
+  apk:
+    needs: web-runtime
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: web-runtime
+          path: build-web  # where android/app/build.gradle.kts looks
 
       - uses: actions/setup-java@v5
         with:
@@ -33,6 +69,9 @@ jobs:
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          # Other branches keep theirs too: Maven Central refuses who downloads everything each time.
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       # Pull requests never get the key, so code that has not been merged
       # cannot run with access to it.
@@ -63,8 +102,31 @@ jobs:
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
             ./gradlew --no-daemon assembleRelease assembleDebug
           else
-            ./gradlew --no-daemon assembleDebug
+            ./gradlew --no-daemon assembleDebug :game:assembleRelease
           fi
+
+      # The app that becomes the games: nothing of the IDE in it, and a whole
+      # game made with it stays under 1 MB. It needs no key: each game is
+      # signed by whoever makes it.
+      - name: Check the games' app and the size of a game
+        run: |
+          base=android/game/build/outputs/apk
+          sh android/tools/check-game-base.sh $base/debug/game-debug-unsigned.apk arm64-v8a armeabi-v7a x86_64
+          sh android/tools/check-game-base.sh $base/release/game-release-unsigned.apk arm64-v8a armeabi-v7a
+          cmake -S . -B build-host -DMINDSTONE_WINDOW=OFF
+          cmake --build build-host -j4 --target mindstone
+          build() { build-host/mindstone build "$1" --name "$2" --runtime $base/release/game-release-unsigned.apk -o "$RUNNER_TEMP/$3"; }
+          build examples/cripta.ss Cripta cripta.apk
+          build tests/bundle/main.ss "Com Lua" lua.apk
+          cripta=$(stat -c %s "$RUNNER_TEMP/cripta.apk")
+          lua=$(stat -c %s "$RUNNER_TEMP/lua.apk")
+          echo "Tamanho dos jogos: Cripta $cripta bytes, com Lua $lua bytes" >> "$GITHUB_STEP_SUMMARY"
+          [ "$cripta" -lt 1000000 ] || { echo "::error::Cripta has $cripta bytes; the limit is 999,999"; exit 1; }
+          [ "$lua" -le 1200000 ] || { echo "::error::a game with Lua has $lua bytes; the limit is 1,200,000"; exit 1; }
+
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Check the signature and collect the APKs
         id: apk
@@ -104,10 +166,12 @@ jobs:
 
   # Runs the UI tests (android/app/src/androidTest) on emulators: the
   # oldest supported Android, the first one with the Android 11+ inset code,
-  # and the target version. Then installs a game made with mindstone build. Screenshots, logcat and the test report are
-  # kept as artifacts even when a test fails.
+  # and the target version. Then installs two games made with mindstone build.
+  # Screenshots, logcat and the test report are kept as artifacts even when a
+  # test fails.
   emulator:
     name: emulator (API ${{ matrix.api }})
+    needs: web-runtime
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -117,12 +181,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: actions/download-artifact@v6
+        with:
+          name: web-runtime
+          path: build-web  # where android/app/build.gradle.kts looks
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          # Other branches keep theirs too: Maven Central refuses who downloads everything each time.
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Enable KVM
         run: |
@@ -135,18 +207,22 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 
-      # `mindstone build` turns the debug app into a game (tests/bundle),
-      # signed by mindstone itself; Android's own apksigner must accept it.
-      # The emulator installs and runs it after the UI tests.
-      - name: Build a game APK with mindstone build
+      # `mindstone build` makes games with the debug app, signed by mindstone
+      # itself; Android's own apksigner must accept them. Two of them, one for
+      # each engine: with Lua (tests/bundle) and without. The emulator
+      # installs both side by side and runs them after the UI tests.
+      - name: Build two game APKs with mindstone build
         run: |
           cmake -S . -B build-host -DMINDSTONE_WINDOW=OFF
           cmake --build build-host -j4 --target mindstone
-          build-host/mindstone build tests/bundle/main.ss --name "Teste Android" \
-            --runtime android/app/build/outputs/apk/debug/app-debug.apk -o game.apk
+          runtime=android/app/build/outputs/apk/debug/app-debug.apk
+          build-host/mindstone build tests/bundle/main.ss --name "Teste Android" --runtime $runtime -o game.apk
+          build-host/mindstone build tests/bundle_plain/main.ss --name "Outro jogo" --runtime $runtime -o game2.apk
           build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)"
-          "${build_tools}apksigner" verify --verbose --min-sdk-version 24 game.apk
-          "${build_tools}aapt2" dump badging game.apk | head -n 5
+          for apk in game.apk game2.apk; do
+            "${build_tools}apksigner" verify --verbose --min-sdk-version 24 $apk
+            "${build_tools}aapt2" dump badging $apk | head -n 5
+          done
 
       # The runner's cmdline-tools are older than its SDK and warn "SDK XML
       # versions up to 3" on every sdkmanager call the emulator action makes.
@@ -178,9 +254,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: android
-          # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
-          # on the emulator after the tests.
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game.apk io.github.mindstone.game.teste_android ../game-apk || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+          script: sh tools/ci-emulator.sh
 
       - name: Run the UI tests (second attempt, emulator did not start)
         if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') == ''
@@ -193,15 +267,21 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: android
-          # leaveApksInstalledAfterRun keeps the app, and so its screenshots,
-          # on the emulator after the tests.
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../tests-failed; sh tools/test-game-apk.sh ../game.apk io.github.mindstone.game.teste_android ../game-apk || touch ../tests-failed; adb pull /sdcard/Android/data/io.github.alerrandrov.mindstone.debug/files/screenshots ../screenshots || true; adb logcat -d > ../logcat.txt || true; test ! -f ../tests-failed
+          script: sh tools/ci-emulator.sh
 
       - name: Fail if the UI tests failed
         if: steps.ui.outcome == 'failure' && hashFiles('tests-failed') != ''
         run: |
           echo "::error::UI tests failed; see the emulator-api${{ matrix.api }} artifact"
           exit 1
+
+      # Made by the app on the emulator (GameBuilderTest).
+      - name: Play the web page in Chromium
+        run: |
+          cd tests/web
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node smoke.mjs ../../screenshots/api${{ matrix.api }}-pagina.html ../../screenshots/api${{ matrix.api }}-pagina.png
 
       - uses: actions/upload-artifact@v6
         if: always()
@@ -213,30 +293,3 @@ jobs:
             logcat.txt
             android/app/build/reports/androidTests/
           if-no-files-found: warn
-
-  # Tags only, and only with a signed APK: attach it to the release. A
-  # separate job so the Gradle build never runs with write access.
-  release:
-    name: attach APK to release
-    needs: apk
-    if: startsWith(github.ref, 'refs/tags/v') && needs.apk.outputs.signed == 'true'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v6
-        with:
-          name: mindstone-android-${{ github.run_number }}
-          path: dist
-
-      - name: Create or update the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes \
-            || true
-          # Only the signed APK; the debug build stays in the run's artifacts.
-          find dist -name 'mindstone-*.apk' ! -name 'mindstone-debug-*' -exec gh release upload "$TAG" {} --clobber \;

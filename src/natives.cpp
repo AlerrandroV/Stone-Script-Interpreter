@@ -37,6 +37,18 @@ std::int32_t arg_int(Interpreter& in, const Value& v, const char* name, SourceLo
 
 std::string arg_text(Interpreter& in, const Value& v) { return in.to_text(v); }
 
+Value number_like(double d, bool keep_int) {
+    if (keep_int && d >= -2147483648.0 && d <= 2147483647.0) return Value::integer(static_cast<std::int32_t>(d));
+    return Value::number(d);
+}
+
+bool all_int(Interpreter& in, const std::vector<Value>& args) {
+    for (const auto& a : args) {
+        if (!in.primitive_of(a).is_int()) return false;
+    }
+    return true;
+}
+
 namespace {
 
 using Args = std::vector<Value>;
@@ -47,19 +59,6 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kE = 2.71828182845904523536;
 
 std::shared_ptr<HostObject> ns(const std::string& name) { return std::make_shared<HostObject>(name); }
-
-// Keeps integers as integers when every input was an integer.
-Value number_like(double d, bool keep_int) {
-    if (keep_int && d >= -2147483648.0 && d <= 2147483647.0) return Value::integer(static_cast<std::int32_t>(d));
-    return Value::number(d);
-}
-
-bool all_int(Interpreter& in, const Args& args) {
-    for (const auto& a : args) {
-        if (!in.primitive_of(a).is_int()) return false;
-    }
-    return true;
-}
 
 std::shared_ptr<ArrayObject> make_array(std::vector<Value> items) {
     auto a = std::make_shared<ArrayObject>();
@@ -126,10 +125,12 @@ void register_math(Interpreter& in) {
         return Value::number(std::log(arg_number(in, a[0], "math.Log", loc)) / std::log(arg_number(in, a[1], "math.Log", loc)));
     });
     m->method("Max", [](Interpreter& in, Args& a, SourceLoc loc) {
+        if (a.size() == 1) return extreme_of(in, a[0], true, "math.Max", loc);
         check_arity(in, a, 2, 2, "math.Max", loc);
         return number_like(std::max(arg_number(in, a[0], "math.Max", loc), arg_number(in, a[1], "math.Max", loc)), all_int(in, a));
     });
     m->method("Min", [](Interpreter& in, Args& a, SourceLoc loc) {
+        if (a.size() == 1) return extreme_of(in, a[0], false, "math.Min", loc);
         check_arity(in, a, 2, 2, "math.Min", loc);
         return number_like(std::min(arg_number(in, a[0], "math.Min", loc), arg_number(in, a[1], "math.Min", loc)), all_int(in, a));
     });
@@ -153,6 +154,7 @@ void register_math(Interpreter& in) {
     m->method("Tan", unary("math.Tan", [](double x) { return std::tan(x); }));
     m->method("ToDeg", unary("math.ToDeg", [](double x) { return x * 180.0 / kPi; }));
     m->method("ToRad", unary("math.ToRad", [](double x) { return x * kPi / 180.0; }));
+    add_advanced_math(*m);
     in.set_global("math", Value::object(m));
 }
 
@@ -375,7 +377,7 @@ void register_color(Interpreter& in) {
 
 std::string storage_scope(Interpreter& in) {
     const Module* m = in.current_module();
-    return m ? m->path : "<none>";
+    return m ? in.storage_key(m->path) : "<none>";
 }
 
 void check_storable(Interpreter& in, const Value& v, SourceLoc loc) {

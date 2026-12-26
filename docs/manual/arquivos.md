@@ -79,5 +79,6 @@ var fase = string.Split(file.Read("fases/1.txt"), NL)
 ```
 
 O caminho usa `/`, é relativo e não pode ter `..`. Só leitura: para gravar,
-use [storage](dados.md). Ao distribuir o jogo, leve os arquivos com
-[`--add`](distribuir.md#arquivos-de-texto).
+use [storage](dados.md). Ao gerar o jogo, os arquivos com o caminho inteiro
+escrito vão junto sozinhos; para os outros, veja
+[Arquivos de texto](distribuir.md#arquivos-de-texto).

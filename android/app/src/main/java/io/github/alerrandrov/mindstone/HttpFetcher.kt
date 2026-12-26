@@ -4,7 +4,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Downloads for `mindstone pkg`, called from C++ (see mindstone_jni.cpp). */
+/** Downloads for `mindstone pkg`, called from C++ (see tools_jni.cpp). */
 class HttpFetcher {
     @Throws(IOException::class)
     fun fetch(url: String): ByteArray {

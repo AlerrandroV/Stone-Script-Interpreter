@@ -199,12 +199,14 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     Interpreter::Options io;
     io.search_paths = options_.search_paths;
     io.storage_dir = options_.storage_dir;
+    io.storage_base = options_.storage_base;
     io.seed = options_.seed;
     io.files = options_.files;
     interp_ = std::make_unique<Interpreter>(*this, io);
     register_stdlib(*interp_);
     ui_ = std::make_unique<Ui>(*this);
     register_globals();
+    register_audio(*this, mixer_);
     register_web();
     ui_->register_globals();
     base_.resize(cfg_.width, cfg_.height);
@@ -255,6 +257,10 @@ void Runtime::step() {
         record_error(e);  // SPEC 11: abort this frame only
     }
     compose();
+    // An output that is about to open gets the first sound whole.
+    const bool opening = audio_output_ == AudioOutput::Waiting && !audio_started_;
+    audio_started_ = mixer_->used();
+    if (audio_output_ != AudioOutput::On && (recording_ || (audio_started_ && !opening))) drop_audio();
     keys_.end_frame();
     keyboard_.end_frame();
     typed_.clear();
@@ -263,6 +269,16 @@ void Runtime::step() {
     mouse_.buttons.end_frame();
     mouse_.wheel = 0;
     ++frame_;
+}
+
+void Runtime::drop_audio() {
+    audio_owed_ += static_cast<double>(Mixer::kRate) / cfg_.fps;
+    const std::size_t frames = static_cast<std::size_t>(audio_owed_);
+    audio_owed_ -= static_cast<double>(frames);
+    if (!recording_) recorded_.clear();
+    const std::size_t had = recorded_.size();
+    recorded_.resize(had + 2 * frames);
+    mixer_->mix(recorded_.data() + had, frames);
 }
 
 void Runtime::compose() {
@@ -280,8 +296,10 @@ void Runtime::compose() {
 }
 
 void Runtime::set_view(int columns, int rows) {
-    view_w_ = std::clamp(columns, 10, 400);
-    view_h_ = std::clamp(rows, 5, 200);
+    // The limits of config, but a stage can be a small picture.
+    const bool stage = options_.depth > 0;
+    view_w_ = std::clamp(columns, stage ? 1 : 10, 400);
+    view_h_ = std::clamp(rows, stage ? 1 : 5, 200);
 }
 
 void Runtime::mirror_input(const Runtime& host, bool focused, int ox, int oy, int cx, int cy, int cw, int ch) {
@@ -322,6 +340,20 @@ void Runtime::key_event(const std::string& name, bool down) {
     if (key.empty()) return;
     if (down) keyboard_.press(key);
     else keyboard_.release(key);
+}
+
+bool Runtime::take_copied(std::string& text) {
+    bool found = false;
+    for (auto it = requests_.begin(); it != requests_.end();) {
+        if (it->first != "copy") {
+            ++it;
+            continue;
+        }
+        text = std::move(it->second);  // the last one wins
+        found = true;
+        it = requests_.erase(it);
+    }
+    return found;
 }
 
 void Runtime::text_event(const std::string& utf8) { typed_ += utf8; }
@@ -863,7 +895,13 @@ void Runtime::register_globals() {
     sys->value("isPC", Value::boolean(!options_.mobile))
         .value("isMobile", Value::boolean(options_.mobile))
         .value("os", Value::string(os))
-        .value("fileUrl", Value::string("local"));
+        .value("fileUrl", Value::string("local"))
+        .method("Copy", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 1, 1, "sys.Copy", loc);
+            const bool can = options_.web || clipboard_;
+            if (can) requests_.emplace_back("copy", in.to_text(a[0]));
+            return Value::boolean(can);
+        });
     in.set_global("sys", Value::object(sys));
 
     auto player = std::make_shared<HostObject>("player");
@@ -939,6 +977,7 @@ void Runtime::register_globals() {
 void Runtime::register_web() {
     auto web = std::make_shared<HostObject>("web");
     web->getter("available", [this] { return Value::boolean(options_.web); })
+        .getter("language", [this] { return Value::string(web_language_); })
         .getter("path", [this] { return Value::string(web_path_); })
         .setter("path", [this](Interpreter& in, const Value& v, SourceLoc) {
             std::string p = in.to_text(v);

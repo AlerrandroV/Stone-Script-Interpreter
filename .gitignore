@@ -4,7 +4,7 @@ build*/
 android/.gradle/
 android/.kotlin/
 android/local.properties
-android/app/.cxx/
+android/*/.cxx/
 android/app/build/
 android/build/
 *.jks

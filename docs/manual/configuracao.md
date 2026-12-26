@@ -46,6 +46,7 @@ Android ainda não o implementa: lá valem `width` e `height`.
 | `sys.os` | `"Linux"`, `"macOS"`, `"Windows"`, `"Android"` ou `"Web"` |
 | `sys.isMobile`, `sys.isPC` | celular ou computador |
 | `sys.fileUrl` | sempre `"local"` |
+| `sys.Copy(texto)` | copia para a área de transferência; `false` se não há uma. No terminal, depende do programa de terminal |
 
 ## web
 
@@ -56,6 +57,7 @@ Funciona só no [navegador](web.md). Nos outros sistemas, `web.available` é
 |---|---|
 | `web.available` | `true` no navegador |
 | `web.path` | o que vem depois do `#` no endereço; atribuir muda o endereço |
+| `web.language` | o idioma do navegador, como `"pt-BR"` ou `"ru"`; `""` fora dele |
 | `web.Open(url)` | abre um link `http`, `https` ou `mailto` em outra aba |
 | `web.Copy(texto)` | copia para a área de transferência |
 

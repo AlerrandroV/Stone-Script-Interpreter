@@ -1,5 +1,6 @@
 #include "stone/interpreter.hpp"
 
+#include <sstream>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -109,6 +110,14 @@ struct Interpreter::FrameGuard {
 Interpreter::Interpreter(Host& host, Options options)
     : host_(host), options_(std::move(options)), storage_(std::make_unique<Storage>(options_.storage_dir)) {
     rng_.seed(options_.seed ? options_.seed : std::random_device{}());
+    if (!options_.files) return;
+    if (auto saves = options_.files->find(kSavesFile); saves != options_.files->end()) {
+        std::istringstream lines(saves->second);
+        for (std::string line; std::getline(lines, line);) {
+            const std::size_t tab = line.find('\t');
+            if (tab != std::string::npos) saves_[line.substr(0, tab)] = line.substr(tab + 1);
+        }
+    }
 }
 
 Interpreter::~Interpreter() {
@@ -230,6 +239,27 @@ ScriptInstance* Interpreter::current_instance() const {
     return frames_.empty() ? nullptr : frames_.back().instance;
 }
 
+std::string Interpreter::storage_key(const std::string& module_path) const {
+    if (is_bundle_path(module_path) && !saves_.empty()) {
+        const std::string rel = module_path.substr(std::string(kBundlePrefix).size());
+        if (auto it = saves_.find(rel); it != saves_.end()) return kBundlePrefix + it->second;
+        for (const auto& [script, name] : saves_) {
+            if (name == rel) return module_path + "~";  // another script has this name's data
+        }
+    }
+    if (options_.storage_base.empty() || module_path.empty() || is_bundle_path(module_path)) return module_path;
+    // Canonical on both sides: the same folder may have two names (Android's
+    // /data/data/PKG and /data/user/0/PKG).
+    std::error_code ec;
+    const fs::path base = fs::weakly_canonical(options_.storage_base, ec);
+    if (ec) return module_path;
+    const fs::path file = fs::weakly_canonical(module_path, ec);
+    if (ec) return module_path;
+    const fs::path rel = file.lexically_relative(base);
+    if (rel.empty() || rel == "." || *rel.begin() == "..") return module_path;
+    return rel.generic_string();
+}
+
 std::vector<std::string> Interpreter::global_names() const {
     std::vector<std::string> names;
     for (const auto& kv : globals_) names.push_back(kv.first);
@@ -245,6 +275,11 @@ std::vector<std::string> Interpreter::search_dirs() const {
         dirs.push_back(main_dir_);
         dirs.push_back(main_dir_ + "Stonescript/");
         dirs.push_back(main_dir_ + "packages/");
+        // The project's folder, when the main script is in a folder of it.
+        if (main_dir_ != kBundlePrefix) {
+            dirs.push_back(kBundlePrefix);
+            dirs.push_back(std::string(kBundlePrefix) + "packages/");
+        }
         return dirs;
     }
     if (const Module* cur = current_module(); cur && !cur->path.empty() && cur->path[0] != '<') {
@@ -825,14 +860,7 @@ std::vector<std::string> import_candidates(const std::string& name) {
 }
 
 std::shared_ptr<Module> Interpreter::load_bundle_module(const std::string& name, SourceLoc loc) {
-    // The same search order as on disk: the importing script's folder, the
-    // main script's folder and its Stonescript subfolder.
-    std::vector<std::string> dirs;
-    if (const Module* cur = current_module(); cur && is_bundle_path(cur->path)) dirs.push_back(bundle_dir(cur->path));
-    dirs.push_back(main_dir_);
-    dirs.push_back(main_dir_ + "Stonescript/");
-    dirs.push_back(main_dir_ + "packages/");
-
+    const std::vector<std::string> dirs = search_dirs();
     std::string key;
     const std::string* text = nullptr;
     for (const auto& dir : dirs) {

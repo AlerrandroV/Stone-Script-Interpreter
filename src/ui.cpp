@@ -528,8 +528,8 @@ void UiNode::start_stage() {
     o.web = false;
     o.depth = host.options().depth + 1;
     o.config = RuntimeConfig{};
-    o.config.width = std::clamp(w, 10, 400);
-    o.config.height = std::clamp(h, 5, 200);
+    o.config.width = std::clamp(w, 1, 400);  // smaller than a game's screen, if need be
+    o.config.height = std::clamp(h, 1, 200);
     o.config.border = false;
     o.config.title = "stage";
     auto rt = std::make_unique<Runtime>(o);

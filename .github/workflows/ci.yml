@@ -1,12 +1,11 @@
 # Builds and tests mindstone on several architectures. Every run keeps the
-# binaries as artifacts; pushing a tag such as v0.1.0 also publishes them as a
+# binaries as artifacts; release.yml publishes the ones of a new version as a
 # GitHub Release, which is where install.sh downloads them from.
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -44,12 +43,14 @@ jobs:
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
           libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev
           libudev-dev libdbus-1-dev libdecor-0-dev
+          libasound2-dev libpulse-dev
 
       - name: Configure
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_INSTALL_PREFIX=/usr/local
           -DMINDSTONE_STATIC_RUNTIME=${{ matrix.static }}
+          -DMINDSTONE_BUILD_GIT=${{ matrix.name == 'linux-x86_64' && 'ON' || 'OFF' }}
 
       - name: Build
         run: cmake --build build -j 4
@@ -160,10 +161,11 @@ jobs:
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
           libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev
           libudev-dev libdbus-1-dev libdecor-0-dev
+          libasound2-dev libpulse-dev
 
       - name: Configure
         run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DMINDSTONE_BUILD_GIT=ON
           "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
 
       - name: Build
@@ -206,6 +208,8 @@ jobs:
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node smoke.mjs ../../game.html ../../web-game.png
+          ../../build-host/mindstone build ../audio/laco.ss --name Som --runtime ../../mindstone-web.html -o ../../sound.html
+          node sound.mjs ../../sound.html
 
       - uses: actions/upload-artifact@v6
         with:
@@ -218,37 +222,3 @@ jobs:
           name: web-game-screenshot
           path: web-game.png
           if-no-files-found: warn
-
-  # Tags only: publish every package, plus SHA256SUMS, as a GitHub Release.
-  release:
-    name: publish release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [native, windows, emulated, sanitizers, web]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v6
-        with:
-          pattern: mindstone-*
-          path: dist
-          merge-multiple: true
-
-      - name: Checksums
-        working-directory: dist
-        run: |
-          sha256sum mindstone-*.tar.gz mindstone-*.zip mindstone-web.html > SHA256SUMS
-          cat SHA256SUMS
-
-      # The Android workflow may create the release first and add the APK;
-      # either way both sets of files end up in the same release.
-      - name: Create or update the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes \
-            || true
-          gh release upload "$TAG" dist/* --clobber

@@ -12,7 +12,7 @@ using namespace stone;
 namespace {
 
 std::string package() {
-    std::ifstream in(MINDSTONE_SOURCE_DIR "/registry/markdown/1.0.0/main.ss", std::ios::binary);
+    std::ifstream in(MINDSTONE_SOURCE_DIR "/registry/markdown/1.1.0/main.ss", std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
 }
 
@@ -61,5 +61,16 @@ int main() {
     CHECK_EQ(show(""), "");
     CHECK_EQ(show("```lua extra\nx = 1\n```"), "\n  x = 1\n");
     CHECK_EQ(show("```\nnunca fecha"), "\n  nunca fecha\n");
+    // Other languages: the anchors GitHub gives, searches without accents and
+    // the titles of the notes.
+    const auto says = [](const std::string& call) { 
+        return show("", "  var t = ui.AddText(md." + call + ")\n  t.h = 1\n  t.anchor = top_left\n  t.dock = top_left\n");
+    };
+    CHECK_EQ(says("Ancora(\"Ещё Циклы: ЁЖ\")"), "ещё-циклы-ёж\n");
+    CHECK_EQ(says("Ancora(\"¿Qué es un Ñandú?\")"), "qué-es-un-ñandú\n");
+    CHECK_EQ(says("Simples(\"Ещё ЦИКЛЫ\")"), "еще циклы\n");
+    CHECK_EQ(says("Simples(\"Señal PINGÜINO\")"), "senal pinguino\n");
+    CHECK_EQ(show("> [!WARNING]\n> hi", "  md.avisos = [\"TIP\", \"WARNING\", \"IMPORTANT\", \"NOTE\"]\n"), "▌ WARNING\n▌ hi\n");
+    CHECK_EQ(show("> [!TIP]\n> oi"), "▌ DICA\n▌ oi\n");
     return finish("markdown");
 }

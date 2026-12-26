@@ -41,10 +41,12 @@ quando:
 - uma função nativa, um componente ou uma opção não aparece no manual;
 - um link ou uma âncora não existe;
 - um exemplo não compila, ou um exemplo `rodar` dá erro;
-- uma página não está no sumário (`docs/manual/README.md`).
+- uma página não está no sumário (`docs/manual/README.md`);
+- uma tradução não tem as mesmas páginas, ou uma página não tem os mesmos
+  títulos, exemplos, tabelas e links.
 
-Os testes `site_*` abrem todas as páginas no site, em tela larga e de celular, e
-rodam as animações.
+Os testes `site_*` abrem todas as páginas no site, em todos os idiomas, em tela
+larga e de celular, e rodam as animações.
 
 ### Escrever uma página
 
@@ -59,6 +61,16 @@ rodam as animações.
 Um trecho que não roda sozinho, porque importa um arquivo que o leitor não
 tem, usa ` ```stonescript trecho `. Sua sintaxe ainda é conferida.
 
+### Traduções
+
+O manual é escrito em português, em `docs/manual/`, e traduzido nas pastas `en`,
+`es` e `ru`, com os mesmos nomes de arquivo. Uma mudança numa página é feita nas
+quatro. Os textos do próprio site, e as palavras dentro das animações, estão em
+`site/textos.ss`.
+
+O código dos exemplos também é traduzido, menos o que se escreve como está:
+`rodar`, `trecho` e os nomes de funções e arquivos.
+
 ### Ver o site
 
 ```sh
@@ -71,9 +83,14 @@ O site é publicado sozinho a cada push na `main`.
 
 ## Publicar uma versão
 
-Uma tag `v*` faz o CI publicar os binários e o APK num Release:
+Mude o número em `project(mindstone VERSION …)`, no `CMakeLists.txt`, e nos dois
+arquivos que ele cita. Quando a mudança chega à `main` e todos os testes passam,
+o workflow `release.yml` cria sozinho a tag e o
+[Release](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases), com os
+binários, o APK assinado e a página web.
+
+Para conferir antes, sem publicar nada:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+GH_REPO=AlerrandroV/Stone-Script-Interpreter tools/release.sh COMMIT --dry-run
 ```

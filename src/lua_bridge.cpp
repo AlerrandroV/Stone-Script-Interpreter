@@ -614,6 +614,22 @@ Value load_and_call(Interpreter& in, const std::string& code, const std::string&
 
 } // namespace
 
+bool is_empty_lua_table(const Value& value) {
+    const auto* table = value.is_object() ? dynamic_cast<const LuaRef*>(value.as_object().get()) : nullptr;
+    if (!table || table->function || !table->ctx->L) return false;
+    lua_State* L = table->ctx->L;
+    if (!lua_checkstack(L, 4)) return false;
+    const int top = lua_gettop(L);
+    table->push_self(L);
+    bool empty = !lua_getmetatable(L, -1);
+    if (empty) {
+        lua_pushnil(L);
+        empty = !lua_next(L, -2);
+    }
+    lua_settop(L, top);
+    return empty;
+}
+
 std::vector<std::string> lua_module_candidates(const std::string& name) {
     std::string path = name;
     for (char& c : path) {
@@ -624,9 +640,10 @@ std::vector<std::string> lua_module_candidates(const std::string& name) {
 
 std::vector<std::string> lua_imports(const std::string& text, bool is_lua) {
     std::vector<std::string> out;
-    const std::string key = is_lua ? "require" : "lua.Import";
+    const std::string key = is_lua ? "require" : "lua.import";
+    const std::string low = is_lua ? text : to_lower_ascii(text);  // StoneScript's names do not care about capitals
     std::size_t pos = 0;
-    while ((pos = text.find(key, pos)) != std::string::npos) {
+    while ((pos = low.find(key, pos)) != std::string::npos) {
         const std::size_t start = pos;
         std::size_t i = pos + key.size();
         pos = i;

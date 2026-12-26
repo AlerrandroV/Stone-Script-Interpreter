@@ -1,5 +1,7 @@
 # Manual do MindStone
 
+Português · [English](en/README.md) · [Español](es/README.md) · [Русский](ru/README.md)
+
 Este é o manual do `mindstone`, um interpretador livre de StoneScript com
 runtime para terminal, janela, Android e navegador. Os mesmos arquivos formam
 o [site do manual](https://alerrandrov.github.io/Stone-Script-Interpreter/),
@@ -8,12 +10,16 @@ cuja interface inteira é um programa em StoneScript.
 O `mindstone` é um projeto de fã, sem vínculo com a Martian Rex, e não inclui
 código nem arte do Stone Story RPG.
 
+**[Baixar o MindStone](instalacao.md)** para Android, Windows, macOS, Linux e
+navegador.
+
 ## Primeiros passos
 
 - [Instalação](instalacao.md)
 - [Primeiro jogo](primeiro-jogo.md)
 - [Jogos de exemplo](exemplos.md)
 - [Console](console.md)
+- [Criar jogos no celular](ide-android.md)
 
 ## A linguagem
 
@@ -35,6 +41,8 @@ código nem arte do Stone Story RPG.
 - [Mouse e toque](mouse-e-toque.md)
 - [Componentes de interface](interface.md)
 - [Animação e palcos](animacao.md)
+- [Som e música](som.md)
+- [Matemática para jogos](matematica.md)
 - [Salvar dados](dados.md)
 - [Lua](lua.md)
 

@@ -24,6 +24,8 @@ Não há bytecode: a árvore é executada direto.
 | `src/natives.cpp` | `math`, `string`, `color`, `storage`, `file` |
 | `src/runtime.cpp` | `draw`, `config`, `mouse`, `keyboard`, `touch`, `web`… |
 | `src/ui.cpp` | a `ui` |
+| `src/advanced_math.cpp` | a [matemática](matematica.md) avançada |
+| `src/audio_library.cpp` | o objeto `audio`, com `src/synth.cpp` (ondas e timbres) e `src/audio.cpp` (WAV e mixer) |
 | `src/lua_bridge.cpp` | a ponte com o Lua |
 
 Um objeto nativo é um `HostObject`: um mapa de propriedades e outro de
@@ -37,11 +39,16 @@ documentado.
 | Terminal | `src/terminal_runner.cpp`, `src/terminal_posix.cpp`, `src/terminal_windows.cpp` |
 | Janela | `src/window_runner.cpp` (SDL3) |
 | Navegador | `src/web_runner.cpp` e `web/shell.html` |
-| Android | `android/` (Kotlin, com o núcleo por JNI) |
+| Android, a tela do jogo | `android/player/` (Kotlin, com o núcleo por JNI) |
+| Android, os jogos gerados | `android/game/`: só a tela do jogo |
+| Android, a IDE | `android/app/`: projetos, editor, versões, GitHub e terminal |
 
 Cada um entrega a entrada ao `Runtime`, pede um frame e mostra a grade
 resultante. A janela e o navegador desenham com a mesma fonte bitmap, um
 recorte da GNU Unifont.
+
+O `Mixer` soma os sons e cada programa leva o resultado à saída: SDL3 no
+computador, `AudioTrack` no Android e Web Audio no navegador.
 
 ## A ui
 

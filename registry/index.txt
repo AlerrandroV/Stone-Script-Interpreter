@@ -27,3 +27,9 @@ description = Lê Markdown e monta a página com componentes da ui
 license = MIT
 author = mindstone
 file = main.ss markdown/1.0.0/main.ss 7951dadd9f6b802d237cf1946ccb615820f9db00afefaadf500f86c10acbbfd2
+
+[markdown 1.1.0]
+description = Lê Markdown e monta a página com componentes da ui
+license = MIT
+author = mindstone
+file = main.ss markdown/1.1.0/main.ss e57e535a62b517664ca333be0a039bc9a51e07979744312e9f808daffd971bbd

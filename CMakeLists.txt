@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
-project(mindstone VERSION 0.1.0 LANGUAGES CXX)
+project(mindstone VERSION 0.2.0 LANGUAGES CXX)
+
+# A new number here, on main, publishes a Release (.github/workflows/release.yml).
+# The Android app reads it from this file; these two carry their own copy.
+file(STRINGS include/stone/console.hpp version_line REGEX "kVersion = \"${PROJECT_VERSION}\"")
+file(STRINGS windows/mindstone.manifest manifest_line REGEX "name=\"mindstone\" version=\"${PROJECT_VERSION}.0\"")
+if(NOT version_line OR NOT manifest_line)
+  message(FATAL_ERROR "The version ${PROJECT_VERSION} is not in include/stone/console.hpp or in windows/mindstone.manifest")
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,7 +55,10 @@ endif()
 
 # The language and the frame-based runtime: no terminal, no readline.
 add_library(stone_core STATIC
+  src/advanced_math.cpp
   src/ast_dump.cpp
+  src/audio.cpp
+  src/audio_library.cpp
   src/bundle_format.cpp
   src/color.cpp
   src/crypto.cpp
@@ -63,6 +74,7 @@ add_library(stone_core STATIC
   src/screen.cpp
   src/source.cpp
   src/storage.cpp
+  src/synth.cpp
   src/ui.cpp
   src/value.cpp
   src/zip.cpp
@@ -70,6 +82,23 @@ add_library(stone_core STATIC
 target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(stone_core PRIVATE stone_lua)
 target_compile_options(stone_core PRIVATE ${MINDSTONE_WARNINGS})
+# math.Noise gives the same bits everywhere: no fused multiply-add (ARM, POWER,
+# RISC-V, s390x), and SSE2 instead of the x87's longer numbers on 32-bit x86.
+if(NOT MSVC)
+  set(MINDSTONE_EXACT_MATH -ffp-contract=off -Os)  # small: every game carries it
+  # Not check_cxx_source_compiles: including its module here changes how the
+  # checks of libgit2 (cmake/libgit2.cmake) compile, and they fail.
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/x86_32.cpp "#ifndef __i386__\n#error no\n#endif\nint main() { return 0; }\n")
+  try_compile(MINDSTONE_X86_32 ${CMAKE_CURRENT_BINARY_DIR}/x86_32 ${CMAKE_CURRENT_BINARY_DIR}/x86_32.cpp)
+  if(MINDSTONE_X86_32)
+    list(APPEND MINDSTONE_EXACT_MATH -msse2 -mfpmath=sse)
+  endif()
+  set_source_files_properties(src/advanced_math.cpp src/audio.cpp src/audio_library.cpp src/synth.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
+endif()
+# Four copies go in each APK: what does not run every frame is made small.
+if(ANDROID)
+  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
+endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
   target_link_libraries(stone_core PRIVATE bcrypt)  # BCryptGenRandom, for signing keys
@@ -94,14 +123,34 @@ if(EMSCRIPTEN)
   return()
 endif()
 
+# `mindstone build`: the terminal tool and the Android IDE make games with it.
+add_library(stone_build STATIC
+  src/apk.cpp
+  src/bundle.cpp
+)
+target_link_libraries(stone_build PUBLIC stone_core)
+target_compile_options(stone_build PRIVATE ${MINDSTONE_WARNINGS})
+
+# The history of a project, for the Android IDE. The terminal tool does not
+# use it (a PC has git), so it is off, and nothing is downloaded.
+option(MINDSTONE_BUILD_GIT "Build the project history on libgit2 (downloads it)" OFF)
+if(MINDSTONE_BUILD_GIT)
+  enable_language(C)
+  include(cmake/libgit2.cmake)
+  add_library(stone_git STATIC src/git.cpp src/git_remote.cpp)
+  target_include_directories(stone_git PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                       PRIVATE ${libgit2_SOURCE_DIR}/include)
+  target_link_libraries(stone_git PRIVATE libgit2package)
+  target_compile_options(stone_git PRIVATE ${MINDSTONE_WARNINGS})
+  set_target_properties(stone_git PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
+
 if(NOT MINDSTONE_BUILD_CLI)
   return()
 endif()
 
 # Terminal I/O and the interactive console.
 add_library(stone_cli STATIC
-  src/apk.cpp
-  src/bundle.cpp
   src/console.cpp
   src/fetch.cpp
   src/terminal.cpp
@@ -109,8 +158,9 @@ add_library(stone_cli STATIC
   src/terminal_windows.cpp
   src/terminal_runner.cpp
   src/window_runner.cpp
+  src/audio_sdl.cpp
 )
-target_link_libraries(stone_cli PUBLIC stone_core)
+target_link_libraries(stone_cli PUBLIC stone_build stone_core)
 target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
 
 # The window runtime: SDL3, built from source and linked statically, so the
@@ -128,7 +178,7 @@ if(MINDSTONE_WINDOW)
   set(SDL_TESTS OFF CACHE BOOL "" FORCE)
   set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
   set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
-  set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
+  set(SDL_AUDIO ON CACHE BOOL "" FORCE)
   set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
   # Offline builds: -DFETCHCONTENT_SOURCE_DIR_SDL3=/path/to/SDL
   FetchContent_Declare(SDL3
@@ -192,16 +242,60 @@ endforeach()
 add_executable(test_apk tests/test_apk.cpp)
 target_link_libraries(test_apk PRIVATE stone_cli)
 target_compile_options(test_apk PRIVATE ${MINDSTONE_WARNINGS})
-target_compile_definitions(test_apk PRIVATE MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk")
+target_compile_definitions(test_apk PRIVATE 
+  MINDSTONE_TEST_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime.apk"
+  MINDSTONE_TEST_RUNTIME_59_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime-59.apk"
+  MINDSTONE_TEST_OLD_RUNTIME_APK="${CMAKE_SOURCE_DIR}/tests/android/runtime-0.2.apk"
+  MINDSTONE_TEST_WEB_STUB="${CMAKE_SOURCE_DIR}/tests/web/stub.html"
+  MINDSTONE_TEST_PROJECT="${CMAKE_SOURCE_DIR}/tests/bundle_project")
 add_test(NAME apk COMMAND test_apk)
+
+add_executable(test_math tests/test_math.cpp)
+target_link_libraries(test_math PRIVATE stone_core)
+target_compile_options(test_math PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME math COMMAND test_math)
+
+add_executable(test_audio tests/test_audio.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(test_audio PRIVATE stone_core Threads::Threads)
+target_compile_options(test_audio PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME audio COMMAND test_audio)
+add_test(NAME audio_record
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSCRIPT=${CMAKE_SOURCE_DIR}/tests/audio/tocar.ss
+                 -DWORK=${CMAKE_BINARY_DIR}/audio_record.wav -P ${CMAKE_SOURCE_DIR}/tests/audio/record.cmake)
+add_test(NAME audio_cripta
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSCRIPT=${CMAKE_SOURCE_DIR}/examples/cripta.ss
+                 -DWORK=${CMAKE_BINARY_DIR}/audio_cripta.wav -P ${CMAKE_SOURCE_DIR}/tests/audio/exemplo.cmake)
+add_test(NAME audio_build
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/audio
+                 -DWORK=${CMAKE_BINARY_DIR}/audio_build -DEXE=${CMAKE_EXECUTABLE_SUFFIX}
+                 -P ${CMAKE_SOURCE_DIR}/tests/audio/build.cmake)
+if(MINDSTONE_WINDOW)
+  add_test(NAME audio_output
+           COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/audio
+                   -DWORK=${CMAKE_BINARY_DIR}/audio_output.raw -P ${CMAKE_SOURCE_DIR}/tests/audio/output.cmake)
+endif()
 
 add_executable(test_lua tests/test_lua.cpp)
 target_link_libraries(test_lua PRIVATE stone_core)
 target_compile_options(test_lua PRIVATE ${MINDSTONE_WARNINGS})
 add_test(NAME lua COMMAND test_lua)
 
-# The markdown package and the manual, checked against the interpreter.
-foreach(t markdown docs)
+if(MINDSTONE_BUILD_GIT)
+  find_program(GIT_PROGRAM git REQUIRED)
+  add_executable(test_git tests/test_git.cpp)
+  target_link_libraries(test_git PRIVATE stone_git)
+  target_compile_options(test_git PRIVATE ${MINDSTONE_WARNINGS})
+  add_test(NAME git COMMAND test_git)
+  # What it writes, read by git itself, and the other way around.
+  add_test(NAME git_interop COMMAND test_git --with ${GIT_PROGRAM})
+  add_executable(test_git_remote tests/test_git_remote.cpp)
+  target_link_libraries(test_git_remote PRIVATE stone_git)
+  target_compile_options(test_git_remote PRIVATE ${MINDSTONE_WARNINGS})
+  add_test(NAME git_remote COMMAND test_git_remote ${GIT_PROGRAM})
+endif()
+# The markdown package, the manual and the examples, checked against the interpreter.
+foreach(t markdown docs examples)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE stone_core)
   target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
@@ -209,8 +303,11 @@ foreach(t markdown docs)
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
 # The site, on a wide screen and on a phone, and its animations.
-add_test(NAME site_wide COMMAND test_docs 160)
-add_test(NAME site_phone COMMAND test_docs 48)
+foreach(l pt en es ru)
+  add_test(NAME site_wide_${l} COMMAND test_docs 160 ${l})
+  add_test(NAME site_phone_${l} COMMAND test_docs 48 ${l})
+endforeach()
+add_test(NAME site_languages COMMAND test_docs idiomas)
 add_test(NAME site_art_wide COMMAND test_docs arte 92)
 add_test(NAME site_art_phone COMMAND test_docs arte 36)
 
@@ -231,9 +328,9 @@ foreach(script ${SAMPLE_SCRIPTS})
 endforeach()
 
 # The examples must run without runtime errors.
-foreach(example hello snake cripta)
+foreach(example hello snake cripta ilha sons piano)
   add_test(NAME example_${example}
-           COMMAND mindstone --no-storage --seed 3 --frames 300 --press 20:down --press 60:left
+           COMMAND mindstone --no-storage --seed 3 --frames 300 --press 20:down --press 60:left --press 100:primary
                    ${CMAKE_SOURCE_DIR}/examples/${example}.ss)
 endforeach()
 
@@ -294,12 +391,14 @@ add_test(NAME bundle_web_title
 set_tests_properties(bundle_web_title PROPERTIES FIXTURES_REQUIRED bundle_web)
 
 # The window runtime, drawn without a display or GPU by SDL's dummy
-# driver and software renderer.
+# driver and software renderer. The sound goes to a dummy too: ALSA keeps its
+# settings until the end where there is no sound card, a leak to ASan
+# (audio_output tests the sound).
 if(MINDSTONE_WINDOW)
   add_test(NAME window_cripta
            COMMAND mindstone --window --no-storage --seed 3 --frames 30 --screenshot ${CMAKE_BINARY_DIR}/window_cripta.bmp
                    ${CMAKE_SOURCE_DIR}/examples/cripta.ss)
-  set_tests_properties(window_cripta PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_shot)
+  set_tests_properties(window_cripta PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_shot)
   add_test(NAME window_screenshot COMMAND ${CMAKE_COMMAND} -E sha256sum ${CMAKE_BINARY_DIR}/window_cripta.bmp)
   set_tests_properties(window_screenshot PROPERTIES FIXTURES_REQUIRED window_shot)
 endif()

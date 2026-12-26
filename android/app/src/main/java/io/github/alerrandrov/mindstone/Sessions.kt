@@ -2,9 +2,9 @@ package io.github.alerrandrov.mindstone
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.text.format.Formatter
 import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
@@ -21,32 +21,48 @@ object ConsoleSession {
     var prompt = "» "
         private set
     private var handle = 0L
+    private var project: Project? = null
 
-    fun ensure(context: Context) {
-        if (handle != 0L) return
-        val store = ScriptStore(context)
-        handle = NativeEngine.replCreate(store.dir.path, store.storageDir.path)
+    /** Another project starts the console over, since its modules are others. */
+    fun ensure(context: Context, project: Project?) {
+        if (handle != 0L) {
+            if (project?.dir == this.project?.dir) return
+            this.project = project
+            restart(context, project?.let { "console reiniciado no projeto ${it.name}" } ?: "console reiniciado, sem projeto")
+            return
+        }
+        this.project = project
+        create(context)
         transcript.append(Transcript.dim("mindstone — console StoneScript. Digite .help para ajuda.\n"))
     }
 
+    private fun create(context: Context) {
+        val store = ProjectStore.open(context)
+        val p = project
+        handle = NativeTools.replCreate(folder(store).path, (p?.saves ?: File(store.files, "storage")).path,
+            p?.dir?.path, store.globalPackages.path)
+    }
+
+    private fun folder(store: ProjectStore): File = project?.dir ?: store.root
+
+    private fun restart(context: Context, message: String) {
+        NativeTools.replDestroy(handle)
+        prompt = "» "
+        create(context)
+        transcript.append(Transcript.dim(message) + "\n")
+    }
+
     fun submit(activity: Activity, line: String) {
-        ensure(activity)
         transcript.append(Transcript.dim(prompt) + line + "\n")
-        val r = NativeEngine.replFeed(handle, line)
+        val r = NativeTools.replFeed(handle, line)
         transcript.append(r[0])
         prompt = r[3]
         when (r[1]) {
             ".clear" -> transcript.clear()
-            ".quit" -> {
-                NativeEngine.replDestroy(handle)
-                handle = 0L
-                prompt = "» "
-                transcript.append(Transcript.dim("console reiniciado\n"))
-                ensure(activity)
-            }
+            ".quit" -> restart(activity, "console reiniciado")
             ".run" -> {
-                val store = ScriptStore(activity)
-                val file = if (r[2].isEmpty()) null else File(r[2]).let { if (it.isAbsolute) it else File(store.dir, r[2]) }
+                val dir = folder(ProjectStore.open(activity))
+                val file = if (r[2].isEmpty()) null else File(r[2]).let { if (it.isAbsolute) it else File(dir, r[2]) }
                 if (file == null || !file.isFile) {
                     transcript.append(Transcript.red("arquivo não encontrado: ${r[2]}") + "\n")
                 } else {
@@ -56,10 +72,23 @@ object ConsoleSession {
         }
     }
 
+    /**
+     * The project's folder is about to be deleted, or has been renamed: what
+     * runs here must not write to a new project with the same name.
+     */
+    fun leave(project: Project) {
+        if (handle == 0L || project.dir != this.project?.dir) return
+        NativeTools.replDestroy(handle)
+        handle = 0L
+        this.project = null
+        prompt = "» "
+    }
+
     /** Forgets everything: variables, history and text. */
     fun reset() {
-        if (handle != 0L) NativeEngine.replDestroy(handle)
+        if (handle != 0L) NativeTools.replDestroy(handle)
         handle = 0L
+        project = null
         prompt = "» "
         history.clear()
         transcript.clear()
@@ -82,7 +111,7 @@ object ConsoleSession {
 }
 
 /**
- * The terminal: Android's own shell (/system/bin/sh) in the scripts folder,
+ * The terminal: Android's own shell (/system/bin/sh) in the project's folder,
  * plus the `mindstone` command. There is no pseudo-terminal, so programs see
  * pipes: line by line, without colors or full-screen programs. While a
  * command runs, typed lines go to its input. After each command the shell
@@ -94,7 +123,12 @@ object ShellSession {
     val history = mutableListOf<String>()
     var busy = false
         private set
-    private var pkgBusy = false  // a `mindstone pkg` is downloading
+    private var toolBusy = false  // a `mindstone pkg` is downloading
+    private var gitWork: GitProgress? = null
+
+    /** A `git pull` is changing files that an editor may have open. */
+    var receiving = false
+        private set
     var cwd: File? = null
         private set
     var onPromptChanged: (() -> Unit)? = null
@@ -103,20 +137,35 @@ object ShellSession {
     private var process: Process? = null
     private var writer: OutputStreamWriter? = null
     private var home: File? = null
+    private var project: Project? = null
     private val main = Handler(Looper.getMainLooper())
     private const val MARK = '\u001e'
     // The separator goes in literally, so no printf escape handling is needed.
     private const val MARKER_CMD = "printf '$MARK%s$MARK%s$MARK' \"\$?\" \"\$PWD\"\n"
 
-    fun ensure(context: Context) {
-        if (process != null) return
+    /** Coming from another project changes the folder, unless a command is running. */
+    fun ensure(context: Context, project: Project?) {
+        val changed = project?.dir != this.project?.dir
+        if (process != null) {
+            if (!changed || busy || toolBusy) return
+            this.project = project
+            val dir = shellQuote(folder(context).path)
+            busy = true
+            send("cd $dir; export MINDSTONE_PROJECT=$dir MINDSTONE_SCRIPTS=$dir\n$MARKER_CMD")
+            return
+        }
+        if (changed) cwd = null
+        this.project = project
         val app = context.applicationContext
         home = app.filesDir
         if (transcript.text.isEmpty()) {
-            transcript.append(Transcript.dim("Terminal do Android na pasta dos scripts. Digite help para os comandos do mindstone.\n"))
+            transcript.append(Transcript.dim("Terminal do Android na pasta do projeto. Digite help para os comandos do mindstone.\n"))
         }
-        start(app, cwd ?: ScriptStore(app).dir)
+        start(app, cwd ?: folder(app))
     }
+
+    private fun folder(context: Context): File =
+        project?.dir ?: ProjectStore.open(context).root.apply { mkdirs() }
 
     private fun start(context: Context, dir: File) {
         val pb = ProcessBuilder("/system/bin/sh").directory(if (dir.isDirectory) dir else context.filesDir)
@@ -125,7 +174,8 @@ object ShellSession {
             put("HOME", context.filesDir.path)
             put("TMPDIR", context.cacheDir.path)
             put("TERM", "dumb")
-            put("MINDSTONE_SCRIPTS", ScriptStore(context).dir.path)
+            put("MINDSTONE_PROJECT", folder(context).path)
+            put("MINDSTONE_SCRIPTS", folder(context).path)  // its name before projects
         }
         val p = try {
             pb.start()
@@ -198,7 +248,7 @@ object ShellSession {
     }
 
     fun prompt(): String {
-        if (pkgBusy) return "… "
+        if (toolBusy) return "… "
         if (busy) return "> "
         val dir = cwd?.path ?: "?"
         // The app's files folder is ~, under either of its names
@@ -222,9 +272,9 @@ object ShellSession {
     }
 
     fun submit(activity: Activity, line: String) {
-        ensure(activity)
-        if (pkgBusy) {
-            transcript.append(Transcript.dim("espere o mindstone pkg terminar") + "\n")
+        ensure(activity, project)
+        if (toolBusy) {
+            transcript.append(Transcript.dim("espere o comando anterior terminar") + "\n")
             return
         }
         if (busy) {
@@ -234,13 +284,14 @@ object ShellSession {
             return
         }
         transcript.append(Transcript.dim(prompt()) + line + "\n")
-        val words = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val words = splitWords(line)
         when (words.firstOrNull()) {
             null -> return
             "clear" -> { transcript.clear(); return }
             "exit" -> { restart(activity, "shell reiniciado"); return }
             "help" -> { transcript.append(HELP); return }
             "mindstone" -> { mindstone(activity, words.drop(1)); return }
+            "git" -> { git(activity, words.drop(1)); return }
         }
         lineOpen = true
         busy = true
@@ -248,22 +299,38 @@ object ShellSession {
         send(line + "\n" + MARKER_CMD)
     }
 
-    /** Closes the shell and forgets its folder, history and text. */
-    fun reset() {
+    /** See [ConsoleSession.leave]. The shell itself stays in the folder, whatever its name becomes, so it closes. */
+    fun leave(project: Project) {
+        val inside = cwd?.canonicalFile?.startsWith(project.dir.canonicalFile) == true
+        if (inside || project.dir == this.project?.dir) close()
+    }
+
+    private fun close() {
         val p = process
         process = null
         writer = null
         busy = false
-        pkgBusy = false
         lineOpen = false
         cwd = null
+        project = null
         p?.destroy()
+    }
+
+    /** Closes the shell and forgets its folder, history and text. */
+    fun reset() {
+        close()
+        toolBusy = false
         history.clear()
         transcript.clear()
     }
 
     /** Stops what is running. Without a terminal there is no Ctrl+C to send, so the shell starts over. */
     fun interrupt(activity: Activity) {
+        gitWork?.let { now ->
+            transcript.append("^C\n")
+            thread(name = "mindstone-cancel") { now.cancel() }
+            return
+        }
         if (!busy) return
         transcript.append("^C\n")
         restart(activity, "comando interrompido; o shell recomeçou em ${prompt().removeSuffix(" $ ")}")
@@ -276,7 +343,7 @@ object ShellSession {
         busy = false
         p?.destroy()
         transcript.append(Transcript.dim(message) + "\n")
-        ensure(activity)
+        ensure(activity, project)
     }
 
     private fun resolve(path: String): File {
@@ -292,21 +359,27 @@ object ShellSession {
     /** `mindstone pkg`: the package manager, run off the main thread. */
     private fun pkg(activity: Activity, args: List<String>) {
         val app = activity.applicationContext
-        val dir = cwd ?: ScriptStore(app).dir
+        val dir = cwd ?: folder(app)
         val list = args.toMutableList()
+        // Beside the projects, a package would look like one of them and no script would find it.
+        val changes = args.any { it in listOf("install", "add", "update", "upgrade") }
+        if (changes && "-g" !in args && dir.canonicalFile == ProjectStore.open(app).root.canonicalFile) {
+            transcript.append(Transcript.red("entre na pasta de um projeto (cd NOME) ou use -g, para todos os projetos") + "\n")
+            return
+        }
         // --index takes a path relative to the shell's folder, or an URL.
         val i = list.indexOf("--index")
         if (i >= 0 && i + 1 < list.size && !list[i + 1].contains("://")) list[i + 1] = resolve(list[i + 1]).path
-        pkgBusy = true
+        toolBusy = true
         onPromptChanged?.invoke()
         thread(name = "mindstone-pkg", isDaemon = true) {
             val r = try {
-                NativeEngine.pkg(list.toTypedArray(), dir.path, File(app.filesDir, "packages").path, null, HttpFetcher())
+                NativeTools.pkg(list.toTypedArray(), dir.path, File(app.filesDir, "packages").path, null, HttpFetcher())
             } catch (e: Throwable) {
                 arrayOf("1", "", "mindstone pkg: ${e.message}\n")
             }
             main.post {
-                pkgBusy = false
+                toolBusy = false
                 transcript.append(r[1])
                 if (r[2].isNotEmpty()) transcript.append(Transcript.red(r[2].trimEnd()) + "\n")
                 if (r[0] != "0") transcript.append(Transcript.dim("[saiu com ${r[0]}]") + "\n")
@@ -315,8 +388,100 @@ object ShellSession {
         }
     }
 
+    /** `mindstone build`: the same as the "Gerar jogo" screen, with what is in project.cfg. */
+    private fun build(activity: Activity, args: List<String>) {
+        fun problem(text: String) = transcript.append(Transcript.red(text) + "\n")
+        if (args.any { it != "--web" }) return problem("uso: mindstone build [--web]")
+        val app = activity.applicationContext
+        val store = ProjectStore.open(app)
+        val project = store.projectOf(cwd ?: folder(app)) ?: return problem("entre na pasta de um projeto (cd NOME)")
+        val target = if (args.isEmpty()) BuildTarget.APK else BuildTarget.WEB
+        toolBusy = true
+        onPromptChanged?.invoke()
+        thread(name = "mindstone-build", isDaemon = true) {
+            val r = try {
+                GameBuilder(app, store).build(project, target)
+            } catch (e: Throwable) {
+                BuildOutcome.Failed("Não foi possível gerar o jogo: ${e.message}")
+            }
+            val done = (r as? BuildOutcome.Done)?.file
+            val engine = done?.let { GameEngineInfo.read(it)?.describe(app) }
+            val size = done?.let { Formatter.formatShortFileSize(app, it.length()) }
+            main.post {
+                toolBusy = false
+                val problems = when (r) {
+                    is BuildOutcome.Done -> r.warnings
+                    is BuildOutcome.Failed -> r.problems
+                    BuildOutcome.MissingKey -> emptyList()
+                }
+                for (p in problems) {
+                    val line = "${p.file}:${p.line}:${p.col}: ${p.message}"
+                    if (p.warning) transcript.append(Transcript.dim("aviso: $line") + "\n") else problem(line)
+                }
+                when (r) {
+                    is BuildOutcome.Failed -> problem(r.message)
+                    BuildOutcome.MissingKey -> problem(app.getString(R.string.key_missing) + "\nEscolha em Gerar jogo, no menu do projeto.")
+                    is BuildOutcome.Done -> {
+                        transcript.append(Transcript.green("gerado: ~/builds/${project.name}/${r.file.name} · $size") + "\n")
+                        engine?.let { transcript.append(it + "\n") }
+                        transcript.append(Transcript.dim("para instalar ou compartilhar, abra Gerar jogo no menu do projeto") + "\n")
+                        if (r.newKey) transcript.append(Transcript.dim("uma chave de assinatura foi criada: salve uma cópia dela nessa tela") + "\n")
+                    }
+                }
+                onPromptChanged?.invoke()
+            }
+        }
+    }
+
+    /** `git`, for the project of the shell's folder. */
+    private fun git(activity: Activity, args: List<String>) {
+        fun problem(text: String) = transcript.append(Transcript.red(text.trimEnd()) + "\n")
+        val command = GitCommand.parse(args)
+        if (command is GitCommand.Unknown) return problem(command.message)
+        val app = activity.applicationContext
+        val store = ProjectStore.open(app)
+        val dir = cwd ?: folder(app)
+        val remotes = Remotes(store, GitHub.of(app))
+        val progress = GitProgress()
+        if (command is GitCommand.Clone) return git(progress) { command.download(remotes, progress) + "\n" }
+        val project = store.projectOf(dir) ?: return problem("entre na pasta de um projeto (cd NOME)")
+        val versions = Versions(store, project)
+        if (!versions.started) return problem("este projeto ainda não guarda versões; comece em Versões, no menu do projeto")
+        git(progress, changesFiles = command is GitCommand.Pull) {
+            command.run(versions, remotes, progress) { path ->
+                // Only the folder is followed: a link may be in the place of the file.
+                val file = resolve(path).normalize()
+                project.relative(file.parentFile ?: file)?.let { if (it.isEmpty()) file.name else "$it/${file.name}" }
+                    ?: throw ProjectException("não é um arquivo deste projeto: $path")
+            }
+        }
+    }
+
+    private fun git(progress: GitProgress, changesFiles: Boolean = false, work: () -> String) {
+        toolBusy = true
+        gitWork = progress
+        receiving = changesFiles
+        onPromptChanged?.invoke()
+        thread(name = "mindstone-git", isDaemon = true) {
+            var error: String? = null
+            val text = try {
+                work()
+            } catch (e: Throwable) {
+                error = e.message ?: e.toString()
+                ""
+            }
+            main.post {
+                toolBusy = false
+                gitWork = null
+                receiving = false
+                transcript.append(text)
+                error?.let { transcript.append(Transcript.red(it.trimEnd()) + "\n") }
+                onPromptChanged?.invoke()
+            }
+        }
+    }
+
     private fun mindstone(activity: Activity, args: List<String>) {
-        val store = ScriptStore(activity)
         fun out(s: String) = transcript.append(s + "\n")
         fun needFile(): File? {
             val path = args.getOrNull(1)
@@ -339,19 +504,23 @@ object ShellSession {
             }
             "run" -> needFile()?.let { GameActivity.runFile(activity, it) }
             "check" -> needFile()?.let { f ->
-                val diags = parseDiagnostics(NativeEngine.check(f.readText()))
+                val diags = parseDiagnostics(NativeTools.check(f.readText()))
                 if (diags.isEmpty()) out(Transcript.green("${f.name}: sem erros"))
                 diags.forEach { out(Transcript.red("${f.name}:${it.line}:${it.col}: ${it.message}")) }
             }
             "edit" -> needFile()?.let { f ->
-                if (f.parentFile?.canonicalPath == store.dir.canonicalPath) {
-                    activity.startActivity(Intent(activity, EditorActivity::class.java).putExtra(EditorActivity.EXTRA_NAME, f.name))
-                } else {
-                    out(Transcript.red("o editor abre só scripts da pasta ~/scripts; copie com: cp ${args[1]} ~/scripts/"))
+                val p = ProjectStore.open(activity).projectOf(f)
+                val rel = p?.relative(f)
+                when {
+                    p == null || rel == null ->
+                        out(Transcript.red("o editor abre só arquivos de projetos (~/projects); copie o arquivo para um deles com cp"))
+                    p.kind(rel) == Project.Kind.OTHER -> out(Transcript.red("não é um texto que o editor possa abrir: ${args[1]}"))
+                    else -> ProjectActivity.open(activity, p.name, rel)
                 }
             }
             "console" -> onSwitchToConsole?.invoke()
             "pkg" -> pkg(activity, args.drop(1))
+            "build" -> build(activity, args.drop(1))
             else -> out(Transcript.red("comando desconhecido: mindstone ${args[0]} (veja mindstone help)"))
         }
     }
@@ -360,16 +529,21 @@ object ShellSession {
         |Comandos do mindstone:
         |  mindstone run ARQUIVO     roda o script como jogo
         |  mindstone check ARQUIVO   procura erros de sintaxe
-        |  mindstone edit ARQUIVO    abre no editor (scripts da pasta ~/scripts)
+        |  mindstone edit ARQUIVO    abre no editor (textos de qualquer projeto)
         |  mindstone console         vai para o console StoneScript
         |  mindstone pkg COMANDO     pacotes: search, info, install, update, remove, list
         |                            (mindstone pkg help explica cada um)
+        |  mindstone build           gera o app Android do projeto da pasta atual
+        |  mindstone build --web     gera a página web
         |  mindstone version         mostra a versão
+        |Versões do projeto da pasta atual:
+        |${GitCommand.HELP.trimEnd().replace("\n", "\n        |")}
         |Do terminal:
         |  clear      limpa a tela
         |  exit       reinicia o shell
         |  ^C         interrompe o comando (reinicia o shell)
         |Os outros comandos vão para o shell do Android (ls, cat, cp, mv, mkdir, grep…).
-        |A pasta ~/scripts é a dos scripts do app; ${'$'}MINDSTONE_SCRIPTS aponta para ela.
+        |Os projetos ficam em ~/projects; ${'$'}MINDSTONE_PROJECT é a pasta do projeto atual.
+        |Nomes com espaço vão entre aspas: mindstone run "Meu jogo/main.ss"
         |""".trimMargin()
 }

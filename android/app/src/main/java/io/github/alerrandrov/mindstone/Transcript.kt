@@ -7,9 +7,9 @@ import android.text.SpannableStringBuilder
  * outlives the screen showing it, so leaving and coming back keeps the
  * history. Only touched on the main thread.
  */
-class Transcript(dimColor: Int = DIM) {
+class Transcript {
     val text = SpannableStringBuilder()
-    private val parser = AnsiParser(dimColor)
+    private val parser = AnsiParser()
 
     interface Listener {
         fun appended(chunk: CharSequence)
@@ -36,7 +36,6 @@ class Transcript(dimColor: Int = DIM) {
     }
 
     companion object {
-        const val DIM = 0xFF8A8AA0.toInt()
         private const val MAX_CHARS = 200_000
         fun dim(s: String) = "\u001b[2m$s\u001b[0m"
         fun red(s: String) = "\u001b[31m$s\u001b[0m"

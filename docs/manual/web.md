@@ -12,7 +12,7 @@ mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-web.html
 O `jogo.html` abre com dois cliques, sem servidor, e pode ser hospedado no
 GitHub Pages, no itch.io (tipo "HTML") ou em qualquer site.
 
-O `mindstone-web.html` vem nos Releases e nos artifacts do CI. Aberto sem jogo,
+O [mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html) está em [Instalação](instalacao.md#baixar). Aberto sem jogo,
 ele pede scripts `.ss` do disco e os roda.
 
 ## Diferenças
@@ -22,6 +22,7 @@ ele pede scripts `.ss` do disco e os roda.
 | Tela | um `<canvas>` com a mesma fonte da janela |
 | Esc | chega ao script, não fecha o jogo |
 | [storage](dados.md) | fica no IndexedDB; some se o usuário limpar os dados do site |
+| [som](som.md) | começa depois do primeiro clique, toque ou tecla |
 | `loc.Leave()` | mostra "Fim de jogo" e um botão para recomeçar |
 | `sys.os` | `"Web"` |
 | teclado do celular | abre ao tocar num [campo de texto](interface.md#listas-abas-e-campos) |
@@ -33,6 +34,7 @@ Este manual é um. As peças:
 - [`config.fit`](configuracao.md#ocupar-a-tela-toda) ajusta a grade à página;
 - [`web.path`](configuracao.md#web) dá um endereço a cada tela e faz o botão
   Voltar funcionar;
+- [`web.language`](configuracao.md#web) diz em que idioma abrir;
 - [`web.Open` e `web.Copy`](configuracao.md#web) abrem links e copiam texto;
 - a [`ui`](interface.md) faz menus, busca e rolagem;
 - o pacote [`markdown`](markdown.md) mostra os textos.

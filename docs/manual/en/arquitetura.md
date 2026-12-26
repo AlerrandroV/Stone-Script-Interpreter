@@ -1,0 +1,76 @@
+# Architecture
+
+<!-- arte: arquitetura 7 -->
+
+The project is a C++17 library, `stone_core`, with a thin program for each place
+where it runs.
+
+## From text to screen
+
+| Stage | File | Does |
+|---|---|---|
+| Logical lines | `src/source.cpp` | joins `^`, removes comments, sets `ascii` blocks apart |
+| Lexer | `src/lexer.cpp` | turns each line into tokens |
+| Parser | `src/parser.cpp` | builds the tree (`include/stone/ast.hpp`) |
+| Interpreter | `src/interpreter.cpp` | walks the tree every frame |
+| Runtime | `src/runtime.cpp` | screen, input and `config`; runs the frames |
+
+There is no bytecode: the tree is executed directly.
+
+## Native libraries
+
+| File | Contents |
+|---|---|
+| `src/natives.cpp` | `math`, `string`, `color`, `storage`, `file` |
+| `src/runtime.cpp` | `draw`, `config`, `mouse`, `keyboard`, `touch`, `web`… |
+| `src/ui.cpp` | `ui` |
+| `src/advanced_math.cpp` | the advanced [math](matematica.md) |
+| `src/audio_library.cpp` | the `audio` object, with `src/synth.cpp` (waves and timbres) and `src/audio.cpp` (WAV and mixer) |
+| `src/lua_bridge.cpp` | the bridge to Lua |
+
+A native object is a `HostObject`: a map of properties and another of functions.
+The manual's test reads these maps to know what has to be documented.
+
+## Where it runs
+
+| Program | Files |
+|---|---|
+| Terminal | `src/terminal_runner.cpp`, `src/terminal_posix.cpp`, `src/terminal_windows.cpp` |
+| Window | `src/window_runner.cpp` (SDL3) |
+| Browser | `src/web_runner.cpp` and `web/shell.html` |
+| Android, the game's screen | `android/player/` (Kotlin, with the core through JNI) |
+| Android, the games built | `android/game/`: only the game's screen |
+| Android, the IDE | `android/app/`: projects, editor, versions, GitHub and terminal |
+
+Each one hands the input to the `Runtime`, asks for a frame and shows the
+resulting grid. The window and the browser draw with the same bitmap font, a
+subset of GNU Unifont.
+
+The `Mixer` adds the sounds up, and each program takes the result to the output:
+SDL3 on a computer, `AudioTrack` on Android and Web Audio in the browser.
+
+## The ui
+
+`Ui` is a tree of nodes. In each frame:
+
+1. the input goes to the component under the pointer, and the functions given by
+   the script are called;
+2. the visible stages advance one frame;
+3. the script runs and can change the components;
+4. the tree is drawn above `draw` and below the prints.
+
+A stage is a complete `Runtime` inside another, with its storage in memory.
+
+## Packing
+
+`src/bundle.cpp` puts the scripts together in a bundle and attaches it to the
+runtime. `src/apk.cpp` assembles and signs the APK, and `src/packages.cpp` takes
+care of `mindstone pkg`.
+
+## Decisions
+
+The
+[specification](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/docs/SPEC.md)
+(in Portuguese) says, rule by rule, what comes from the game's manual and what is
+a decision of this project. When in doubt about the language, it is the
+reference.

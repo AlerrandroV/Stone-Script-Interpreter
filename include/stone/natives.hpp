@@ -21,6 +21,17 @@ void check_arity(Interpreter& in, const std::vector<Value>& args, std::size_t mi
                  const char* name, SourceLoc loc);
 double arg_number(Interpreter& in, const Value& v, const char* name, SourceLoc loc);
 std::int32_t arg_int(Interpreter& in, const Value& v, const char* name, SourceLoc loc);
+// An array, or an empty Lua table.
+const ArrayObject& arg_array(Interpreter& in, const Value& value, const char* name, SourceLoc loc);
 std::string arg_text(Interpreter& in, const Value& v);
+
+// Keeps integers as integers when every input was an integer.
+Value number_like(double d, bool keep_int);
+bool all_int(Interpreter& in, const std::vector<Value>& args);
+
+// The functions of `math` that the game does not have (SPEC 14.2).
+void add_advanced_math(HostObject& math);
+// The biggest or smallest number of an array.
+Value extreme_of(Interpreter& in, const Value& list, bool biggest, const char* name, SourceLoc loc);
 
 } // namespace stone

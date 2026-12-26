@@ -1,4 +1,5 @@
 #include "stone/terminal_runner.hpp"
+#include "stone/audio_output.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -6,6 +7,7 @@
 #include <thread>
 #include <unordered_map>
 
+#include "stone/crypto.hpp"
 #include "stone/terminal.hpp"
 
 namespace stone {
@@ -126,10 +128,12 @@ int run_in_terminal(Runtime& rt) {
     }
     Renderer renderer;
     HeldKeys held;
-    std::string title;
+    std::string title, copied;
+    rt.set_clipboard(true);
     using clock = std::chrono::steady_clock;
     const auto start = clock::now();
     auto next = start;
+    AudioOutput audio(rt);
     while (!rt.quit_requested()) {
         const double now = std::chrono::duration<double>(clock::now() - start).count();
         for (const auto& ev : term.poll()) {
@@ -168,6 +172,9 @@ int run_in_terminal(Runtime& rt) {
             rt.set_view(cols - edge, rows - edge - 1);  // the last row is the status bar
         }
         rt.step();
+        audio.update();
+        // OSC 52: the terminal puts the text in the clipboard, over ssh too.
+        if (rt.take_copied(copied)) term.write("\x1b]52;c;" + crypto::base64_encode(copied) + "\x07");
 
         const RuntimeConfig& cfg = rt.config();
         if (cfg.title != title) {

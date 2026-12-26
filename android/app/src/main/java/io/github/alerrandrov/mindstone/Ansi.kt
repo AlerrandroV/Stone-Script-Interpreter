@@ -1,10 +1,40 @@
 package io.github.alerrandrov.mindstone
 
+import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.ForegroundColorSpan
+import android.text.TextPaint
+import android.text.style.CharacterStyle
 import android.text.style.StyleSpan
+import android.text.style.UpdateAppearance
+
+/**
+ * One of the terminal's colors, looked up when drawing: text that is already
+ * there follows a change between light and dark.
+ */
+class TermColor(private val index: Int) : CharacterStyle(), UpdateAppearance {
+    override fun updateDrawState(paint: TextPaint) {
+        palette?.let { paint.color = it[index] }
+    }
+
+    companion object {
+        const val DIM = 16
+        private var palette: IntArray? = null
+        private val IDS = intArrayOf(
+            R.color.term_black, R.color.term_red, R.color.term_green, R.color.term_yellow,
+            R.color.term_blue, R.color.term_magenta, R.color.term_cyan, R.color.term_white,
+            R.color.term_bright_black, R.color.term_bright_red, R.color.term_bright_green, R.color.term_bright_yellow,
+            R.color.term_bright_blue, R.color.term_bright_magenta, R.color.term_bright_cyan, R.color.term_bright_white,
+            R.color.term_dim,
+        )
+
+        /** Takes the colors of the screen's theme. */
+        fun load(context: Context) {
+            palette = IntArray(IDS.size) { context.color(IDS[it]) }
+        }
+    }
+}
 
 /**
  * Turns text with ANSI escape codes into styled text: the 16 colors, bold
@@ -12,8 +42,8 @@ import android.text.style.StyleSpan
  * control characters are dropped. Keeps its state between calls, so a color
  * can start in one chunk of a stream and end in the next.
  */
-class AnsiParser(private val dimColor: Int) {
-    private var color: Int? = null
+class AnsiParser {
+    private var color: Int? = null  // an index of TermColor
     private var bold = false
     private var dim = false
     private var escape = StringBuilder()
@@ -24,8 +54,8 @@ class AnsiParser(private val dimColor: Int) {
         fun flush() {
             val end = out.length
             if (end > runStart) {
-                val c = color ?: if (dim) dimColor else null
-                if (c != null) out.setSpan(ForegroundColorSpan(c), runStart, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val c = color ?: if (dim) TermColor.DIM else null
+                if (c != null) out.setSpan(TermColor(c), runStart, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 if (bold) out.setSpan(StyleSpan(Typeface.BOLD), runStart, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             runStart = end
@@ -66,19 +96,10 @@ class AnsiParser(private val dimColor: Int) {
                 1 -> bold = true
                 2 -> dim = true
                 22 -> { bold = false; dim = false }
-                in 30..37 -> color = PALETTE[code - 30]
+                in 30..37 -> color = code - 30
                 39 -> color = null
-                in 90..97 -> color = PALETTE[code - 90 + 8]
+                in 90..97 -> color = code - 90 + 8
             }
         }
-    }
-
-    companion object {
-        private val PALETTE = intArrayOf(
-            0xFF6A737D.toInt(), 0xFFFF6B6B.toInt(), 0xFF7CD992.toInt(), 0xFFFFCB6B.toInt(),
-            0xFF82AAFF.toInt(), 0xFFC792EA.toInt(), 0xFF89DDFF.toInt(), 0xFFE6E6F0.toInt(),
-            0xFF8A8AA0.toInt(), 0xFFFF8A8A.toInt(), 0xFFA5F0B5.toInt(), 0xFFFFE08A.toInt(),
-            0xFFA8C4FF.toInt(), 0xFFDDB4F5.toInt(), 0xFFB0EBFF.toInt(), 0xFFFFFFFF.toInt(),
-        )
     }
 }

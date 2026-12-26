@@ -3,7 +3,7 @@
 
 namespace stone {
 
-inline constexpr const char* kVersion = "0.1.0";
+inline constexpr const char* kVersion = "0.2.0";
 
 // Interactive console (`mindstone` without a file).
 int run_console(const Runtime::Options& options);

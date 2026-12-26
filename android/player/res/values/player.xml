@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_error">Linha %1$d: %2$s</string>
+    <string name="cannot_run">Não foi possível rodar</string>
+
+    <!-- The game screen looks the same in light and dark. -->
+    <color name="game_background">#000000</color>
+    <color name="game_error">#FF6B6B</color>
+    <color name="game_accent">#89DDFF</color>
+
+    <color name="ic_launcher_background">#1E1E2E</color>
+
+    <!-- The running game: no Material, black in light and dark. -->
+    <style name="Theme.MindStone.Game" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/game_accent</item>
+        <item name="android:windowBackground">@color/game_background</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@color/game_background</item>
+        <item name="android:navigationBarColor">@color/game_background</item>
+    </style>
+</resources>

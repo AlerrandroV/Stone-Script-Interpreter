@@ -16,33 +16,44 @@ cancela o build.
 
 ## Arquivos de texto
 
-Arquivos lidos com [`file.Read`](arquivos.md#ler-arquivos-de-texto) precisam
-ser pedidos com `--add`, um por um ou a pasta inteira:
+Um arquivo citado com o caminho inteiro, como em
+[`file.Read("creditos.txt")`](arquivos.md#ler-arquivos-de-texto), vai junto
+sozinho. Se ele não existir, o build avisa.
+
+Quando o caminho é montado com o jogo rodando, como
+`file.Read("fases/" + n + ".txt")`, diga o que levar no arquivo `project.cfg`,
+na pasta do projeto:
+
+```
+add = fases, creditos.txt
+```
+
+ou na linha de comando:
 
 ```sh
 mindstone build jogo.ss --add fases --add creditos.txt
 ```
 
-O caminho é o mesmo que o script usa em `file.Read`.
+Uma pasta leva tudo o que há nela, menos arquivos ocultos. O caminho é o mesmo
+que o script usa em `file.Read`.
+
+## Sons
+
+Os WAV citados em [`audio.Load("…")`](som.md#arquivos-wav) também vão sozinhos.
 
 ## Para outro sistema
 
 Nada é compilado: o build copia um `mindstone` e anexa o jogo. Para gerar o
-jogo de outro sistema, passe o `mindstone` dele, baixado dos
-[Releases](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases) ou
-dos artifacts do CI:
+jogo de outro sistema, passe o `mindstone` dele, que se baixa em
+[Instalação](instalacao.md#baixar):
 
 | Destino | `--runtime` | Resultado |
 |---|---|---|
 | Linux | `bin/mindstone` de Linux | executável |
 | Windows | `mindstone.exe` | `.exe` |
 | macOS | `bin/mindstone` de macOS | `.app` |
-| [Android](android.md) | `mindstone-VERSÃO.apk` | `.apk` assinado |
+| [Android](android.md) | `mindstone-android.apk` | `.apk` assinado |
 | [Navegador](web.md) | `mindstone-web.html` | `.html` |
-
-> [!WARNING]
-> O Release 0.1.0 é anterior ao `build`, e os runtimes dele são recusados. Use
-> os da versão seguinte ou os artifacts do CI.
 
 ## macOS
 

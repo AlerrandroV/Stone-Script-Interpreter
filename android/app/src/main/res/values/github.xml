@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Who the app says it is at GitHub: the Client ID of its OAuth App, which is
+     public. There is no secret here, nor may there be. Empty: no GitHub. -->
+<resources>
+    <string name="github_client_id" translatable="false"></string>
+</resources>

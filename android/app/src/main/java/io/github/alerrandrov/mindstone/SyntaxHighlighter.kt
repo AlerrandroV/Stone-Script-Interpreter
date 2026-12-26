@@ -14,6 +14,11 @@ interface Highlighter {
     fun apply(text: Editable)
 }
 
+/** Text without colors, such as project.cfg. */
+object PlainHighlighter : Highlighter {
+    override fun apply(text: Editable) {}
+}
+
 class SyntaxHighlighter(private val palette: Palette) : Highlighter {
     data class Palette(
         val keyword: Int,

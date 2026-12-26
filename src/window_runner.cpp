@@ -1,4 +1,5 @@
 #include "stone/window_runner.hpp"
+#include "stone/audio_output.hpp"
 
 #ifndef MINDSTONE_HAVE_WINDOW
 
@@ -656,6 +657,7 @@ int Window::run(const WindowOptions& opts) {
     const auto start = clock::now();
     auto next = start;
     long frames = 0;
+    AudioOutput audio(rt_);
     while (!rt_.quit_requested()) {
         now_ = std::chrono::duration<double>(clock::now() - start).count();
         SDL_Event e;
@@ -671,6 +673,8 @@ int Window::run(const WindowOptions& opts) {
             rt_.set_view(out_w / (kCellW * scale) - edge, out_h / (kCellH * scale) - edge);
         }
         rt_.step();
+        audio.update();
+        if (std::string copied; rt_.take_copied(copied)) SDL_SetClipboardText(copied.c_str());
 
         const RuntimeConfig& cfg = rt_.config();
         if (!cfg.title.empty() && cfg.title != title_) {
@@ -709,6 +713,7 @@ bool window_runtime_built() {
 }
 
 int run_in_window(Runtime& rt, const WindowOptions& opts, std::string& error) {
+    rt.set_clipboard(true);
     int result;
     {
         Window w(rt);

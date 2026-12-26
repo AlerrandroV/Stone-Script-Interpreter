@@ -1,0 +1,323 @@
+package io.github.alerrandrov.mindstone
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Build
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.InputEvent
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.widget.EditText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.regex.Pattern
+
+/** The console and the terminal, in and out of a project. */
+@RunWith(AndroidJUnit4::class)
+class ToolsTest : UiTest() {
+    /** Types a line in the visible console or terminal and sends it. */
+    private fun typeLine(line: String) {
+        val input = find(By.clazz(EditText::class.java), "linha de comando")
+        input.click()
+        input.text = line
+        device.pressEnter()
+    }
+
+    private fun tab(label: String) = tap(action(label), "aba $label")
+
+    @Test
+    fun consoleEvaluatesStoneScript() {
+        launch(ToolsActivity::class.java)
+        find(By.textContains("console StoneScript"), "boas-vindas do console")
+        typeLine("var resposta = 6 * 7")
+        typeLine("resposta + 1000")
+        find(By.textContains("1042"), "valor da expressão")
+        typeLine("?resposta > 40")
+        typeLine("  >grande_demais")
+        typeLine("")
+        find(By.textContains("grande_demais"), "print dentro do bloco")
+        typeLine("NaoExiste()")
+        find(By.textContains("unknown function"), "erro no console")
+        typeLine(".lua string.rep('ab', 3) .. stone.resposta")
+        find(By.textContains("ababab42"), "Lua no console")
+        shot("16-console")
+    }
+
+    @Test
+    fun terminalRunsShellAndMindstoneCommands() {
+        open(project("P", "ola.ss" to ">`1,1,#ffff00,ola\n", "quebrado.ss" to "?a < b < c\n  x()\n"))
+        tab("Terminal")
+        find(By.textContains("Terminal do Android"), "boas-vindas do terminal")
+        typeLine("echo soma_\$((20 + 22))")
+        find(By.textContains("soma_42"), "saída do shell")
+        typeLine("ls")
+        find(By.textContains("quebrado.ss"), "ls na pasta do projeto")
+        typeLine("mindstone check ola.ss")
+        find(By.textContains("ola.ss: sem erros"), "mindstone check sem erros")
+        typeLine("mindstone check quebrado.ss")
+        find(By.textContains("quebrado.ss:1:"), "mindstone check com erro")
+        typeLine("mkdir -p sub && cd sub")
+        find(By.textContains("~/projects/P/sub $"), "cd muda o prompt")
+        shot("17-terminal")
+    }
+
+    @Test
+    fun packagesInstallFromAnIndexAndImport() {
+        // A local index, like registry/ in the repository.
+        val reg = File(context.filesDir, "registro-teste").apply { deleteRecursively() }
+        val texto = "func Repetir(s, n)\n  var r = \"\"\n  for i = 1 .. n\n    r = r + s\n  return r\n"
+        val caixa = "var texto = import texto\nfunc Topo(n)\n  return \"+\" + texto.Repetir(\"-\", n - 2) + \"+\"\n"
+        File(reg, "texto").mkdirs()
+        File(reg, "caixa").mkdirs()
+        File(reg, "texto/main.ss").writeText(texto)
+        File(reg, "caixa/main.ss").writeText(caixa)
+        fun sha(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        File(reg, "index.txt").writeText(
+            "format = 1\n[texto 1.0.0]\nfile = main.ss texto/main.ss ${sha(texto)}\n" +
+                "[caixa 1.0.0]\ndescription = Molduras\ndepends = texto\nfile = main.ss caixa/main.ss ${sha(caixa)}\n"
+        )
+        open(project("P"))
+        tab("Terminal")
+        typeLine("mindstone pkg --index ~/registro-teste/index.txt search")
+        find(By.textContains("caixa 1.0.0  Molduras"), "pkg search")
+        typeLine("mindstone pkg --index ~/registro-teste/index.txt install caixa")
+        find(By.textContains("instalado texto 1.0.0"), "pkg install com dependência")
+        typeLine("cat packages.cfg")
+        find(By.textContains("caixa@1.0.0"), "packages.cfg")
+        shot("19-pacotes")
+        tab("Console")
+        typeLine("var caixa = import caixa")
+        typeLine("caixa.Topo(8)")
+        find(By.textContains("\"+------+\""), "pacote importado no console")
+        reg.deleteRecursively()
+    }
+
+    @Test
+    fun gitInTheTerminal() {
+        GitAuthor("Ana", "ana@example.com").save(context.filesDir)
+        val p = project("P", "main.ss" to "um\n", "sub/a.ss" to "antes\n")
+        open(p)
+        tab("Terminal")
+        prompt("/P")
+        typeLine("git status")
+        find(By.textContains("comece em Versões"), "projeto sem histórico")
+        Versions(store, p).start()
+        typeLine("git status")
+        find(By.textContains("novo:    sub/a.ss"), "git status")
+        typeLine("git commit -m \"Do terminal\"")
+        find(By.textContains("salva, com 3 arquivo(s)"), "git commit")
+        typeLine("clear")
+        typeLine("git log")
+        find(By.textContains("Do terminal"), "git log")
+        typeLine("cd sub")
+        prompt("/P/sub")
+        p.file("sub/a.ss").writeText("depois\n")
+        typeLine("git diff a.ss")
+        find(By.textContains("+ depois"), "git diff")
+        assertTrue("the line of the change", device.hasObject(By.textContains("@ linha 1")))
+        shot("20-git-no-terminal")
+        typeLine("git restore a.ss")
+        find(By.textContains("sub/a.ss está como na última versão"), "git restore")
+        assertEquals("antes\n", p.read("sub/a.ss"))
+        p.createFile("sub/novo.ss", "só aqui")
+        typeLine("git restore novo.ss")
+        find(By.textContains("rm novo.ss"), "arquivo novo não é apagado")
+        assertEquals("só aqui", p.read("sub/novo.ss"))
+        typeLine("git push")
+        find(By.textContains("não está no GitHub"), "projeto só daqui")
+        typeLine("clear")
+        typeLine("git rebase")
+        find(By.textContains("só estes comandos"), "comando que não existe")
+    }
+
+    @Test
+    fun gameRunFromTheTerminalReportsToTheConsole() {
+        open(project("P", "falha.ss" to ">`1,1,#ffff00,vai falhar\nBoom()\n"))
+        tab("Terminal")
+        typeLine("mindstone run falha.ss")
+        SystemClock.sleep(1500)
+        assertTrue("the game did not open", appIsRunning())
+        device.pressBack()
+        tab("Console")
+        find(By.textContains("falha.ss terminou com"), "relatório do jogo no console")
+        find(By.textContains("Boom"), "erro do jogo no console")
+        shot("18-console-relatorio")
+    }
+
+    private fun open(p: Project?) =
+        if (p == null) launch(ToolsActivity::class.java) else launch(ToolsActivity::class.java, "project" to p.name)
+
+    private fun prompt(end: String) = find(By.textContains("$end $"), "prompt em $end")
+
+    /** On its side with the keyboard open, a phone must still show what was printed. */
+    @Test
+    fun sidewaysThereIsRoomForTheOutput() {
+        open(project("P"))
+        typeLine("\"resultado \" + 1042")
+        find(By.textContains("resultado 1042"), "saída em pé")
+        device.setOrientationLeft()
+        waitFor("tela deitada") { device.displayWidth > device.displayHeight }
+        tap(By.clazz(EditText::class.java), "linha de comando")
+        SystemClock.sleep(1000)
+        val output = find(By.textContains("resultado 1042"), "saída deitado")
+        shot("31-console-deitado")
+        assertTrue("only ${output.visibleBounds}", output.visibleBounds.height() > 40 * context.resources.displayMetrics.density)
+        // The end of it: the last thing printed, not the first.
+        val screen = frontActivity()!!
+        var more = true
+        instrumentation.runOnMainSync {
+            val panel = generateSequence(screen.currentFocus!!.parent) { it.parent }.filterIsInstance<TermPanel>().first()
+            more = panel.getChildAt(0).canScrollVertically(1)
+        }
+        assertFalse("the last line is hidden", more)
+    }
+
+    @Test
+    fun buildFromTheTerminal() {
+        val p = project("Meu jogo", "main.ss" to ">`1,1,oi\n")
+        open(p)
+        tab("Terminal")
+        prompt("/Meu jogo")
+        typeLine("mindstone build")
+        find(By.textContains("gerado: ~/builds/Meu jogo/Meu_jogo-1.0.apk"), "apk gerado")
+        find(By.textContains("Sem Lua: nenhum script usa."), "o que foi junto")
+        assertEquals(1, p.gameInfo().versionCode)
+        p.write("main.ss", "?1 < 2 < 3\n  >oi\n")
+        typeLine("mindstone build")
+        find(By.textContains("main.ss:1:"), "erro com a linha")
+        shot("32-terminal-build")
+        assertEquals(1, p.gameInfo().versionCode)
+    }
+
+    @Test
+    fun buildWebFromTheTerminal() {
+        open(project("P", "main.ss" to ">`1,1,oi\n"))
+        tab("Terminal")
+        prompt("/P")
+        typeLine("mindstone build --web")
+        find(By.textContains("gerado: ~/builds/P/P.html"), "página gerada")
+    }
+
+    @Test
+    fun buildOutsideAProjectIsExplained() {
+        open(null)
+        tab("Terminal")
+        prompt("/projects")
+        typeLine("mindstone build")
+        find(By.textContains("entre na pasta de um projeto"), "explicação")
+        typeLine("mindstone build --nada")
+        find(By.textContains("uso: mindstone build [--web]"), "uso")
+    }
+
+    @Test
+    fun terminalStartsInTheProject() {
+        val p = project("Ação 2")
+        openProject(p)
+        menu("Terminal")
+        prompt("~/projects/Ação 2")
+        typeLine("echo \"pasta:\$MINDSTONE_PROJECT\"")
+        find(By.textContains("pasta:${p.dir.path}"), "MINDSTONE_PROJECT")
+        shot("30-terminal-no-projeto")
+    }
+
+    @Test
+    fun openingAnotherProjectChangesTheFolder() {
+        open(project("A"))
+        tab("Terminal")
+        prompt("/A")
+        open(project("Bê dois"))
+        tab("Terminal")
+        prompt("/Bê dois")
+    }
+
+    @Test
+    fun aRunningCommandKeepsTheFolder() {
+        open(project("A"))
+        tab("Terminal")
+        prompt("/A")
+        typeLine("sleep 5")
+        open(project("B"))
+        tab("Terminal")
+        prompt("/A")
+    }
+
+    @Test
+    fun toolsWithoutAProjectStartInProjects() {
+        open(null)
+        tab("Terminal")
+        prompt("~/projects")
+    }
+
+    @Test
+    fun consoleImportsAProjectModule() {
+        open(project("P", "sub/conta.ss" to "func Dobro(n)\n  return n * 2\n"))
+        typeLine("var conta = import sub/conta")
+        typeLine("conta.Dobro(521)")
+        find(By.textContains("1042"), "módulo do projeto no console")
+    }
+
+    @Test
+    fun changingProjectRestartsTheConsole() {
+        open(project("A"))
+        typeLine("var segredo = 5150")
+        typeLine("segredo + 1")
+        find(By.textContains("5151"), "variável no console")
+        open(project("B"))
+        find(By.textContains("console reiniciado no projeto B"), "aviso do console")
+        typeLine(".clear")
+        typeLine("\"valor \" + segredo")
+        find(By.textContains("valor segredo"), "variável desconhecida no console")  // an unknown name is text
+        assertFalse(device.hasObject(By.textContains("5150")))
+    }
+
+    @Test
+    fun runFromTheTerminalUsesTheProjectSaves() {
+        val p = project("Ação 2", "fases/um.ss" to "storage.Set(\"x\", 1)\n>`1,1,oi\n")
+        open(p)
+        tab("Terminal")
+        prompt("Ação 2")
+        typeLine("cd ..")
+        prompt("~/projects")
+        typeLine("mindstone run \"Ação 2/fases/um.ss\"")
+        waitFor("o jogo salvou no projeto") { File(p.saves, "fases_um.ss.txt").isFile }
+    }
+
+    @Test
+    fun editOpensAFileInASubfolder() {
+        open(project("P", "sub/nota.txt" to "uma nota\n"))
+        tab("Terminal")
+        prompt("/P")
+        typeLine("mindstone edit sub/nota.txt")
+        find(By.text("nota.txt"), "aba do arquivo")
+        waitFor("texto no editor") { editor().text.contains("uma nota") }
+    }
+
+    @Test
+    fun packagesNeedAProject() {
+        open(null)
+        tab("Terminal")
+        prompt("~/projects")
+        typeLine("mindstone pkg install caixa")
+        find(By.textContains("entre na pasta de um projeto"), "explicação do pkg fora de um projeto")
+        assertFalse(File(store.root, "packages").exists())
+    }
+}

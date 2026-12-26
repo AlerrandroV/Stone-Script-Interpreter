@@ -25,6 +25,7 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     private val promptView = TextView(context)
     val input = EditText(context)
     private val keys = LinearLayout(context)
+    private val keyBar = HorizontalScrollView(context)
     private var transcript: Transcript? = null
     private var history: MutableList<String> = mutableListOf()
     private var historyIndex = 0
@@ -34,12 +35,13 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     var onCtrlKey: ((Int) -> Boolean)? = null
 
     init {
+        TermColor.load(context)
         orientation = VERTICAL
-        setBackgroundColor(context.color(R.color.background))
+        setBackgroundColor(context.themeColor(com.google.android.material.R.attr.colorSurface))
         output.apply {
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(context.color(R.color.text))
+            setTextColor(context.themeColor(com.google.android.material.R.attr.colorOnSurface))
             setTextIsSelectable(true)
             setPadding(context.dp(10), context.dp(8), context.dp(10), context.dp(8))
         }
@@ -50,7 +52,7 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
         val row = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(context.color(R.color.gutter))
+            setBackgroundColor(context.themeColor(com.google.android.material.R.attr.colorSurfaceContainerLow))
             setPadding(context.dp(10), 0, context.dp(6), 0)
         }
         promptView.apply {
@@ -60,12 +62,12 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
             maxWidth = context.resources.displayMetrics.widthPixels * 2 / 5
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(context.color(R.color.accent))
+            setTextColor(context.themeColor(androidx.appcompat.R.attr.colorPrimary))
         }
         input.apply {
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(context.color(R.color.text))
+            setTextColor(context.themeColor(com.google.android.material.R.attr.colorOnSurface))
             background = null
             setSingleLine()
             // No autocorrect or suggestions: they mangle code and commands.
@@ -98,13 +100,24 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
         row.addView(input, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(row)
 
-        keys.setBackgroundColor(context.color(R.color.bar))
-        addView(HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(keys)
-        })
+        keys.setBackgroundColor(context.themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
+        keyBar.isHorizontalScrollBarEnabled = false
+        keyBar.addView(keys)
+        addView(keyBar)
         addKey("↑") { historyStep(-1) }
         addKey("↓") { historyStep(1) }
+    }
+
+    /** On its side under a tall keyboard, the extra keys give their room to the output. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        keyBar.visibility = if (MeasureSpec.getSize(heightMeasureSpec) < context.dp(180)) GONE else VISIBLE
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    /** The keyboard opening must not cover the last lines. */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        scrollToEnd()
     }
 
     fun addKey(label: String, action: () -> Unit) {
@@ -121,7 +134,8 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     }
 
     fun unbind() {
-        transcript?.listener = null
+        // Another screen may have taken the session over already.
+        transcript?.let { if (it.listener === this) it.listener = null }
         transcript = null
     }
 

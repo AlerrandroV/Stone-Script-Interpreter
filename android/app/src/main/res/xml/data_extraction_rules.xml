@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later: see backup_rules.xml. Straight to a new phone, the key goes along. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="builds/" />
+        <exclude domain="file" path="keys/" />
+        <exclude domain="file" path="github/" />
+        <exclude domain="file" path="tmp-import/" />
+        <exclude domain="file" path="tmp-clone/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="builds/" />
+        <exclude domain="file" path="github/" />
+        <exclude domain="file" path="tmp-import/" />
+        <exclude domain="file" path="tmp-clone/" />
+    </device-transfer>
+</data-extraction-rules>

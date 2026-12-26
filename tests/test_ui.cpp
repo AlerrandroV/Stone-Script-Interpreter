@@ -236,6 +236,15 @@ void test_stage() {
     CHECK_EQ(g.row(0), "oi 1");
 }
 
+// A stage can be smaller than the smallest screen of a game (10x5).
+void test_small_stage() {
+    Game g(std::string("var c\n?loc.begin\n  c = ui.AddStage(file.Read(\"demo.ss\"))\n  c.w = 6\n  c.h = 2\n") + kCorner,
+           {{"demo.ss", ">`0,0,@screen.w@x@screen.h@\n>`0,1,down\n"}});
+    g.step(3);
+    CHECK_EQ(g.row(0), "6x2");
+    CHECK_EQ(g.row(1), "down");
+}
+
 void test_stage_errors_stay_inside() {
     Game g("var c\n?loc.begin\n  c = ui.AddStage(\"var x = 1 / 0\")\n  c.w = 30\n  c.h = 3\n" + std::string(kCorner));
     g.step(3);
@@ -285,6 +294,14 @@ void test_web() {
     CHECK_EQ(pc.var("ok"), "false");
     CHECK_EQ(pc.var("p"), "/guia");
     CHECK(pc.rt->take_requests().empty());
+    // The reader's language, for scripts with more than one.
+    const std::string lang = "var l = web.language\n?time > 0\n  l = web.language\n";
+    Game reader(lang, {}, true);
+    CHECK_EQ(reader.var("l"), "");
+    reader.rt->set_web_language("ru-RU");
+    reader.step();
+    CHECK_EQ(reader.var("l"), "ru-RU");
+    CHECK(Game("web.language = \"en\"\n").error().empty() == false);
     CHECK(Game("web.Open(\"javascript:alert(1)\")\n").error().find("only opens") != std::string::npos);
 }
 
@@ -304,9 +321,27 @@ void test_fit() {
     CHECK_EQ(rt.screen().text(), "10x200\n");
 }
 
+// sys.Copy: the clipboard of whatever runs the game, if it has one.
+void test_copy() {
+    for (const bool clipboard : {true, false}) {
+        Runtime rt(Runtime::Options{});
+        rt.set_clipboard(clipboard);
+        Diagnostics d("main.ss");
+        CHECK(rt.load_text("main.ss", "var ok = sys.Copy(\"olá \" + 1)\n>`0,0,@ok@\n", d));
+        rt.step();
+        CHECK_EQ(rt.last_error(), "");
+        std::string text;
+        CHECK_EQ(rt.take_copied(text), clipboard);
+        CHECK_EQ(text, std::string(clipboard ? "olá 1" : ""));
+        CHECK(!rt.take_copied(text));
+        CHECK(rt.screen().at(0, 0).ch == (clipboard ? U't' : U'f'));
+    }
+}
+
 } // namespace
 
 int main() {
+    test_copy();
     test_layout();
     test_centered_by_default();
     test_text_markup();
@@ -319,6 +354,7 @@ int main() {
     test_list_tabs_table();
     test_anim_canvas_style();
     test_stage();
+    test_small_stage();
     test_stage_errors_stay_inside();
     test_errors();
     test_file();

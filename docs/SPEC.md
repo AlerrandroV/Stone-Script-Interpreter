@@ -666,13 +666,14 @@ Implementada conforme o manual, com estas decisões:
 
 | Namespace | Funções | Decisões |
 |---|---|---|
-| `math` | `Abs`, `Acos`, `Asin`, `Atan`, `Atan2`, `Ceil`, `CeilToInt`, `Clamp`, `Cos`, `e`, `Exp`, `Floor`, `FloorToInt`, `Lerp`, `Log`, `Max`, `Min`, `pi`, `Pow`, `Round`, `RoundToInt`, `Sign`, `Sin`, `Sqrt`, `Tan`, `ToDeg`, `ToRad` | `Abs`, `Clamp`, `Max`, `Min` e `Sign` devolvem inteiro quando todos os argumentos são inteiros. `Round` arredonda meio para o par mais próximo (`2.5` → `2`), como o motor do jogo. [D] |
+| `math` | `Abs`, `Acos`, `Asin`, `Atan`, `Atan2`, `Ceil`, `CeilToInt`, `Clamp`, `Cos`, `e`, `Exp`, `Floor`, `FloorToInt`, `Lerp`, `Log`, `Max`, `Min`, `pi`, `Pow`, `Round`, `RoundToInt`, `Sign`, `Sin`, `Sqrt`, `Tan`, `ToDeg`, `ToRad` | `Abs`, `Clamp`, `Max`, `Min` e `Sign` devolvem inteiro quando todos os argumentos são inteiros. `Round` arredonda meio para o par mais próximo (`2.5` → `2`), como o motor do jogo. As funções que o jogo não tem estão na seção 14.2. [D] |
 | `string` | `Break`, `Capitalize`, `Equals`, `Format`, `IndexOf`, `Join`, `Size`, `Split`, `Sub`, `ToLower`, `ToUpper` | Posições e tamanhos contam glifos (code points UTF-8), não bytes. [M] `Format` aceita `{0}`, `{1}`…; especificadores como `{0:N2}` são ignorados. `ToLower`/`ToUpper`/`Capitalize` só mudam letras ASCII. [D] |
 | `int` | `Parse` | Erro se o texto não for um inteiro de 32 bits. [M] |
 | `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
-| `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo. [M] Só guarda números, texto, booleanos e `null`. [D] |
+| `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo, com o nome tirado do caminho do script. [M] No IDE Android, o caminho conta a partir da pasta do projeto: mover ou renomear o projeto não perde os dados. Só guarda números, texto, booleanos e `null`. [D] |
 | `file` | `Read`, `Exists` | Extensão do mindstone: lê arquivos de texto nas pastas do `import` (seção 10). `Read` devolve `null` se o arquivo não existe. O caminho é relativo, com `/`; absolutos, `..`, `\` e `:` são recusados. [D] |
 | global | `Type` | Ver seção 5. |
+| `audio` | `AddSynth`, `available`, `Digits`, `Frequencies`, `FromSamples`, `Load`, `Note`, `NoteHz`, `Notes`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 
 ### 14.1 Lua (`lua`) [D]
@@ -729,6 +730,143 @@ e da página web.
   `debug`) estão disponíveis.
 - `mindstone build` inclui no jogo os módulos de `lua.Import("…")` e de
   `require("…")` escritos com o nome entre aspas.
+
+### 14.2 Matemática avançada (`math`) [D]
+
+Extensão do mindstone: estas funções **não existem no Stone Story**. Um vetor
+é um array de números e uma matriz é um array de linhas. As funções devolvem
+arrays novos e nunca mudam os que receberam.
+
+| Uso | Valor |
+|---|---|
+| `math.Sinh(x)`, `Cosh`, `Tanh`, `Asinh`, `Acosh`, `Atanh` | funções hiperbólicas |
+| `math.Hypot(x, y)` | tamanho do vetor `(x, y)`: `math.Hypot(3, 4)` é `5` |
+| `math.Mod(a, b)` | resto com o sinal de `b`, igual a `a % b`: `math.Mod(-1, 10)` é `9` |
+| `math.Fract(x)` | o que passa do inteiro de baixo: `math.Fract(-0.25)` é `0.75` |
+| `math.InverseLerp(a, b, v)` | onde `v` está entre `a` e `b`: 0 em `a`, 1 em `b`. Com `a = b`, é 0 |
+| `math.Remap(v, a, b, c, d)` | leva `v` da faixa `a`–`b` para a faixa `c`–`d` |
+| `math.MoveTowards(atual, alvo, passo)` | anda até `passo` em direção ao alvo, sem passar dele. Com `passo` negativo, fica parado |
+| `math.DeltaAngle(a, b)` | o caminho mais curto do ângulo `a` ao `b`, em radianos |
+| `math.LerpAngle(a, b, t)` | como `Lerp`, pelo caminho mais curto |
+| `math.Gcd(a, b)`, `math.Lcm(a, b)` | MDC e MMC, sempre positivos |
+| `math.IsPrime(n)` | `true` se `n` é primo |
+| `math.Add(a, b)`, `math.Sub(a, b)`, `math.Scale(v, k)` | soma, subtração e multiplicação por um número |
+| `math.Dot(a, b)` | produto escalar |
+| `math.Cross(a, b)` | produto vetorial: um número em 2D, um vetor em 3D |
+| `math.Length(v)`, `math.Normalize(v)` | tamanho, e o vetor com tamanho 1. O vetor zero continua zero |
+| `math.Distance(a, b)`, `math.Distance(x1, y1, x2, y2)` | distância entre dois pontos. A segunda forma não cria arrays |
+| `math.Angle(a, b)` | ângulo entre dois vetores, de 0 a π. Com o vetor zero, é 0 |
+| `math.Rotate(v, ang)` | gira um vetor 2D. Na tela, onde `y` cresce para baixo, gira no sentido do relógio |
+| `math.Identity(n)` | matriz identidade, de 1 a 256 |
+| `math.Transpose(m)`, `math.Det(m)` | transposta e determinante |
+| `math.MatMul(a, b)` | produto de matrizes. Se `b` é um vetor, o resultado também é |
+| `math.Inverse(m)` | matriz inversa, ou `null` se não existe |
+| `math.Noise(x[, y[, z]])` | ruído suave entre -1 e 1, que é 0 nas coordenadas inteiras |
+| `math.Fractal(x, y, oitavas)` | soma de 1 a 16 ruídos cada vez mais finos, entre -1 e 1: terrenos e nuvens |
+| `math.Ease(nome, t)` | curva de animação, com `t` limitado a 0–1 |
+| `math.SmoothStep(a, b, x)` | sobe de 0 a 1 entre `a` e `b`, suave nas pontas |
+| `math.Bezier(pontos, t)` | curva que sai do primeiro ponto e chega ao último, puxada pelos do meio |
+| `math.Spline(pontos, t)` | curva que passa por todos os pontos |
+| `math.Sum(lista)` | soma; de uma lista vazia, 0 |
+| `math.Mean`, `math.Median`, `math.Variance`, `math.StdDev` | média, mediana, variância e desvio padrão da população inteira |
+| `math.Min(lista)`, `math.Max(lista)` | menor e maior número da lista |
+
+- **Inteiros:** `Mod`, `Add`, `Sub`, `Scale`, `Dot`, `Cross`, `Transpose`,
+  `MatMul`, `Det`, `Sum`, `Gcd`, `Lcm`, `Min` e `Max` devolvem inteiros quando
+  só recebem inteiros. O que não cabe em 32 bits vira número com vírgula.
+- **Ruído:** as mesmas coordenadas dão o mesmo valor em todos os sistemas, então
+  um mapa feito num celular é igual no PC. Multiplique as coordenadas por um
+  número pequeno (`math.Noise(x * 0.1, y * 0.1)`). Para outro mapa, some um
+  número a elas ou use o `z`.
+- **Curvas de `Ease`:** `linear`, e `in`, `out` ou `inOut` seguido de `Quad`,
+  `Cubic`, `Sine`, `Expo`, `Back`, `Elastic` ou `Bounce`, como `"outBounce"`.
+  Maiúsculas não importam. `Back` e `Elastic` passam um pouco de 0 ou de 1 no
+  caminho.
+- **Pontos** de `Bezier` e `Spline` são números ou vetores do mesmo tamanho.
+- **Erros** de execução: texto ou `null` numa lista, tamanhos que não combinam,
+  lista vazia, divisão por zero e curva desconhecida.
+- **Em Lua:** `stone.math.Dot({1, 2}, {3, 4})`. Uma tabela vazia vale como lista vazia.
+
+O exemplo `examples/ilha.ss` faz um mapa sem fim com `Fractal` e um título
+animado com `Ease`.
+
+### 14.3 Áudio (`audio`) [D]
+
+Extensão do mindstone: `audio` **não existe no Stone Story**. Os sons são
+feitos de números (frequências em Hz, notas ou os pontos da própria onda) ou
+lidos de arquivos WAV.
+
+```
+var tiro = audio.Frequencies([1800, 900, 380], 0.03)
+var musica = audio.Notes(["A3", "C4", 0, ["C4", "E4", "G4"]], 0.2, "lead")
+musica.loop = true
+?loc.begin
+  musica.Play()
+?key = primaryBegin
+  tiro.Play()
+```
+
+| Uso | Resultado |
+|---|---|
+| `audio.Tone(onda, hz, seg)` | som de uma onda: `square`, `triangle`, `saw`, `sine` ou `noise` |
+| `audio.Frequencies(lista, seg[, onda])` | cada número da lista toca por `seg` segundos naquela frequência; 0 é pausa. Onda padrão: `square` |
+| `audio.Digits(digitos, base, seg[, onda])` | cada dígito vira `dígito × base` Hz: `audio.Digits(314, 100, 0.1)` toca 300, 100 e 400 Hz |
+| `audio.Note(nota, seg[, timbre])` | uma nota eletrônica. A nota é um nome (`"A4"`, `"C#5"`, `"Bb3"`) ou o número MIDI (69 é o lá de 440 Hz) |
+| `audio.Notes(lista, seg[, timbre])` | melodia: cada item é uma nota, `0` para pausa, uma lista de 1 a 8 notas para acorde ou `"-"`, que prolonga o item anterior |
+| `audio.NoteHz(nota)` | a frequência da nota, para usar com `Frequencies` e `Tone` |
+| `audio.AddSynth(nome, onda, ataque, queda, sustentacao, soltura)` | cria um timbre: tempos em segundos, sustentação de 0 a 1. O nome de um timbre pronto é erro |
+| `audio.FromSamples(lista, taxa, bits)` | os números são a própria onda: 8 bits de 0 a 255, 16 de -32768 a 32767, 32 de -1 a 1. O que passa da faixa fica no limite dela. Taxa de 1000 a 192000 |
+| `audio.Load(caminho)` | um WAV do projeto: 8, 16, 24 ou 32 bits, inteiro ou ponto flutuante, mono ou estéreo |
+| `audio.volume` | volume geral, de 0 a 1 |
+| `audio.available` | `false` se não há saída de som |
+| `audio.Stop()` | para tudo |
+
+Um som tem:
+
+| Membro | Significado |
+|---|---|
+| `Play()`, `Stop()` | `Play` de novo toca por cima; `Stop` para todas as vezes em que ele está tocando |
+| `playing` | se está tocando |
+| `volume` (0 a 1), `pan` (-1 esquerda a 1 direita), `pitch` (0.1 a 10), `loop` | mudam também o que já está tocando. `pitch` 2 toca duas vezes mais rápido e uma oitava acima |
+| `length`, `rate`, `bits`, `channels` | segundos, pontos por segundo, 8/16/32, 1 ou 2 |
+| `Convert(bits[, taxa])` | um som novo, em 8, 16 ou 32 bits |
+| `Samples()` | os números da onda, na faixa de `bits`; em estéreo, esquerda e direita alternadas |
+| `Save(nome)` | grava um WAV na pasta de dados do jogo; `Load` também procura lá. O nome termina em `.wav` e não tem pastas |
+
+- **Timbres:** `chip` (padrão, som de console antigo), `lead` (duas serras
+  levemente desafinadas), `bass` (quadrada com uma oitava abaixo), `pluck`
+  (serra que abafa rápido), `pad` (entrada lenta) e `bell` (metálico). São
+  eletrônicos: nenhum imita um instrumento.
+- **Notas:** de C0 a B8 (12 a 119), com A4 em 440 Hz. `Notes` dura
+  exatamente `seg` × itens, para o `loop` não perder o ritmo.
+- **Dígitos:** `Digits` aceita inteiro ou texto; o texto mantém zeros à
+  esquerda e números longos. Um caractere que não é dígito é erro.
+- **Limites:** frequências de 0 a 22050 Hz; até 60 segundos por som gerado e
+  16 milhões de pontos por som (64 MB de memória): uns 3 minutos em estéreo
+  ou 6 em mono, a 44100 Hz. Os sons gerados têm 16 bits, 44100 Hz e um canal.
+- **Mixer:** 44100 Hz, estéreo, 32 sons ao mesmo tempo. Com os 32 ocupados,
+  sai o mais antigo que não está em `loop`; se todos estão, o novo não toca.
+  No Android, sai na taxa do próprio aparelho, com o menor atraso que ele aceita.
+- **Arquivos:** `Load` procura nas mesmas pastas do `import`, depois nos sons
+  salvos. Um caminho absoluto, com `..` ou que saia do projeto por um atalho
+  é erro. Scripts soltos, fora de um projeto, salvam separados pela pasta do script.
+- **Jogos gerados:** `mindstone build` leva os WAV citados em
+  `audio.Load("…")`, em StoneScript e em Lua, e avisa quando o caminho é
+  calculado, o arquivo falta ou fica fora do projeto.
+- **Em Lua:** `stone.audio.Tone("sine", 440, 1):Play()`.
+
+| Onde | Som |
+|---|---|
+| Android | Tem. Pausa quando o jogo sai da tela |
+| Janela e terminal no Windows, macOS e Linux | Tem, pela placa de som do sistema |
+| Web | Tem, depois do primeiro clique, toque ou tecla: regra dos navegadores |
+| Console, e o mindstone compilado sem janela | Não tem; `audio.available` é `false` |
+
+A saída só abre quando o jogo toca o primeiro som. Sem ela, tudo roda igual,
+mudo, e os sons terminam no tempo certo. `--frames N --audio ARQ` grava num
+WAV o que o jogo tocaria. O exemplo `examples/sons.ss` é uma mesa de efeitos
+e uma música nos seis timbres, e `examples/piano.ss` grava o que se toca nele
+e copia a música como código.
 
 ---
 
@@ -818,6 +956,7 @@ lidos como tecla segurada.
 | `loc.Leave()` | encerra o programa |
 | `loc.name`, `loc.id` | `config.title` |
 | `sys.os`, `sys.isPC`, `sys.isMobile` | o sistema (`"Linux"`, `"macOS"`…), `true`, `false`. No app Android: `"Android"`, `false`, `true` |
+| `sys.Copy(texto)` [D] | copia o texto para a área de transferência. Devolve `false` se quem roda o jogo não tem uma, como em `--frames`. No terminal usa a sequência OSC 52, que alguns terminais ignoram |
 | `input.x`, `input.y` | célula do ponteiro: onde o mouse está (seção 15.8) ou onde um dedo tocou por último (seção 15.7); `-1` antes do primeiro evento |
 
 Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e
@@ -977,15 +1116,18 @@ scripts, com o caminho relativo à pasta do script principal.
   as pastas `-I`. O arquivo entra no pacote com o caminho relativo à pasta
   onde foi achado (as pastas `-I` contam como a raiz), então a busca dentro
   do pacote acha o mesmo arquivo. Um nome não encontrado só gera aviso.
-- **Arquivos de texto:** `--add CAMINHO` leva um arquivo ou uma pasta, com o
-  caminho que `file.Read` usa, achado nas mesmas pastas. Arquivos ocultos
-  ficam de fora.
+- **Arquivos de texto:** os citados em `file.Read("…")` e `file.Exists("…")`
+  vão sozinhos, em StoneScript e em Lua. O build avisa quando um `file.Read`
+  cita um arquivo que falta ou calcula o caminho sem que nada tenha sido
+  pedido. `--add CAMINHO` e a linha `add = A, B` do `project.cfg` levam
+  arquivos ou pastas inteiras, com o caminho que `file.Read` usa, achado nas
+  mesmas pastas. Arquivos ocultos e atalhos para fora ficam de fora.
 - **Ao abrir:** o runtime lê o fim do próprio executável (ou, num app de
   macOS, o arquivo `Contents/Resources/game.msb`, no mesmo formato sem o
   runtime na frente). Se a assinatura estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
   dentro do pacote. O jogo aceita só opções de execução (`--frames`,
   `--press`, `--seed`, `--width`, `--height`, `--fps`, `--storage`,
-  `--no-storage`, `--window`, `--terminal`, `--screenshot`). O `storage` fica em
+  `--no-storage`, `--window`, `--terminal`, `--screenshot`, `--audio`). O `storage` fica em
   `$XDG_DATA_HOME/mindstone/games/NOME/` (ou
   `~/.local/share/mindstone/games/NOME/`); no Windows, em
   `%LOCALAPPDATA%\mindstone\games\NOME\`.
@@ -1001,11 +1143,22 @@ scripts, com o caminho relativo à pasta do script principal.
   `MacOS/Nome` (o runtime sem mudança, então a assinatura de código dele
   continua válida) e `Resources/game.msb` (o pacote).
 - **App de Android:** se o runtime é um APK (ZIP com `AndroidManifest.xml`),
-  o build gera outro APK. O runtime precisa ter a entrada
-  `assets/mindstone-runtime.txt`. O APK novo é o runtime com:
-  - `assets/game.msb`: o pacote, no mesmo formato do `.app`. O app, ao abrir,
-    vê esse arquivo e vai direto para a tela de jogo, sem o editor. O
-    `storage` fica na pasta privada do app.
+  o build gera outro APK. O APK do MindStone traz em
+  `assets/mindstone-game.apk` um app só com a tela de jogo, e é esse que vira
+  o jogo. Um APK de até a versão 0.1.0.59, sem ele mas com a entrada
+  `assets/mindstone-runtime.txt`, vira o jogo inteiro. Um jogo já gerado não
+  serve de runtime. O APK novo é esse app com:
+  - `assets/game.msb`: o pacote, no mesmo formato do `.app`. O `storage` fica
+    na pasta privada do app.
+  - `lib/ABI/libmindstone_jni.so`: um motor por processador. O app traz dois,
+    e o que tem Lua (`libmindstone_lua.so`) só entra, com o nome do outro, se
+    a palavra `lua`, em maiúsculas ou minúsculas, aparecer em algum script do
+    jogo, fora de linhas que começam com `//`.
+  - Os processadores da linha `processors` do `project.cfg` da pasta do
+    projeto: `arm64` (`arm64-v8a`), `arm` (`armeabi-v7a`) ou os dois, separados
+    por vírgula. Sem a linha, todos os do runtime.
+  - `assets/mindstone-engine.txt`: `lua = ARQUIVO:LINHA`, onde a Lua é usada
+    primeiro (vazio se não for), e `processors = arm64, arm`.
   - `AndroidManifest.xml` (XML binário) com textos novos no fim da tabela de
     textos: o `package` (padrão `io.github.mindstone.game.NOME`, o nome em
     minúsculas, sem acentos, com `_` no lugar do resto), o `android:label` do
@@ -1135,11 +1288,13 @@ A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
   `[link=destino]` e `[raw=N]` (os N caracteres seguintes são literais).
 - **Toque:** arrastar mais que uma célula rola em vez de clicar.
 - **Foco:** um campo ou palco clicado recebe o teclado; Esc o solta. `keyboard`
-  e `key` do script de fora continuam recebendo tudo: use `ui.typing`.
+  e `key` do script de fora continuam recebendo tudo: use `ui.typing`. Num
+  celular, o foco num campo abre o teclado da tela.
 - **Palcos:** `ui.AddStage(código)` roda outro script num runtime próprio, com
   `storage` em memória e as mesmas pastas de `import` e `file`. Ele começa
-  quando aparece pela primeira vez e só anda enquanto está visível. No máximo
-  3 níveis.
+  quando aparece pela primeira vez e só anda enquanto está visível. A tela dele
+  tem o tamanho do palco, mesmo menor que o mínimo de `config` (10 × 5). No
+  máximo 3 níveis.
 
 ### 15.14 Página (`web`) [D]
 
@@ -1147,6 +1302,8 @@ A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
   `false`.
 - `web.path` é o que vem depois do `#` no endereço. Atribuir cria uma entrada no
   histórico; Voltar e Avançar mudam o valor.
+- `web.language` é o idioma do navegador (`navigator.language`), como `"pt-BR"`;
+  fora dele, `""`.
 - `web.Open(url)` abre outra aba. Só `http`, `https` e `mailto`; o resto é erro
   de execução.
 - `web.Copy(texto)` copia para a área de transferência.
@@ -1165,6 +1322,8 @@ A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
 | Jogos empacotados (seção 15.9) | Implementado (Linux, macOS com `.app`, Windows, Android com APK assinado, web) |
 | Janela (seção 15.10) | Implementado com SDL3 (Linux, macOS, Windows) |
 | Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
+| Matemática avançada (seção 14.2) | Implementado (terminal, janela, Android e web) |
+| Áudio (seção 14.3) | Implementado (terminal, janela, Android e web) |
 | Lua embutido (seção 14.1) | Implementado (terminal, janela, Android e web) |
 | Pacotes (seção 15.12) | Implementado (`mindstone pkg` no PC e no terminal do app Android) |
 | `ui` (seção 15.13) | Implementada, com componentes a mais |

@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <memory>
 #include <ostream>
 #include <unordered_map>
@@ -6,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "stone/audio.hpp"
 #include "stone/color.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/screen.hpp"
@@ -124,6 +126,7 @@ public:
         RuntimeConfig config;
         std::vector<std::string> search_paths;
         std::string storage_dir;
+        std::string storage_base;  // see Interpreter::Options::storage_base
         std::uint32_t seed = 0;
         bool console = false;  // prints go to console_out instead of the screen
         std::ostream* console_out = nullptr;  // nullptr: stdout
@@ -176,6 +179,17 @@ public:
     void mouse_button(const std::string& button, bool down);
     void mouse_wheel(int delta);  // positive: rolled up, away from the user
 
+    // Sound (SPEC 14.3). The host plays what mixer() mixes. Until it says On,
+    // each step drops one frame's worth, so sounds end at their time even
+    // without a sound card. Waiting: there will be an output (`audio.available`).
+    enum class AudioOutput { None, Waiting, On };
+    void set_audio_output(AudioOutput output) { audio_output_ = output; }
+    AudioOutput audio_output() const { return audio_output_; }
+    Mixer& mixer() { return *mixer_; }
+    // Keeps what each step drops, for `--audio FILE`.
+    void record_audio() { recording_ = true; }
+    const std::vector<std::int16_t>& recorded_audio() const { return recorded_; }
+
     // Input state of the current frame, for the ui.
     const Options& options() const { return options_; }
     const ButtonSet& keyboard() const { return keyboard_; }
@@ -195,6 +209,11 @@ public:
     // script asks for is taken after each frame: {"open", url}, {"copy",
     // text} or {"path", path}.
     void set_web_path(const std::string& path) { web_path_ = path; }
+    // web.language: what the browser tells about the reader, as "pt-BR".
+    void set_web_language(const std::string& tag) { web_language_ = tag; }
+    // The host can put text in the clipboard: it asks for it after each step.
+    void set_clipboard(bool available) { clipboard_ = available; }
+    bool take_copied(std::string& text);  // false if sys.Copy was not called
     std::vector<std::pair<std::string, std::string>> take_requests() { return std::exchange(requests_, {}); }
 
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
@@ -209,6 +228,11 @@ private:
 
     Options options_;
     RuntimeConfig cfg_;
+    std::shared_ptr<Mixer> mixer_ = std::make_shared<Mixer>();
+    std::atomic<AudioOutput> audio_output_{AudioOutput::None};  // the output's thread sets it if it fails
+    bool recording_ = false, audio_started_ = false;
+    std::vector<std::int16_t> recorded_;
+    double audio_owed_ = 0;  // part of a sample left from the last step
     std::unique_ptr<Interpreter> interp_;
     std::shared_ptr<ScriptInstance> main_;
     Screen base_, final_;
@@ -229,11 +253,17 @@ private:
     std::unique_ptr<Ui> ui_;
     int view_w_ = 0, view_h_ = 0;
     std::string web_path_;
+    std::string web_language_;
     std::vector<std::pair<std::string, std::string>> requests_;
+    bool clipboard_ = false;
 
     void register_globals();
+    void drop_audio();
     void register_web();
     void compose();
 };
+
+// The `audio` global (src/audio_library.cpp).
+void register_audio(Runtime& rt, const std::shared_ptr<Mixer>& mixer);
 
 } // namespace stone

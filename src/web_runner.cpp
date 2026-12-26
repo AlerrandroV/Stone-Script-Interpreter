@@ -72,6 +72,7 @@ public:
     int grid_w = 0, grid_h = 0, border = 0;
     double now = 0;
     std::string web_path;
+    std::string web_language;
     int view_w = 0, view_h = 0;
 
     // Room on the page, in cells, border included.
@@ -94,7 +95,9 @@ public:
         try {
             rt = std::make_unique<Runtime>(o);
             rt->keys().set_precise(true);
+            rt->set_audio_output(Runtime::AudioOutput::Waiting);
             rt->set_web_path(web_path);
+            rt->set_web_language(web_language);
             if (view_w > 0) set_view(view_w, view_h);
             Diagnostics diags(main);
             if (!rt->load_text(Interpreter::kBundlePrefix + main, files.at(main), diags)) {
@@ -304,7 +307,9 @@ using stone::game;
 // Called from the page (web/shell.html). Strings are UTF-8.
 extern "C" {
 
-EMSCRIPTEN_KEEPALIVE void ms_add_file(const char* name, const char* text) { game.files[name] = text; }
+EMSCRIPTEN_KEEPALIVE void ms_add_file(const char* name, const unsigned char* data, int size) {
+    game.files[name].assign(reinterpret_cast<const char*>(data), static_cast<std::size_t>(size));
+}
 
 // The bytes of a game made with `mindstone build` (the bundle and trailer).
 // Returns its name, or "" (see ms_errors).
@@ -384,6 +389,9 @@ EMSCRIPTEN_KEEPALIVE void ms_set_path(const char* path) {
     if (game.rt) game.rt->set_web_path(path);
 }
 
+// The language of the browser, before ms_start.
+EMSCRIPTEN_KEEPALIVE void ms_set_language(const char* tag) { game.web_language = tag; }
+
 // What is under the pointer: 0 nothing, 1 something to click, 2 a text field.
 EMSCRIPTEN_KEEPALIVE int ms_target(double px, double py) {
     int x, y;
@@ -410,6 +418,19 @@ EMSCRIPTEN_KEEPALIVE void ms_mouse_move(double px, double py) {
 EMSCRIPTEN_KEEPALIVE void ms_mouse_button(const char* button, int down) { game.rt->mouse_button(button, down != 0); }
 EMSCRIPTEN_KEEPALIVE void ms_mouse_wheel(int delta) { game.rt->mouse_wheel(delta); }
 EMSCRIPTEN_KEEPALIVE void ms_release_all() { game.release_all(); }
+
+// Sound (SPEC 14.3): once something has played, the page opens the output and
+// takes `frames` stereo frames at a time, up to 1024. Outputs: see
+// Runtime::AudioOutput.
+EMSCRIPTEN_KEEPALIVE int ms_audio_used() { return game.rt->mixer().used() ? 1 : 0; }
+EMSCRIPTEN_KEEPALIVE void ms_audio_output(int output) {
+    game.rt->set_audio_output(static_cast<stone::Runtime::AudioOutput>(output));
+}
+EMSCRIPTEN_KEEPALIVE const std::int16_t* ms_mix(int frames) {
+    static std::int16_t piece[2 * 1024];
+    game.rt->mixer().mix(piece, static_cast<std::size_t>(std::clamp(frames, 0, 1024)));
+    return piece;
+}
 
 // Found by `mindstone build` in the page; read here so it stays.
 EMSCRIPTEN_KEEPALIVE const char* ms_runtime_tag() { return "mindstone-web-runtime-v1"; }

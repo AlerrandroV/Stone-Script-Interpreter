@@ -4,29 +4,24 @@
 
 ## O app MindStone
 
-O app tem lista de scripts, editor com cores e verificação de erros, console,
-terminal e tela de jogo. Funciona no Android 7.0 ou mais novo.
+O app cria jogos inteiros no celular: projetos, editor, versões, GitHub e o
+próprio APK. Veja [Criar jogos no celular](ide-android.md). Funciona no Android
+7.0 ou mais novo.
 
 O jogo é controlado por teclado físico, controle, mouse ou
 [toque](mouse-e-toque.md#toque). O app não desenha botões: cada script decide
 o que o toque faz. `config.orientation` escolhe entre retrato e paisagem.
 
-No terminal do app:
+Tocar num [campo de texto](interface.md#listas-abas-e-campos) da `ui` abre o
+teclado do celular, e o jogo encolhe para caber acima dele. Voltar fecha o
+teclado; de novo, sai do jogo.
 
-| Comando | Faz |
-|---|---|
-| `mindstone run ARQUIVO` | roda o script |
-| `mindstone check ARQUIVO` | procura erros |
-| `mindstone edit ARQUIVO` | abre no editor |
-| `mindstone console` | vai para o console |
-| `mindstone pkg …` | instala [pacotes](pacotes.md) |
+## Gerar um APK no computador
 
-## Gerar um APK do seu jogo
-
-No computador, com o APK do MindStone como base:
+Pelo celular, use [Gerar jogo](ide-android.md#gerar-o-jogo). No computador, com o APK do MindStone como base:
 
 ```sh
-mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-VERSÃO.apk
+mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-android.apk
 adb install jogo.apk
 ```
 
@@ -55,6 +50,7 @@ mindstone build jogo.ss --runtime mindstone.apk --key chave.pem
   outro app.
 - `--version-code N` precisa ser maior a cada atualização.
 - `--version-name 1.2` é a versão que o usuário vê.
+- `--icon icone.png` é o ícone, um PNG quadrado.
 
 A Play Store exige o formato AAB, que o `mindstone` não gera.
 

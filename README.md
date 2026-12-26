@@ -12,7 +12,28 @@ escrita a partir do manual público da linguagem.
 
 **Manual completo:** <https://alerrandrov.github.io/Stone-Script-Interpreter/>,
 um site cuja interface inteira é um programa em StoneScript. Os textos estão em
-[`docs/manual/`](docs/manual/README.md) e também se leem no GitHub.
+[`docs/manual/`](docs/manual/README.md) e também se leem no GitHub, em
+português, [inglês](docs/manual/en/README.md),
+[espanhol](docs/manual/es/README.md) e [russo](docs/manual/ru/README.md).
+
+## Baixar
+
+**[Baixar o app para Android (APK)](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk)**: editor, console,
+terminal, versões e GitHub para fazer jogos inteiros no celular.
+
+| Sistema | Arquivo |
+|---|---|
+| Android 7 ou mais novo | [mindstone-android.apk](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk) |
+| Windows 10, 11 | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-x86_64.zip) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-arm64.zip) |
+| macOS | [Apple Silicon](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-arm64.tar.gz) · [Intel](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-x86_64.tar.gz) |
+| Linux | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-x86_64.tar.gz) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-arm64.tar.gz) · [armv7](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-armv7.tar.gz) · [i386](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-i386.tar.gz) · [riscv64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-riscv64.tar.gz) · [ppc64le](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-ppc64le.tar.gz) · [s390x](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-s390x.tar.gz) |
+| Navegador | [mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html) |
+
+São os arquivos da última versão. As anteriores e o `SHA256SUMS` estão nos
+[Releases](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases). Cada
+passo está no [manual](docs/manual/instalacao.md)
+([English](docs/manual/en/instalacao.md), [Español](docs/manual/es/instalacao.md),
+[Русский](docs/manual/ru/instalacao.md)).
 
 ## Instalação
 
@@ -63,20 +84,15 @@ Os binários de Linux precisam da glibc 2.35 ou mais nova (Ubuntu 22.04,
 Debian 12, Fedora 36 e posteriores; riscv64 e s390x precisam da glibc 2.41,
 como no Debian 13) e da readline. A biblioteca C++ já vem embutida.
 
-Quando uma tag `v*` é enviada, o CI publica os binários, um `SHA256SUMS` e,
-se a chave Android estiver configurada, o APK assinado, como um Release do
-GitHub. É de lá que o `install.sh` baixa. Para publicar uma versão:
-
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
+Quando a versão no `CMakeLists.txt` muda na `main` e todos os testes passam, o
+workflow `release.yml` publica um Release com os binários, o APK assinado, a
+página web e um `SHA256SUMS`. É de lá que o `install.sh` baixa.
 
 ### Windows
 
 O `install.sh` é só para Linux e macOS. No Windows, baixe o
-`mindstone-windows-x86_64.zip` (ou `-arm64`) do último Release ou dos
-artifacts do CI e extraia onde quiser. O `mindstone.exe` fica em `bin\` e
+`mindstone-windows-x86_64.zip` (ou `-arm64`) do último Release
+e extraia onde quiser. O `mindstone.exe` fica em `bin\` e
 não precisa de mais nada instalado. Rode no Windows Terminal ou no console
 do Windows (Windows 10 ou mais novo):
 
@@ -109,8 +125,10 @@ ctest --test-dir build
 ```sh
 ./build/mindstone                     # abre o console
 ./build/mindstone examples/snake.ss   # roda um jogo no terminal (Esc sai)
-./build/mindstone examples/cripta.ss  # tiro em primeira pessoa (terminal 120x37)
+./build/mindstone examples/cripta.ss  # tiro em primeira pessoa, com som (terminal 120x37)
 ./build/mindstone --window examples/cripta.ss  # o mesmo jogo numa janela
+./build/mindstone examples/ilha.ss    # mapa sem fim, com as funções de math da SPEC 14.2
+./build/mindstone examples/sons.ss    # efeitos e música feitos de números (audio, SPEC 14.3)
 ./build/mindstone --check jogo.ss     # só verifica a sintaxe
 ./build/mindstone --help              # todas as opções
 ```
@@ -257,9 +275,6 @@ CI):
 ./build/mindstone build jogo.ss --runtime mindstone-macos-arm64/bin/mindstone -o jogo-mac
 ```
 
-Os runtimes do Release 0.1.0 são anteriores ao build e são recusados; use os
-da próxima versão ou dos artifacts do CI.
-
 O app de macOS não é assinado com um Developer ID. Se o macOS recusar um app
 baixado da internet, abra com o botão direito → Abrir, ou rode
 `xattr -dr com.apple.quarantine Nome.app`. Para distribuir sem esse aviso,
@@ -287,7 +302,7 @@ servidor: abre com dois cliques, e serve para mandar a alguém ou hospedar
   num site `https`, abra no Safari e use Compartilhar → **Adicionar à Tela
   de Início**: o jogo ganha ícone e abre em tela cheia, como um app.
 - Aberto sem jogo, o `mindstone-web.html` pede um script `.ss` do disco e o
-  roda (para jogos com `import`, abra todos os arquivos juntos).
+  roda (para jogos com `import` ou sons, abra todos os arquivos juntos).
 
 Para compilar o runtime web, instale o [Emscripten](https://emscripten.org)
 e rode `emcmake cmake -S . -B build-web && cmake --build build-web`; sai
@@ -295,14 +310,15 @@ e rode `emcmake cmake -S . -B build-web && cmake --build build-web`; sai
 
 ### Android
 
-Com o APK do app MindStone (`mindstone-VERSÃO.apk`, do Release ou dos
+Com o APK do app MindStone (`mindstone-android.apk`, do Release ou dos
 artifacts do CI) como runtime, o build gera um **app Android** só com o jogo:
 abre direto em tela cheia, com o nome do jogo embaixo do ícone, e instala ao
 lado do MindStone e de outros jogos. Não precisa do SDK do Android nem de
-Java: o `mindstone` mesmo monta e assina o APK.
+Java: o `mindstone` mesmo monta e assina o APK. No celular, o próprio app faz
+isso em **Gerar jogo** (veja [`android/README.md`](android/README.md#gerar-jogo)).
 
 ```sh
-./build/mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-0.2.0.apk
+./build/mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-android.apk
 # gera jogo.apk; instale com adb install jogo.apk ou copie para o celular
 ```
 
@@ -314,9 +330,18 @@ Java: o `mindstone` mesmo monta e assina o APK.
   `openssl pkcs12 -in chave.p12 -nodes -out chave.pem` (de um `.jks`, antes
   `keytool -importkeystore -srckeystore chave.jks -destkeystore chave.p12
   -deststoretype PKCS12`). Só chaves RSA.
+- **Tamanho:** o jogo leva só o que usa. O Cripta fica com 0,8 MB, e Lua, que
+  só entra se algum script usar, custa mais 0,3 MB. Uma linha
+  `processors = arm64` num `project.cfg` ao lado do script tira o motor dos
+  celulares de 32 bits e deixa o jogo com metade do tamanho. Com um APK do
+  MindStone de até a versão 0.1.0.59, o jogo sai como antes, com quase 10 MB.
 - **Identificador:** o pacote do app é `io.github.mindstone.game.NOME`
   (`--package com.seunome.jogo` para escolher). Mudar o pacote ou a chave
   cria outro app.
+- **Ícone:** `--icon imagem.png`, um PNG quadrado (432x432 basta). Sem ele, fica
+  o do MindStone.
+- **Permissões:** o jogo não pede nenhuma, nem a de internet que o MindStone usa
+  para os pacotes.
 - **Versão:** a do runtime, ou `--version-code N --version-name 1.2`. Cada
   atualização precisa de um `--version-code` maior ou igual ao anterior.
 
@@ -333,7 +358,8 @@ que o SDL usa:
 ```sh
 sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
   libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
-  libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libdecor-0-dev
+  libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libdecor-0-dev \
+  libasound2-dev libpulse-dev
 ```
 
 O binário não depende dessas bibliotecas para rodar: o SDL as carrega só
@@ -343,10 +369,10 @@ OFL 1.1, veja [`third_party/unifont`](third_party/unifont/README.md)).
 
 ## App para Android
 
-A pasta [`android/`](android/README.md) tem o app MindStone: editor com cores
-de sintaxe e verificação de erros, lista de scripts, console StoneScript,
-terminal com os comandos `mindstone run/check/edit` e tela de jogo controlada
-por teclado físico, controle (como o DualShock 4) ou toque. Ele usa o mesmo
+A pasta [`android/`](android/README.md) tem o app MindStone: projetos com pastas,
+abas, histórico de versões com git, envio ao GitHub e exportação em `.zip`, editor com cores de sintaxe e verificação de erros, console StoneScript,
+terminal com os comandos `mindstone run/check/edit/build`, geração do jogo como
+app Android ou página web e tela de jogo controlada por teclado físico, controle (como o DualShock 4) ou toque. Ele usa o mesmo
 núcleo C++ do `mindstone`, e os scripts podem ler teclas, botões e dedos
 diretamente com `keyboard`, `gamepad` e `touch`, uma extensão da linguagem.
 

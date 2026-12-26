@@ -1,12 +1,13 @@
 // O site do manual do MindStone. A interface inteira é este script: o menu,
 // a busca, a página e os exemplos são componentes da ui, e o texto vem dos
-// arquivos docs/manual/*.md. Como rodar e publicar: site/README.md
+// arquivos docs/manual/*.md, em quatro idiomas. Como rodar e publicar: site/README.md
 config.background = #0b0b12
 config.border = false
 config.fit = true
 config.fps = 30
 
 var md = import markdown
+var txt = import textos
 
 var REPO = "https://github.com/AlerrandroV/Stone-Script-Interpreter"
 var AMARELO = #ffd75f
@@ -26,6 +27,7 @@ var secoes = []
 var paginas = []
 
 var pagina = ""        // "" é a capa
+var idioma = -1        // a posição em txt.IDIOMAS
 var caminho = null     // o último web.path que este script tratou
 var rolagem            // a área da página
 var menu = null        // o menu, quando aparece
@@ -39,6 +41,7 @@ var altura_tela = 0
 var ancora_pedida = ""
 var chegada = 0        // frame em que a página abriu, para a transição
 var recado = ""
+var idiomas = null     // a lista de idiomas, quando aberta
 var posicao = 0
 var secao = ["", 0]
 var jogos = []         // palcos que só andam com o teclado, ou depois de um toque
@@ -55,9 +58,40 @@ var achados = []
 
 // ---------------------------------------------------------------- sumário
 
+// A pasta do idioma no manual e no endereço: "" em português, ou "en/".
+func Pasta()
+  ?idioma <= 0
+    return ""
+  return txt.IDIOMAS[idioma][0] + "/"
+
+// O idioma de quem abre um endereço sem idioma: o que a pessoa escolheu antes
+// ou o do navegador. Sem tradução para ele, inglês.
+func IdiomaPreferido()
+  var codigo = storage.Get("idioma", "")
+  ?string.Size(codigo) = 0
+    codigo = web.language
+  ?string.Size(codigo) = 0
+    return 0
+  var i = txt.DoCodigo(codigo)
+  ?i < 0
+    return 1
+  return i
+
+func UsarIdioma(i)
+  idioma = i
+  txt.idioma = i
+  md.avisos = txt.AVISOS[i]
+  rolagem = null
+  indice = []
+  a_indexar = 0
+  achados = []
+  LerSumario()
+
 func LerSumario()
   var atual = null
-  for b : md.Ler(file.Read("manual/README.md"))
+  secoes = []
+  paginas = []
+  for b : md.Ler(file.Read("manual/" + Pasta() + "README.md"))
     ?b[0] = "titulo" & b[1] = 2
       atual = [md.SemMarcas(b[2]), []]
       secoes.Add(atual)
@@ -87,17 +121,27 @@ func Avisar(texto)
 
 // Vai para uma página (e uma seção dela) e muda o endereço do navegador.
 func Ir(nome, ancora)
-  var novo = "/" + nome
+  var novo = "/" + Pasta() + nome
   ?string.Size(ancora) > 0
     novo = novo + "/" + ancora
   menu_aberto = false
   web.path = novo
   Abrir(novo)
 
-// Mostra a página de um endereço como "/loops/for-com-intervalo".
+// Mostra a página de um endereço como "/lacos/contar" ou "/en/lacos/counting".
 func Abrir(endereco)
   caminho = endereco
   var partes = string.Split(endereco, "/", true)
+  var lingua = -1
+  ?partes.Count() > 0
+    ?string.Size(partes[0]) = 2
+      lingua = txt.DoCodigo(partes[0])
+  ?lingua >= 0
+    partes.RemoveAt(0)
+  :
+    lingua = IdiomaPreferido()
+  ?lingua ! idioma
+    UsarIdioma(lingua)
   var nome = ""
   ancora_pedida = ""
   ?partes.Count() > 0
@@ -116,7 +160,7 @@ func Abrir(endereco)
 func RolarAte(ancora)
   var y = md.Posicao(ancora)
   ?y < 0
-    Avisar("Essa seção não existe mais nesta página.")
+    Avisar(txt.T("secao_sumiu"))
     return
   // A folha começa na linha 1, e o corpo dela na 2.
   rolagem.scrollY = y + 2
@@ -146,7 +190,7 @@ func Clicou(texto, destino)
 
 func Externo(url)
   ?!web.Open(url)
-    Avisar("Abra no navegador: " + url)
+    Avisar(txt.T("abra") + url)
 
 // ------------------------------------------------------------ componentes
 
@@ -182,9 +226,11 @@ func ApertouAcao(b)
         Externo(valor)
       :?item[1] = "copiar"
         ?web.Copy(valor)
-          Avisar("Copiado.")
+          Avisar(txt.T("copiado"))
         :
-          Avisar("Copiar só funciona no navegador.")
+          Avisar(txt.T("copiar_so_web"))
+      :?item[1] = "idioma"
+        EscolherIdioma(valor)
       :?item[1] = "reiniciar"
         valor.Restart()
         valor.paused = false
@@ -212,9 +258,9 @@ func AlternarAnimacao()
   for a : artes
     a.paused = !animado
   ?animado
-    Avisar("Animações ligadas.")
+    Avisar(txt.T("animacoes_sim"))
   :
-    Avisar("Animações desligadas.")
+    Avisar(txt.T("animacoes_nao"))
 
 func AlternarTamanho()
   ?config.zoom < 3
@@ -222,6 +268,45 @@ func AlternarTamanho()
   :
     config.zoom = 1
   storage.Set("zoom", config.zoom)
+
+// A lista de idiomas, embaixo do botão do topo.
+func AlternarIdiomas()
+  ?idiomas ! null
+    FecharIdiomas()
+    return
+  idiomas = ui.AddPanel()
+  idiomas.style = 3
+  idiomas.color = AMARELO
+  idiomas.bg = FUNDO_MENU
+  idiomas.w = 15
+  idiomas.h = txt.IDIOMAS.Count() + 2
+  idiomas.anchor = top_right
+  idiomas.dock = top_right
+  idiomas.x = -1
+  idiomas.y = 2
+  var y = 1
+  for l : txt.IDIOMAS
+    var cor = CLARO
+    ?y - 1 = idioma
+      cor = AMARELO
+    var b = Acao(idiomas, " " + l[1], 1, y, cor, "idioma", y - 1)
+    b.w = 13
+    b.align = left
+    b.bg = FUNDO_MENU
+    y++
+
+func FecharIdiomas()
+  ?idiomas ! null
+    idiomas.Recycle()
+    idiomas = null
+
+// A mesma página em outro idioma.
+func EscolherIdioma(i)
+  storage.Set("idioma", txt.IDIOMAS[i][0])
+  FecharIdiomas()
+  ?i ! idioma
+    UsarIdioma(i)
+    Ir(pagina, "")
 
 func Inicio()
   Ir("", "")
@@ -252,7 +337,7 @@ func MontarMenu()
   menu.bg = FUNDO_MENU
   menu.color = BORDA
   var y = 1
-  y = ItemDoMenu("Início", "", y)
+  y = ItemDoMenu(txt.T("inicio"), "", y)
   for s : secoes
     y++
     var t = ui.AddText(md.Cru(s[0]))
@@ -298,25 +383,31 @@ func MontarTopo()
   p.dock = top_left
   var x = 1
   ?!TemMenuFixo()
-    Botao(p, " ≡ Menu ", 0, 0, CLARO).SetPressed(AlternarMenu)
-    x = 9
+    var texto = " ≡ " + txt.T("menu") + " "
+    Botao(p, texto, 0, 0, CLARO).SetPressed(AlternarMenu)
+    x = 1 + string.Size(texto)
   Botao(p, "◆ MINDSTONE", x, 0, AMARELO).SetPressed(Inicio)
   var direita = screen.w
-  ?screen.w >= 80
-    direita = direita - 9
-    Botao(p, " GitHub ", direita, 0, CLARO).SetPressed(AbrirRepositorio)
+  var nome = " " + string.ToUpper(txt.IDIOMAS[idioma][0]) + " "
   var tamanho = " A± "
   var movimento = " ≈ "
   ?TemMenuFixo()
-    tamanho = " Tamanho "
-    movimento = " Animações "
-  direita = direita - string.Size(tamanho)
-  Botao(p, tamanho, direita, 0, CLARO).SetPressed(AlternarTamanho)
-  direita = direita - string.Size(movimento)
-  Botao(p, movimento, direita, 0, CLARO).SetPressed(AlternarAnimacao)
-  direita = direita - 10
-  Botao(p, " / Buscar ", direita, 0, CLARO).SetPressed(AbrirBusca)
+    nome = " " + txt.IDIOMAS[idioma][1] + " ▼ "
+    tamanho = " " + txt.T("tamanho") + " "
+    movimento = " " + txt.T("animacoes") + " "
+  direita = NoTopo(p, nome, direita, AlternarIdiomas)
+  ?screen.w >= 80
+    direita = NoTopo(p, " GitHub ", direita, AbrirRepositorio)
+  direita = NoTopo(p, tamanho, direita, AlternarTamanho)
+  direita = NoTopo(p, movimento, direita, AlternarAnimacao)
+  NoTopo(p, " / " + txt.T("buscar") + " ", direita, AbrirBusca)
   md.Fio(p, 0, 1, screen.w, "─", BORDA)
+
+// Um botão que termina na coluna `direita`; devolve onde ele começa.
+func NoTopo(p, texto, direita, f)
+  var x = direita - string.Size(texto)
+  Botao(p, texto, x, 0, CLARO).SetPressed(f)
+  return x
 
 // ----------------------------------------------------------------- página
 
@@ -325,6 +416,9 @@ func LarguraDoTexto()
   ?TemMenuFixo()
     livre = screen.w - MENU_W - 6
   return math.Min(LARGURA_MAX, livre)
+
+func NoIdioma(arquivo)
+  return txt.Codigo(file.Read(arquivo), md.ASPAS)
 
 // Um palco com um script da pasta arte/ ou um exemplo.
 func Palco(pai, codigo, x, y, w, h)
@@ -349,7 +443,7 @@ func Comentario(painel, texto, y, largura)
     var h = 7
     ?partes.Count() > 2
       h = int.Parse(partes[2])
-    var a = Palco(painel, file.Read("arte/" + nome + ".ss"), 0, y, largura, h)
+    var a = Palco(painel, NoIdioma("arte/" + nome + ".ss"), 0, y, largura, h)
     a.paused = !animado
     artes.Add(a)
     return h
@@ -357,8 +451,8 @@ func Comentario(painel, texto, y, largura)
     var medida = string.Split(partes[2], "x")
     var w = int.Parse(medida[0])
     ?w > largura
-      return md.Texto(painel, "Este jogo precisa de " + w + " colunas: abra numa tela maior, ou diminua as letras no topo.", 0, y, largura, APAGADO)
-    return Moldura(painel, file.Read(nome + ".ss"), y, w, int.Parse(medida[1]), "Clique para jogar; Esc pausa", false, true)
+      return md.Texto(painel, string.Format(txt.T("estreito"), w), 0, y, largura, APAGADO)
+    return Moldura(painel, NoIdioma(nome + ".ss"), y, w, int.Parse(medida[1]), txt.T("clique_para_jogar"), false, true)
   return 0
 
 // Palco com moldura e botões. Devolve a altura.
@@ -375,8 +469,8 @@ func Moldura(painel, codigo, y, w, h, legenda, parado, jogo)
     jogos.Add(s)
   var x = 0
   x = x + Acao(painel, " ▶‖ ", x, y + h + 2, CLARO, "pausar", s).w + 1
-  x = x + Acao(painel, " Reiniciar ", x, y + h + 2, CLARO, "reiniciar", s).w + 1
-  x = x + Acao(painel, " Copiar ", x, y + h + 2, CLARO, "copiar", codigo).w + 1
+  x = x + Acao(painel, " " + txt.T("reiniciar") + " ", x, y + h + 2, CLARO, "reiniciar", s).w + 1
+  x = x + Acao(painel, " " + txt.T("copiar") + " ", x, y + h + 2, CLARO, "copiar", codigo).w + 1
   ?painel.w - x >= string.Size(legenda) & string.Size(legenda) > 0
     md.Texto(painel, legenda, x, y + h + 2, string.Size(legenda), APAGADO)
   return h + 3
@@ -404,14 +498,14 @@ func MontarCapa(pai, largura)
   capa.paused = !animado
   artes.Add(capa)
   var y = 18
-  y = y + Texto(pai, "[color=#e8e8f0]Jogos em ASCII, com uma linguagem pequena, em qualquer tela.[/color]", 0, y, largura, CLARO) + 1
-  y = y + Texto(pai, "O [color=#ffd75f]mindstone[/color] é um interpretador livre de StoneScript, a linguagem do Stone Story RPG. Ele roda no terminal, numa janela, no Android e no navegador. Este site é um programa em StoneScript: menu, busca, texto e desenhos.", 0, y, largura, #c8c8d0) + 1
-  var x = Acao(pai, "  Começar  ", 0, y, AMARELO, "ir", "instalacao").w + 2
-  x = x + Acao(pai, "  Primeiro jogo  ", x, y, CLARO, "ir", "primeiro-jogo").w + 2
-  ?x + 10 > largura
+  y = y + Texto(pai, txt.T("lema"), 0, y, largura, CLARO) + 1
+  y = y + Texto(pai, string.Format(txt.T("apresentacao"), "[color=#ffd75f]mindstone[/color]"), 0, y, largura, #c8c8d0) + 1
+  var x = Acao(pai, "  " + txt.T("baixar") + "  ", 0, y, AMARELO, "ir", "instalacao").w + 2
+  x = x + Acao(pai, "  " + txt.T("primeiro_jogo") + "  ", x, y, CLARO, "ir", "primeiro-jogo").w + 2
+  ?x + string.Size(txt.T("jogar")) + 4 > largura
     x = 0
     y = y + 2
-  Acao(pai, "  Jogar  ", x, y, CLARO, "ir", "exemplos")
+  Acao(pai, "  " + txt.T("jogar") + "  ", x, y, CLARO, "ir", "exemplos")
   y = y + 3
   for s : secoes
     y = y + Texto(pai, "── " + md.Cru(s[0]) + " ──", 0, y, largura, AZUL)
@@ -426,6 +520,7 @@ func MontarCapa(pai, largura)
 func Montar()
   ui.Clear()
   menu = null
+  idiomas = null
   botoes_pagina = []
   jogos = []
   artes = []
@@ -452,12 +547,12 @@ func Montar()
 
   var y = 0
   var i = IndiceDaPagina(pagina)
-  config.title = "MindStone: manual e jogos em ASCII"
+  config.title = "MindStone: " + txt.T("titulo")
   ?string.Size(pagina) = 0
     y = MontarCapa(folha, largura)
   :?i < 0
-    y = md.Montar(folha, md.Ler("# Página não encontrada"), largura)
-    y = y + Texto(folha, "O endereço pode ter mudado. Use o menu ou a busca.", 0, y, largura, CLARO) + 1
+    y = md.Montar(folha, md.Ler("# " + txt.T("sem_pagina")), largura)
+    y = y + Texto(folha, txt.T("sem_pagina_2"), 0, y, largura, CLARO) + 1
   :
     config.title = paginas[i][0] + " · MindStone"
     Texto(folha, md.Cru(paginas[i][2]) + "  ›  " + md.Cru(paginas[i][0]), 0, 0, largura, APAGADO)
@@ -465,7 +560,7 @@ func Montar()
     corpo.style = 0
     corpo.w = largura
     md.Por(folha, corpo, 0, 2)
-    y = md.Montar(corpo, md.Ler(file.Read("manual/" + pagina + ".md")), largura)
+    y = md.Montar(corpo, md.Ler(file.Read("manual/" + Pasta() + pagina + ".md")), largura)
     corpo.h = y
     y = y + 3
     md.Fio(folha, 0, y - 1, largura, "─", BORDA)
@@ -479,7 +574,7 @@ func Montar()
         y = y + 2
       Acao(folha, texto, math.Max(x, largura - string.Size(texto)), y, CLARO, "ir", paginas[i + 1][1])
     y = y + 2
-    y = y + Texto(folha, "[link=" + REPO + "/blob/main/docs/manual/" + pagina + ".md][color=#5fafff]Ler ou corrigir esta página no GitHub[/color][/link]", 0, y, largura, APAGADO)
+    y = y + Texto(folha, "[link=" + REPO + "/blob/main/docs/manual/" + Pasta() + pagina + ".md][color=#5fafff]" + txt.T("no_github") + "[/color][/link]", 0, y, largura, APAGADO)
   folha.h = y + 2
   MontarMenu()
   MontarTopo()
@@ -498,7 +593,7 @@ func Indexar()
   var ancora = ""
   var linhas = []
   var codigo = false
-  for l : string.Split(file.Read("manual/" + p[1] + ".md"), md.NL)
+  for l : string.Split(file.Read("manual/" + Pasta() + p[1] + ".md"), md.NL)
     ?md.Comeca(l, "```")
       codigo = !codigo
     :?md.Comeca(l, "#") & !codigo
@@ -521,6 +616,7 @@ func Guardar(nome, titulo, ancora, linhas)
 func AbrirBusca()
   ?busca ! null
     return
+  FecharIdiomas()
   busca = ui.AddPanel()
   busca.color = AMARELO
   busca.bg = FUNDO_MENU
@@ -531,7 +627,7 @@ func AbrirBusca()
   busca.dock = top_center
   busca.y = 3
   campo = ui.AddInput()
-  campo.placeholder = "O que você procura?"
+  campo.placeholder = txt.T("dica_busca")
   campo.w = busca.w - 4
   campo.color = CLARO
   campo.hcolor = AZUL
@@ -550,7 +646,7 @@ func AbrirBusca()
   var fechar = Botao(busca, " × ", busca.w - 5, 0, CLARO)
   fechar.bg = FUNDO_MENU
   fechar.SetPressed(FecharBusca)
-  contagem = ui.AddText("Esc fecha")
+  contagem = ui.AddText(txt.T("esc_fecha"))
   contagem.color = APAGADO
   contagem.h = 1
   md.Por(busca, contagem, 2, busca.h - 2)
@@ -586,13 +682,13 @@ func Procurar(c, texto)
   lista.selected = 0
   lista.scrollY = 0
   ?string.Size(texto) = 0
-    contagem.text = "Esc fecha"
+    contagem.text = txt.T("esc_fecha")
   :?itens.Count() = 0
-    contagem.text = "Nada encontrado. Tente outra palavra."
+    contagem.text = txt.T("nada")
   :
-    contagem.text = itens.Count() + " resultado(s)"
+    contagem.text = txt.T("resultados") + itens.Count()
     ?busca.w > 56
-      contagem.text = contagem.text + " · ↑↓ escolhe · Enter abre · Esc fecha"
+      contagem.text = contagem.text + txt.T("teclas_busca")
 
 // Um pedaço do texto em volta da palavra achada.
 func Trecho(s, palavra)
@@ -628,6 +724,8 @@ func Teclas()
     return
   ?ui.typing
     return
+  ?keyboard.Pressed(escape)
+    FecharIdiomas()
   ?string.IndexOf(keyboard.text, "/") >= 0
     AbrirBusca()
     return
@@ -673,7 +771,6 @@ func Cortina()
   md.AoClicar(Clicou)
   md.AoComentar(Comentario)
   md.AoCodigo(DepoisDoCodigo)
-  LerSumario()
 
 ?screen.w ! largura_tela | screen.h ! altura_tela
   // A janela mudou de tamanho: tudo é refeito na medida nova.

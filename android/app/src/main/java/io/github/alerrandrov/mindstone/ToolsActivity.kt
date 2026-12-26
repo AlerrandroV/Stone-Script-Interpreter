@@ -1,46 +1,58 @@
 package io.github.alerrandrov.mindstone
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 
 /**
  * The console (StoneScript, line by line) and the terminal (the Android
  * shell plus `mindstone`), in two tabs. Both sessions live as long as the
  * app, so leaving this screen keeps them.
  */
-class ToolsActivity : Activity() {
+class ToolsActivity : IdeActivity() {
     private lateinit var console: TermPanel
     private lateinit var terminal: TermPanel
     private lateinit var tabs: List<TextView>
     private var current = TAB_CONSOLE
+    private val onPromptChanged: () -> Unit = { terminal.setPrompt(ShellSession.prompt()) }
+    private val onSwitchToConsole: () -> Unit = { show(TAB_CONSOLE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(color(R.color.background))
+        val bars = mutableListOf<View>()
+        val root = CompactColumn(this) { compact ->
+            bars.forEach { it.visibility = if (compact) View.GONE else View.VISIBLE }
+        }.apply {
+            setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurface))
         }
         val toolbar = makeToolbar(getString(R.string.tools_title))
-        toolbar.setNavigationIcon(android.R.drawable.ic_menu_revert)
+        toolbar.setNavigationIcon(R.drawable.ic_back)
         toolbar.setNavigationContentDescription(R.string.back)
-        toolbar.setNavigationOnClickListener { finish() }
+        toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                // In the editor, what is on the screen could be saved over the files that are coming.
+                if (ShellSession.receiving) toast(getString(R.string.wait_or_stop)) else finish()
+            }
+        })
         root.addView(toolbar)
 
-        val tabBar = LinearLayout(this).apply { setBackgroundColor(color(R.color.bar)) }
+        val tabBar = LinearLayout(this).apply { setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer)) }
         tabs = listOf(R.string.tab_console, R.string.tab_terminal).mapIndexed { i, label ->
             barButton(getString(label)) { show(i) }.also {
                 tabBar.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
         }
         root.addView(tabBar)
+        bars += listOf(toolbar, tabBar)
 
         console = TermPanel(this).apply {
             onSubmit = { line ->
@@ -73,14 +85,16 @@ class ToolsActivity : Activity() {
         setContentView(root)
         fitSystemBars(root, withIme = true)
 
-        ConsoleSession.ensure(this)
-        ShellSession.ensure(this)
+        val project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore.open(this).get(it) }
+        toolbar.subtitle = project?.name
+        ConsoleSession.ensure(this, project)
+        ShellSession.ensure(this, project)
         console.bind(ConsoleSession.transcript, ConsoleSession.history)
         terminal.bind(ShellSession.transcript, ShellSession.history)
         console.setPrompt(ConsoleSession.prompt)
         terminal.setPrompt(ShellSession.prompt())
-        ShellSession.onPromptChanged = { terminal.setPrompt(ShellSession.prompt()) }
-        ShellSession.onSwitchToConsole = { show(TAB_CONSOLE) }
+        ShellSession.onPromptChanged = onPromptChanged
+        ShellSession.onSwitchToConsole = onSwitchToConsole
 
         show(savedInstanceState?.getInt(STATE_TAB) ?: intent.getIntExtra(EXTRA_TAB, TAB_CONSOLE))
     }
@@ -94,15 +108,16 @@ class ToolsActivity : Activity() {
         super.onDestroy()
         console.unbind()
         terminal.unbind()
-        ShellSession.onPromptChanged = null
-        ShellSession.onSwitchToConsole = null
+        // A newer tools screen may be using the sessions already.
+        if (ShellSession.onPromptChanged === onPromptChanged) ShellSession.onPromptChanged = null
+        if (ShellSession.onSwitchToConsole === onSwitchToConsole) ShellSession.onSwitchToConsole = null
     }
 
     private fun show(tab: Int) {
         current = tab
-        console.visibility = if (tab == TAB_CONSOLE) android.view.View.VISIBLE else android.view.View.GONE
-        terminal.visibility = if (tab == TAB_TERMINAL) android.view.View.VISIBLE else android.view.View.GONE
-        tabs.forEachIndexed { i, t -> t.setTextColor(color(if (i == tab) R.color.accent else R.color.text_dim)) }
+        console.visibility = if (tab == TAB_CONSOLE) View.VISIBLE else View.GONE
+        terminal.visibility = if (tab == TAB_TERMINAL) View.VISIBLE else View.GONE
+        tabs.forEachIndexed { i, t -> t.setTextColor(themeColor(if (i == tab) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant)) }
         val panel = if (tab == TAB_CONSOLE) console else terminal
         panel.input.requestFocus()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -113,10 +128,14 @@ class ToolsActivity : Activity() {
         const val TAB_CONSOLE = 0
         const val TAB_TERMINAL = 1
         private const val EXTRA_TAB = "tab"
+        private const val EXTRA_PROJECT = "project"
         private const val STATE_TAB = "tab"
 
-        fun open(context: Context, tab: Int) {
-            context.startActivity(Intent(context, ToolsActivity::class.java).putExtra(EXTRA_TAB, tab))
+        /** Opens in the project's folder; without one, where the projects are. */
+        fun open(context: Context, tab: Int, project: String?) {
+            context.startActivity(
+                Intent(context, ToolsActivity::class.java).putExtra(EXTRA_TAB, tab).putExtra(EXTRA_PROJECT, project)
+            )
         }
     }
 }
