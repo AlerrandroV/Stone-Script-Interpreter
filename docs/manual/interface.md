@@ -124,7 +124,8 @@ func Filtrar(campo, texto)
 ```
 
 Clique no campo para digitar. `ui.typing` diz se algum campo está com o
-teclado, para o jogo não reagir às letras digitadas.
+teclado, para o jogo não reagir às letras digitadas. No celular, o toque no
+campo abre o teclado da tela.
 
 ## Tabelas
 

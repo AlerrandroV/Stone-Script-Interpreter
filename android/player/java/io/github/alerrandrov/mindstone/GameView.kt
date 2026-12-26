@@ -13,6 +13,8 @@ import android.util.SparseArray
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -55,6 +57,12 @@ class GameView(context: Context) : View(context) {
     }
 
     var pointer: Pointer? = null
+    var keyboard: GameKeyboard? = null
+
+    override fun onCheckIsTextEditor() = keyboard?.open == true
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
+        keyboard?.takeIf { it.open }?.connect(outAttrs)
 
     // Mouse buttons held, as MotionEvent.BUTTON_* bits.
     private var mouseButtons = 0

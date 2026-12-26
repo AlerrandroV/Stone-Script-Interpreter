@@ -76,6 +76,8 @@ object NativeEngine {
     @JvmStatic external fun mix(handle: Long, out: ShortArray, rate: Int)
 
     @JvmStatic external fun lastError(handle: Long): String
+    /** A text field of the ui has the focus, so a phone shows its keyboard. */
+    @JvmStatic external fun typing(handle: Long): Boolean
     @JvmStatic external fun quitRequested(handle: Long): Boolean
     @JvmStatic external fun configInt(handle: Long, key: Int): Int
     @JvmStatic external fun title(handle: Long): String

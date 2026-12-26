@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.graphics.Rect
 import android.hardware.input.InputManager
 import android.media.AudioManager
 import android.os.Build
@@ -33,6 +34,7 @@ import android.window.OnBackInvokedDispatcher
 abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
     private var handle = 0L
     private lateinit var gameView: GameView
+    private var keyboard: GameKeyboard? = null
     private val input = GameInput { handle }
     private var inputManager: InputManager? = null
     private var loop: Thread? = null
@@ -53,7 +55,10 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
         super.onCreate(savedInstanceState)
         // Above the keyboard's own: one left from the editor would take the first Back.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { finish() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) {
+                val shown = window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+                if (keyboard?.open == true && shown) keyboard?.leaveField() else finish()
+            }
         }
         handle = open(java.io.File(filesDir, "storage").path)
         if (handle == 0L) {
@@ -84,6 +89,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
         gameView.pointer = object : GameView.Pointer {
             override fun touch(action: Int, slot: Int, x: Int, y: Int) {
                 if (handle != 0L) NativeEngine.touch(handle, action, slot, x, y)
+                if (action == NativeEngine.TOUCH_UP) keyboard?.show()
             }
             override fun mouseMove(x: Int, y: Int) {
                 if (handle != 0L) NativeEngine.mouseMove(handle, x, y)
@@ -95,15 +101,27 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
                 if (handle != 0L) NativeEngine.mouseWheel(handle, delta)
             }
         }
+        keyboard = GameKeyboard(gameView) { handle }
+        gameView.keyboard = keyboard
         val root = FrameLayout(this).apply { setBackgroundColor(color(R.color.game_background)) }
         root.addView(gameView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
+        // The game shrinks to fit above the keyboard.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             drawBehindSystemBars()
             root.setOnApplyWindowInsetsListener { v, insets ->
                 val i = insets.getInsets(WindowInsets.Type.displayCutout())
-                v.setPadding(i.left, i.top, i.right, i.bottom)
+                val typing = insets.getInsets(WindowInsets.Type.ime()).bottom
+                v.setPadding(i.left, i.top, i.right, maxOf(i.bottom, typing))
                 WindowInsets.CONSUMED
+            }
+        } else {
+            // Android does not shrink full screen windows by itself here.
+            root.viewTreeObserver.addOnGlobalLayoutListener {
+                val seen = Rect().also { root.getWindowVisibleDisplayFrame(it) }
+                val covered = if (keyboard?.open == true) (root.height - seen.bottom).coerceAtLeast(0) else 0
+                if (root.paddingBottom != covered) root.setPadding(0, 0, 0, covered)
             }
         }
         inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
@@ -229,10 +247,12 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
             val error = NativeEngine.lastError(handle)
             val wantsVertical = NativeEngine.configInt(handle, NativeEngine.CFG_VERTICAL) == 1
             val quit = NativeEngine.quitRequested(handle)
+            val typing = NativeEngine.typing(handle)
             runOnUiThread {
                 if (!running) return@runOnUiThread
                 gameView.show(frame, error)
                 applyOrientation(wantsVertical)
+                keyboard?.follow(typing)
                 if (quit) finish()
             }
             if (quit) break

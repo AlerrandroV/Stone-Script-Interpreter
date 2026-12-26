@@ -273,6 +273,12 @@ JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_last
     return to_jstring(env, e->rt->last_error());
 }
 
+JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_typing(JNIEnv*, jclass, jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    return e->rt && e->rt->ui().field_focused() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_quitRequested(JNIEnv*, jclass,
                                                                                            jlong handle) {
     Engine* e = engine(handle);

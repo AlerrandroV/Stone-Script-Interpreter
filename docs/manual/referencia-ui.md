@@ -199,7 +199,8 @@ var abas
 | `input.SetChanged(f)` | chama `f(campo, texto)` a cada mudança |
 | `input.SetSubmitted(f)` | chama `f(campo, texto)` no Enter |
 
-Esc tira o foco. No celular, tocar no campo abre o teclado do navegador.
+Esc tira o foco. No celular, no app ou no navegador, tocar no campo abre
+o teclado.
 
 ## stage
 
