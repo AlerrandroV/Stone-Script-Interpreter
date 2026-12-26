@@ -69,6 +69,7 @@ int build_usage(std::ostream& os, int code) {
           "  --runtime ARQUIVO        mindstone de outro sistema, para gerar o jogo para ele\n"
           "                           (padrão: este mindstone, para este sistema)\n"
           "  -I PASTA                 pasta extra onde procurar import/new\n"
+          "  --add CAMINHO            leva um arquivo ou pasta para o jogo ler com file.Read\n"
           "\n"
           "Web (com --runtime mindstone-web.html): gera uma página .html com o jogo, que\n"
           "abre em qualquer navegador, inclusive no celular.\n"
@@ -147,6 +148,7 @@ int build_main(int argc, char** argv) {
         else if (a == "--terminal") b.terminal = true;
         else if (a == "--app") b.app = true;
         else if (a == "-I") b.search_paths.push_back(need("uma pasta"));
+        else if (a == "--add") b.add.push_back(need("um arquivo ou uma pasta"));
         else if (a == "--key") b.key = need("um arquivo");
         else if (a == "--package") b.package = need("um nome");
         else if (a == "--icon") b.icon = need("um arquivo");

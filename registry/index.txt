@@ -21,3 +21,9 @@ description = Lua: converte valores em texto JSON e de volta (lua.Import("json")
 license = MIT
 author = mindstone
 file = init.lua json/1.0.0/init.lua 6b873aa9dc21f1c154884ab116a77cbe4f5f0ae054bb090c65ad38e683f834a4
+
+[markdown 1.0.0]
+description = Lê Markdown e monta a página com componentes da ui
+license = MIT
+author = mindstone
+file = main.ss markdown/1.0.0/main.ss 7951dadd9f6b802d237cf1946ccb615820f9db00afefaadf500f86c10acbbfd2

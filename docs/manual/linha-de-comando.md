@@ -1,0 +1,77 @@
+# Linha de comando
+
+## Rodar
+
+```sh
+mindstone                 # abre o console
+mindstone jogo.ss         # roda no terminal
+mindstone --window jogo.ss
+```
+
+| Opção | Faz |
+|---|---|
+| `--window` | abre numa janela |
+| `--check` | só confere a sintaxe |
+| `--width N`, `--height N` | tamanho inicial da tela |
+| `--fps N` | frames por segundo iniciais |
+| `--seed N` | fixa os números aleatórios |
+| `-I PASTA` | outra pasta onde procurar arquivos importados |
+| `--storage PASTA` | onde o storage é salvo |
+| `--no-storage` | storage só em memória |
+| `--version`, `--help` | versão e ajuda |
+
+## Testar sem tela
+
+| Opção | Faz |
+|---|---|
+| `--frames N` | roda N frames e imprime a tela final como texto |
+| `--press F:AÇÃO` | aperta uma [ação](teclado.md#ações-key) no frame F |
+| `--screenshot ARQ.bmp` | com `--window` e `--frames`, salva o último frame |
+| `--ast`, `--tokens` | mostram como o script foi lido |
+
+```sh
+mindstone --seed 1 --frames 40 --press 10:down examples/snake.ss
+```
+
+Se houver erro de execução, o código de saída é 1. Serve para testes
+automáticos.
+
+## mindstone build
+
+Gera um executável com o jogo dentro. Veja
+[Gerar um executável](distribuir.md).
+
+| Opção | Faz |
+|---|---|
+| `-o ARQUIVO` | onde salvar |
+| `--name NOME` | nome do jogo e da pasta do storage |
+| `--runtime ARQUIVO` | o `mindstone` de outro sistema |
+| `--terminal` | o jogo abre no terminal, não numa janela |
+| `--app` | gera um `.app` de macOS |
+| `-I PASTA` | outra pasta onde procurar arquivos importados |
+| `--add CAMINHO` | leva um arquivo ou uma pasta para `file.Read` |
+| `--key ARQUIVO` | Android: chave de assinatura (PEM) |
+| `--package NOME` | Android: identificador do app |
+| `--version-code N` | Android: número da versão |
+| `--version-name TEXTO` | Android: versão mostrada ao usuário |
+
+## mindstone pkg
+
+Instala [pacotes](pacotes.md).
+
+| Comando | Faz |
+|---|---|
+| `search [TERMO]` | procura no índice |
+| `info NOME` | versões e dependências |
+| `install [NOME[@VERSÃO]…]` | instala; sem nomes, o que está em `packages.cfg` |
+| `update [NOME…]` | atualiza |
+| `remove NOME…` | apaga |
+| `list` | mostra os instalados |
+
+`-g` usa a pasta global, e `--index URL` usa outro índice.
+
+## Jogos prontos
+
+Um executável gerado aceita `--frames`, `--press`, `--seed`, `--width`,
+`--height`, `--fps`, `--storage`, `--no-storage`, `--window`, `--terminal` e
+`--screenshot`.

@@ -1,0 +1,80 @@
+# Builds the manual's site (site/ and docs/manual/) with the web runtime of the
+# same commit, uses it in Chromium and, on main, publishes it to GitHub Pages.
+# Needs Settings > Pages > Source: GitHub Actions, once.
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      EMSDK_VERSION: "7.0.5"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Build the web runtime
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web -j 4
+
+      - name: Build the site
+        run: |
+          cmake -S . -B build-host -DMINDSTONE_WINDOW=OFF
+          cmake --build build-host -j 4 --target mindstone
+          mkdir -p _site
+          cd site
+          ../build-host/mindstone pkg --index ../registry/index.txt install
+          ../build-host/mindstone build main.ss --name MindStone --runtime ../build-web/mindstone-web.html \
+            -I ../docs -I ../examples --add manual --add arte --add snake.ss --add hello.ss -o ../_site/index.html
+
+      - name: Use it in Chromium
+        working-directory: tests/web
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          mkdir -p ../../site-shots
+          node site.mjs ../../_site/index.html ../../site-shots
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: site-screenshots
+          path: site-shots
+          if-no-files-found: warn
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -340,7 +340,44 @@ void mouse() {
     fs::remove_all(dir);
 }
 
+// What a variable, an argument or an array keeps of `time` and `key` is their
+// value at that frame, not the live object.
+// A function kept in a variable points back to its script: closing the runtime
+// must still free both (the sanitizers report it if not).
+void scripts_are_freed() {
+    std::weak_ptr<Object> alive;
+    {
+        Runtime rt{Runtime::Options{}};
+        Diagnostics d("t.ss");
+        CHECK(rt.load_text("t.ss", "func F()\n  return 1\nvar f = F\nvar b\n?loc.begin\n  b = ui.AddButton()\n  b.SetPressed(F)\n", d));
+        rt.step();
+        CHECK_EQ(rt.last_error(), "");
+        Value f;
+        CHECK(rt.main().get_member(rt.interpreter(), "f", f, {}));
+        CHECK(f.is_object());
+        alive = f.as_object();
+        CHECK(!alive.expired());
+    }
+    CHECK(alive.expired());
+}
+
+void time_is_kept_by_value() {
+    Runtime rt{Runtime::Options{}};
+    Diagnostics d("t.ss");
+    CHECK(rt.load_text("t.ss",
+                       "var start = time\nvar list = [time]\nvar arg\nvar k = key\n"
+                       "func Keep(t)\n  arg = t\nfunc Now()\n  return time\n"
+                       "?loc.begin\n  Keep(time)\n"
+                       ">`0,0,@time - start@ @time - list[0]@ @time - arg@ @Type(start)@ @Type(k)@ @Now()@ @time.year > 2000@",
+                       d));
+    for (int i = 0; i < 4; ++i) rt.step();
+    CHECK_EQ(rt.last_error(), std::string());
+    CHECK_EQ(rt.screen().text(), std::string("3 3 3 int string 3 true\n"));
+}
+
 int main() {
+    time_is_kept_by_value();
+    scripts_are_freed();
     key_timing();
     keyboard_and_gamepad();
     touch_screen();

@@ -201,20 +201,35 @@ std::string format_float(double d) {
     return s;
 }
 
+namespace {
+
+// Where the glyph after the one at i starts.
+std::size_t next_glyph(const std::string& s, std::size_t i) {
+    const auto c = static_cast<unsigned char>(s[i]);
+    const std::size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+    return std::min(i + len, s.size());
+}
+
+} // namespace
+
 std::vector<std::size_t> utf8_offsets(const std::string& s) {
     std::vector<std::size_t> out;
-    for (std::size_t i = 0; i < s.size();) {
-        out.push_back(i);
-        auto c = static_cast<unsigned char>(s[i]);
-        std::size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
-        i += len;
-        if (i > s.size()) i = s.size();
-    }
+    out.reserve(s.size() + 1);
+    for (std::size_t i = 0; i < s.size(); i = next_glyph(s, i)) out.push_back(i);
     out.push_back(s.size());
     return out;
 }
 
-std::size_t utf8_length(const std::string& s) { return utf8_offsets(s).size() - 1; }
+std::size_t utf8_length(const std::string& s) {
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < s.size(); i = next_glyph(s, i)) ++n;
+    return n;
+}
+
+std::size_t utf8_offset(const std::string& s, std::size_t glyph, std::size_t from) {
+    for (; glyph > 0 && from < s.size(); --glyph) from = next_glyph(s, from);
+    return from;
+}
 
 std::u32string utf8_decode(const std::string& s) {
     std::u32string out;

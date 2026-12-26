@@ -38,6 +38,8 @@ public:
     // '#' is transparent (SPEC 2.8, 9.3).
     void draw_text(int x, int y, const std::string& text, const ColorSpec& color, long long frame);
 
+    bool operator==(const Screen& o) const { return w_ == o.w_ && h_ == o.h_ && cells_ == o.cells_; }
+
     // Plain text of the grid, trailing spaces and empty rows trimmed.
     std::string text() const;
 

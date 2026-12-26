@@ -145,6 +145,8 @@ std::string format_float(double d);
 
 // UTF-8 helpers. Strings are measured in glyphs (code points), not bytes.
 std::vector<std::size_t> utf8_offsets(const std::string& s);  // start of each glyph, plus s.size()
+// The byte where the glyph `glyph` places after byte `from` starts (s.size() past the end).
+std::size_t utf8_offset(const std::string& s, std::size_t glyph, std::size_t from = 0);
 std::size_t utf8_length(const std::string& s);
 std::u32string utf8_decode(const std::string& s);
 void utf8_append(std::string& out, char32_t c);

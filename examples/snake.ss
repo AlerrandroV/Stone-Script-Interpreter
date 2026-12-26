@@ -1,4 +1,4 @@
-// Cobrinha: setas ou WASD para virar, Enter para recomeçar, Esc para sair.
+// Cobrinha: setas, WASD ou toque para virar, Enter para recomeçar, Esc para sair.
 // O recorde fica salvo com storage.
 config.title = "Cobrinha"
 config.width = 40
@@ -65,6 +65,17 @@ func Reset()
   ndx = 0
   ndy = 1
 
+// Toque ou clique: vira para o lado onde o dedo está, visto da cabeça.
+?touch.Pressed() & alive
+  nx = touch.x - body[0][0]
+  ny = touch.y - body[0][1]
+  ?dx = 0 & nx ! 0
+    ndx = math.Sign(nx)
+    ndy = 0
+  ?dy = 0 & ny ! 0
+    ndx = 0
+    ndy = math.Sign(ny)
+
 ?alive & time % speed = 0
   dx = ndx
   dy = ndy
@@ -86,7 +97,7 @@ func Reset()
     :
       body.RemoveAt(body.Count() - 1)
 
-?!alive & key = primaryBegin
+?!alive & (key = primaryBegin | touch.Pressed())
   Reset()
 
 // Desenho
@@ -102,4 +113,4 @@ for i = 0 .. body.Count() - 1
     >`@seg[0]@,@seg[1]@,#00aa44,o
 ?!alive
   >c-5,-1,#ff4444,FIM DE JOGO
-  >c-10,1,#ffffff,Enter para recomeçar
+  >c-13,1,#ffffff,Enter ou toque para recomeçar
