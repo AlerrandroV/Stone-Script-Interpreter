@@ -13,7 +13,8 @@ import android.util.Log
  *
  * A new sound waits for all that was written before it, and with music on
  * there is always something. So little is written ahead, and only as much more
- * as this device proves to need.
+ * as this device proves to need. The size that Android suggests is no good for
+ * that: it grows with the delay of the output, which headphones have plenty of.
  */
 class GameSound(private val handle: Long, private val manager: AudioManager) {
     private var thread: Thread? = null
@@ -100,22 +101,23 @@ class GameSound(private val handle: Long, private val manager: AudioManager) {
         }
         var wrote = false
         try {
-            // What the device takes at a time: two of them, and 20 ms at least.
             val turn = manager.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toIntOrNull()?.takeIf { it > 0 } ?: 256
-            track.setBufferSizeInFrames(maxOf(2 * turn, rate / 50))
+            val queue = SoundQueue(turn, rate, track.bufferCapacityInFrames)
+            track.setBufferSizeInFrames(queue.size)
             track.play()
             val piece = ShortArray(2 * 256)
             var written = 0L
             var gaps = track.underrunCount
             while (running) {
+                // Every time: headphones that come or go make Android start over with a full one.
+                if (track.bufferSizeInFrames != queue.size) track.setBufferSizeInFrames(queue.size)
                 NativeEngine.mix(handle, piece, rate)
                 if (track.write(piece, 0, piece.size) <= 0) break
                 wrote = true
                 written += piece.size / 2
-                if (track.underrunCount > gaps) {  // the sound broke: this device needs more ahead
-                    gaps = track.underrunCount
-                    track.setBufferSizeInFrames(track.bufferSizeInFrames + turn)
-                }
+                val now = track.underrunCount
+                if (now > gaps) queue.broke()
+                gaps = now
                 if (written > rate) delay = maxOf(delay, waiting(track, written, rate))
             }
             Log.i("mindstone", "sound at $rate Hz waited up to $delay ms, broke $gaps times")
