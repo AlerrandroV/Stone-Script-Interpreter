@@ -9,7 +9,8 @@ plugins {
 // The version code must grow with every release, or Android refuses the
 // update. CI passes its run number; local builds use 1.
 val ciVersionCode = System.getenv("MINDSTONE_VERSION_CODE")?.toIntOrNull()
-val baseVersionName = "0.1.0"
+val baseVersionName = Regex("""project\(mindstone VERSION ([\d.]+)""")
+    .find(rootDir.resolve("../CMakeLists.txt").readText())!!.groupValues[1]
 
 // The release key. The same key must sign every release, or the app cannot
 // be updated without uninstalling it first. See android/README.md.

@@ -1,0 +1,39 @@
+# Publishes a Release when a commit on main brings a new version (the one in
+# CMakeLists.txt) and both CI and Android have passed for it, emulators
+# included. Whichever finishes last publishes; the other finds nothing to do.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI, Android]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    # Only what is already on main: never a pull request or another branch.
+    if: >
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Publish, if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: tools/release.sh "$SHA"

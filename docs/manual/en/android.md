@@ -21,7 +21,7 @@ again, it leaves the game.
 On a phone, use [Gerar jogo](ide-android.md#building-the-game). On a computer, with MindStone's APK as the base:
 
 ```sh
-mindstone build game.ss --name "My Game" --runtime mindstone-VERSION.apk
+mindstone build game.ss --name "My Game" --runtime mindstone-android.apk
 adb install game.apk
 ```
 

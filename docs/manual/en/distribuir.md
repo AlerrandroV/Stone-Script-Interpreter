@@ -45,22 +45,16 @@ too.
 ## For another system
 
 Nothing is compiled: the build copies a `mindstone` and attaches the game. To
-build the game for another system, give it that system's `mindstone`, downloaded
-from the
-[Releases](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases) or
-from the CI artifacts:
+build the game for another system, give it that system's `mindstone`, from
+[Installation](instalacao.md#download):
 
 | Target | `--runtime` | Result |
 |---|---|---|
 | Linux | Linux's `bin/mindstone` | executable |
 | Windows | `mindstone.exe` | `.exe` |
 | macOS | macOS's `bin/mindstone` | `.app` |
-| [Android](android.md) | `mindstone-VERSION.apk` | signed `.apk` |
+| [Android](android.md) | `mindstone-android.apk` | signed `.apk` |
 | [Browser](web.md) | `mindstone-web.html` | `.html` |
-
-> [!WARNING]
-> Release 0.1.0 is older than `build`, and its runtimes are refused. Use the ones
-> of the next version or the CI artifacts.
 
 ## macOS
 

@@ -85,9 +85,14 @@ El sitio se publica solo con cada push a `main`.
 
 ## Publicar una versión
 
-Una etiqueta `v*` hace que el CI publique los binarios y el APK en una Release:
+Cambia el número en `project(mindstone VERSION …)`, en `CMakeLists.txt`, y en los
+dos archivos que menciona. Cuando el cambio llega a `main` y pasan todas las
+pruebas, el workflow `release.yml` crea solo la etiqueta y la
+[Release](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases), con los
+binarios, el APK firmado y la página web.
+
+Para comprobarlo antes, sin publicar nada:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+GH_REPO=AlerrandroV/Stone-Script-Interpreter tools/release.sh COMMIT --dry-run
 ```

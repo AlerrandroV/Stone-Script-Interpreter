@@ -500,7 +500,7 @@ func MontarCapa(pai, largura)
   var y = 18
   y = y + Texto(pai, txt.T("lema"), 0, y, largura, CLARO) + 1
   y = y + Texto(pai, string.Format(txt.T("apresentacao"), "[color=#ffd75f]mindstone[/color]"), 0, y, largura, #c8c8d0) + 1
-  var x = Acao(pai, "  " + txt.T("comecar") + "  ", 0, y, AMARELO, "ir", "instalacao").w + 2
+  var x = Acao(pai, "  " + txt.T("baixar") + "  ", 0, y, AMARELO, "ir", "instalacao").w + 2
   x = x + Acao(pai, "  " + txt.T("primeiro_jogo") + "  ", x, y, CLARO, "ir", "primeiro-jogo").w + 2
   ?x + string.Size(txt.T("jogar")) + 4 > largura
     x = 0

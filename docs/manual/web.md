@@ -12,7 +12,7 @@ mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-web.html
 O `jogo.html` abre com dois cliques, sem servidor, e pode ser hospedado no
 GitHub Pages, no itch.io (tipo "HTML") ou em qualquer site.
 
-O `mindstone-web.html` vem nos Releases e nos artifacts do CI. Aberto sem jogo,
+O [mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html) está em [Instalação](instalacao.md#baixar). Aberto sem jogo,
 ele pede scripts `.ss` do disco e os roda.
 
 ## Diferenças

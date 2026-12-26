@@ -21,7 +21,7 @@ otra vez, sale del juego.
 En el móvil, usa [Gerar jogo](ide-android.md#generar-el-juego). En el ordenador, con el APK de MindStone como base:
 
 ```sh
-mindstone build juego.ss --name "Mi Juego" --runtime mindstone-VERSIÓN.apk
+mindstone build juego.ss --name "Mi Juego" --runtime mindstone-android.apk
 adb install juego.apk
 ```
 

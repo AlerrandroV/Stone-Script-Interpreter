@@ -22,7 +22,7 @@ var TEXTOS = [
 ^["copiar", "Copiar", "Copy", "Copiar", "Копировать"],
 ^["lema", "Jogos em ASCII, com uma linguagem pequena, em qualquer tela.", "ASCII games, in a small language, on any screen.", "Juegos en ASCII, con un lenguaje pequeño, en cualquier pantalla.", "ASCII-игры на маленьком языке для любого экрана."],
 ^["apresentacao", "O {0} é um interpretador livre de StoneScript, a linguagem do Stone Story RPG. Ele roda no terminal, numa janela, no Android e no navegador. Este site é um programa em StoneScript: menu, busca, texto e desenhos.", "{0} is a free interpreter for StoneScript, the language of Stone Story RPG. It runs in the terminal, in a window, on Android and in the browser. This site is a StoneScript program: menu, search, text and drawings.", "{0} es un intérprete libre de StoneScript, el lenguaje de Stone Story RPG. Funciona en la terminal, en una ventana, en Android y en el navegador. Este sitio es un programa en StoneScript: menú, búsqueda, texto y dibujos.", "{0} — свободный интерпретатор StoneScript, языка игры Stone Story RPG. Он работает в терминале, в окне, на Android и в браузере. Этот сайт — программа на StoneScript: меню, поиск, текст и рисунки."],
-^["comecar", "Começar", "Get started", "Empezar", "Начать"],
+^["baixar", "Baixar", "Download", "Descargar", "Скачать"],
 ^["primeiro_jogo", "Primeiro jogo", "First game", "Primer juego", "Первая игра"],
 ^["jogar", "Jogar", "Play", "Jugar", "Играть"],
 ^["sem_pagina", "Página não encontrada", "Page not found", "Página no encontrada", "Страница не найдена"],

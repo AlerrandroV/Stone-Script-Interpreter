@@ -337,7 +337,7 @@ void check_site(const Pages& pages, int columns) {
 
 // Which language the site opens in, and how the reader changes it.
 void check_languages() {
-    const std::string words[] = {"Buscar", "Search", "Buscar", "Поиск"}, home[] = {"Começar", "Get started", "Empezar", "Начать"};
+    const std::string words[] = {"Buscar", "Search", "Buscar", "Поиск"}, home[] = {"Baixar", "Download", "Descargar", "Скачать"};
     const std::string loops[] = {"Laços", "Loops", "Bucles", "Циклы"};
     // The address wins, then the browser. Without a translation, English.
     const struct {

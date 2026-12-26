@@ -2,6 +2,21 @@
 
 <!-- arte: instalar 7 -->
 
+## Download
+
+| System | File |
+|---|---|
+| Android 7 or newer | [mindstone-android.apk](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk) |
+| Windows 10, 11 | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-x86_64.zip) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-arm64.zip) |
+| macOS | [Apple Silicon](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-arm64.tar.gz) · [Intel](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-x86_64.tar.gz) |
+| Linux | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-x86_64.tar.gz) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-arm64.tar.gz) · [armv7](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-armv7.tar.gz) · [i386](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-i386.tar.gz) · [riscv64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-riscv64.tar.gz) · [ppc64le](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-ppc64le.tar.gz) · [s390x](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-s390x.tar.gz) |
+| Browser | [mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html) |
+
+These are the files of the latest version. The earlier ones, and the
+`SHA256SUMS` to check them, are in the
+[Releases](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases). The Linux binaries need
+glibc 2.35 or newer (2.41 on riscv64 and s390x) and readline.
+
 ## Linux and macOS
 
 ```sh
@@ -41,9 +56,9 @@ curl -fsSL URL | bash -s -- --prefix /usr/local
 
 ## Windows
 
-1. Download `mindstone-windows-x86_64.zip` (or `-arm64`) from the
-   [latest Release](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases)
-   or from the CI artifacts.
+1. Download
+   [mindstone-windows-x86_64.zip](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-x86_64.zip)
+   (or [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-arm64.zip)).
 2. Extract it wherever you like. The program is `bin\mindstone.exe` and needs
    nothing else installed.
 3. Run it in Windows Terminal or in the console of Windows 10 or newer:
@@ -54,30 +69,27 @@ bin\mindstone.exe share\mindstone\examples\cripta.ss
 
 ## Android
 
-Install the APK `mindstone-VERSION.apk`. The app has an editor, a console, a
-terminal and the example games. See [Android](android.md).
+1. On the phone, download
+   [mindstone-android.apk](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk)
+   and open it.
+2. Android asks you to allow installing apps from that source. Allow it and
+   confirm.
+
+The app has an editor, a console, a terminal and the example games. A new version
+installs over the old one and keeps your projects. See [Android](android.md).
 
 ## Browser
 
-There is nothing to install: open `mindstone-web.html` and choose a `.ss`
+There is nothing to install: download
+[mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html),
+open it and choose a `.ss`
 script from your disk. See [Browser](web.md).
 
-## Systems with a ready-made binary
-
-| System | Architectures |
-|---|---|
-| Linux | x86_64, arm64, armv7, i386, riscv64, ppc64le, s390x |
-| macOS | arm64 (Apple Silicon), x86_64 (Intel) |
-| Windows 10 and 11 | x86_64, arm64 |
-
-The Linux binaries need glibc 2.35 or newer (2.41 on riscv64 and s390x) and
-readline.
+## Building from source
 
 > [!NOTE]
-> This manual follows the `main` branch. What is new there, such as `ui`,
-> reaches the binaries in the next Release. To use it now, build the project.
-
-## Building from source
+> This manual follows the `main` branch. What is new there reaches the
+> binaries in the next version. To use it now, build the project.
 
 ```sh
 git clone https://github.com/AlerrandroV/Stone-Script-Interpreter

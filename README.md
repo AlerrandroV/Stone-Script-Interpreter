@@ -16,6 +16,25 @@ um site cuja interface inteira é um programa em StoneScript. Os textos estão e
 português, [inglês](docs/manual/en/README.md),
 [espanhol](docs/manual/es/README.md) e [russo](docs/manual/ru/README.md).
 
+## Baixar
+
+**[Baixar o app para Android (APK)](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk)**: editor, console,
+terminal, versões e GitHub para fazer jogos inteiros no celular.
+
+| Sistema | Arquivo |
+|---|---|
+| Android 7 ou mais novo | [mindstone-android.apk](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk) |
+| Windows 10, 11 | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-x86_64.zip) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-arm64.zip) |
+| macOS | [Apple Silicon](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-arm64.tar.gz) · [Intel](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-x86_64.tar.gz) |
+| Linux | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-x86_64.tar.gz) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-arm64.tar.gz) · [armv7](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-armv7.tar.gz) · [i386](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-i386.tar.gz) · [riscv64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-riscv64.tar.gz) · [ppc64le](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-ppc64le.tar.gz) · [s390x](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-s390x.tar.gz) |
+| Navegador | [mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html) |
+
+São os arquivos da última versão. As anteriores e o `SHA256SUMS` estão nos
+[Releases](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases). Cada
+passo está no [manual](docs/manual/instalacao.md)
+([English](docs/manual/en/instalacao.md), [Español](docs/manual/es/instalacao.md),
+[Русский](docs/manual/ru/instalacao.md)).
+
 ## Instalação
 
 ```sh
@@ -65,20 +84,15 @@ Os binários de Linux precisam da glibc 2.35 ou mais nova (Ubuntu 22.04,
 Debian 12, Fedora 36 e posteriores; riscv64 e s390x precisam da glibc 2.41,
 como no Debian 13) e da readline. A biblioteca C++ já vem embutida.
 
-Quando uma tag `v*` é enviada, o CI publica os binários, um `SHA256SUMS` e,
-se a chave Android estiver configurada, o APK assinado, como um Release do
-GitHub. É de lá que o `install.sh` baixa. Para publicar uma versão:
-
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
+Quando a versão no `CMakeLists.txt` muda na `main` e todos os testes passam, o
+workflow `release.yml` publica um Release com os binários, o APK assinado, a
+página web e um `SHA256SUMS`. É de lá que o `install.sh` baixa.
 
 ### Windows
 
 O `install.sh` é só para Linux e macOS. No Windows, baixe o
-`mindstone-windows-x86_64.zip` (ou `-arm64`) do último Release ou dos
-artifacts do CI e extraia onde quiser. O `mindstone.exe` fica em `bin\` e
+`mindstone-windows-x86_64.zip` (ou `-arm64`) do último Release
+e extraia onde quiser. O `mindstone.exe` fica em `bin\` e
 não precisa de mais nada instalado. Rode no Windows Terminal ou no console
 do Windows (Windows 10 ou mais novo):
 
@@ -261,9 +275,6 @@ CI):
 ./build/mindstone build jogo.ss --runtime mindstone-macos-arm64/bin/mindstone -o jogo-mac
 ```
 
-Os runtimes do Release 0.1.0 são anteriores ao build e são recusados; use os
-da próxima versão ou dos artifacts do CI.
-
 O app de macOS não é assinado com um Developer ID. Se o macOS recusar um app
 baixado da internet, abra com o botão direito → Abrir, ou rode
 `xattr -dr com.apple.quarantine Nome.app`. Para distribuir sem esse aviso,
@@ -299,7 +310,7 @@ e rode `emcmake cmake -S . -B build-web && cmake --build build-web`; sai
 
 ### Android
 
-Com o APK do app MindStone (`mindstone-VERSÃO.apk`, do Release ou dos
+Com o APK do app MindStone (`mindstone-android.apk`, do Release ou dos
 artifacts do CI) como runtime, o build gera um **app Android** só com o jogo:
 abre direto em tela cheia, com o nome do jogo embaixo do ícone, e instala ao
 lado do MindStone e de outros jogos. Não precisa do SDK do Android nem de
@@ -307,7 +318,7 @@ Java: o `mindstone` mesmo monta e assina o APK. No celular, o próprio app faz
 isso em **Gerar jogo** (veja [`android/README.md`](android/README.md#gerar-jogo)).
 
 ```sh
-./build/mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-0.2.0.apk
+./build/mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-android.apk
 # gera jogo.apk; instale com adb install jogo.apk ou copie para o celular
 ```
 

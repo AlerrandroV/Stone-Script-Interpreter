@@ -44,22 +44,16 @@ Los WAV escritos en [`audio.Load("…")`](som.md#archivos-wav) también van solo
 ## Para otro sistema
 
 No se compila nada: el build copia un `mindstone` y le añade el juego. Para
-generar el juego de otro sistema, dale el `mindstone` de ese sistema, descargado
-de las
-[Releases](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases) o de
-los artefactos del CI:
+generar el juego de otro sistema, dale el `mindstone` de ese sistema, que se descarga en
+[Instalación](instalacao.md#descargar):
 
 | Destino | `--runtime` | Resultado |
 |---|---|---|
 | Linux | `bin/mindstone` de Linux | ejecutable |
 | Windows | `mindstone.exe` | `.exe` |
 | macOS | `bin/mindstone` de macOS | `.app` |
-| [Android](android.md) | `mindstone-VERSIÓN.apk` | `.apk` firmado |
+| [Android](android.md) | `mindstone-android.apk` | `.apk` firmado |
 | [Navegador](web.md) | `mindstone-web.html` | `.html` |
-
-> [!WARNING]
-> La Release 0.1.0 es anterior a `build`, y sus runtimes se rechazan. Usa los de la
-> próxima versión o los artefactos del CI.
 
 ## macOS
 

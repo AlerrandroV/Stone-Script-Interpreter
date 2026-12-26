@@ -86,9 +86,14 @@ The site is published by itself at each push to `main`.
 
 ## Publishing a version
 
-A `v*` tag makes the CI publish the binaries and the APK in a Release:
+Change the number in `project(mindstone VERSION …)`, in `CMakeLists.txt`, and in
+the two files it names. When the change reaches `main` and every test passes, the
+`release.yml` workflow creates the tag and the
+[Release](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases) by itself,
+with the binaries, the signed APK and the web page.
+
+To check first, without publishing anything:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+GH_REPO=AlerrandroV/Stone-Script-Interpreter tools/release.sh COMMIT --dry-run
 ```

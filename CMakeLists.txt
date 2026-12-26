@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
-project(mindstone VERSION 0.1.0 LANGUAGES CXX)
+project(mindstone VERSION 0.2.0 LANGUAGES CXX)
+
+# A new number here, on main, publishes a Release (.github/workflows/release.yml).
+# The Android app reads it from this file; these two carry their own copy.
+file(STRINGS include/stone/console.hpp version_line REGEX "kVersion = \"${PROJECT_VERSION}\"")
+file(STRINGS windows/mindstone.manifest manifest_line REGEX "name=\"mindstone\" version=\"${PROJECT_VERSION}.0\"")
+if(NOT version_line OR NOT manifest_line)
+  message(FATAL_ERROR "The version ${PROJECT_VERSION} is not in include/stone/console.hpp or in windows/mindstone.manifest")
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

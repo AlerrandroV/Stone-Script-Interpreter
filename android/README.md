@@ -374,8 +374,9 @@ O workflow `.github/workflows/android.yml`:
 
 - Em push na `main` e em execuções manuais, gera o APK de release assinado
   com a chave fixa e o APK de depuração.
-- Em tags `v*` (como `v0.1.0`), também anexa o APK assinado ao Release do
-  GitHub, junto com os binários do `mindstone`.
+- Quando a versão no `CMakeLists.txt` muda na `main` e todos os testes passam,
+  inclusive os dos emuladores, o `release.yml` põe esse APK assinado no Release
+  do GitHub, como `mindstone-android.apk`, junto com os binários do `mindstone`.
 - Em pull requests, gera só o APK de depuração. A chave nunca fica disponível
   para código que ainda não foi aceito.
 - Mostra no resumo da execução a impressão digital SHA-256 do certificado.
@@ -383,9 +384,9 @@ O workflow `.github/workflows/android.yml`:
 - Usa o número da execução como `versionCode`, que precisa crescer a cada
   versão. Não renomeie o arquivo do workflow, ou a contagem recomeça.
 
-Os APKs ficam em **Actions > execução > Artifacts**:
+Os APKs de cada execução ficam em **Actions > execução > Artifacts**:
 
-- `mindstone-0.1.0.N.apk`: versão assinada, que atualiza por cima da anterior.
+- `mindstone-0.2.0.N.apk`: versão assinada, que atualiza por cima da anterior.
 - `mindstone-debug-N.apk`: versão de depuração. Ela usa outro ID
   (`…mindstone.debug`), então é instalada ao lado da versão normal, sem
   conflito.
@@ -498,7 +499,7 @@ São dois apps neste projeto Gradle, com o código do jogo em comum:
 | `game/` | o app que vira os jogos: só a tela, sem Material, com dois motores por processador (`libmindstone_jni.so` sem Lua e `libmindstone_lua.so` com) |
 
 O APK de `game/` vai dentro do MindStone, em `assets/mindstone-game.apk`. O
-`mindstone build`, no celular ou no PC (`--runtime mindstone-VERSÃO.apk`, veja
+`mindstone build`, no celular ou no PC (`--runtime mindstone-android.apk`, veja
 o [README](../README.md#android)), tira-o de lá, põe o jogo em
 `assets/game.msb`, deixa só o motor de que ele precisa e assina.
 

@@ -21,7 +21,7 @@ teclado; de novo, sai do jogo.
 Pelo celular, use [Gerar jogo](ide-android.md#gerar-o-jogo). No computador, com o APK do MindStone como base:
 
 ```sh
-mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-VERSÃO.apk
+mindstone build jogo.ss --name "Meu Jogo" --runtime mindstone-android.apk
 adb install jogo.apk
 ```
 

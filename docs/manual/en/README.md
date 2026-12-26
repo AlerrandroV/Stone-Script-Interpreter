@@ -10,6 +10,9 @@ whose whole interface is a program written in StoneScript.
 `mindstone` is a fan project, not affiliated with Martian Rex, and includes no
 code or art from Stone Story RPG.
 
+**[Download MindStone](instalacao.md)** for Android, Windows, macOS, Linux and the
+browser.
+
 ## Getting started
 
 - [Installation](instalacao.md)

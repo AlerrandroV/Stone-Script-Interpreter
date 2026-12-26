@@ -2,6 +2,20 @@
 
 <!-- arte: instalar 7 -->
 
+## Baixar
+
+| Sistema | Arquivo |
+|---|---|
+| Android 7 ou mais novo | [mindstone-android.apk](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk) |
+| Windows 10, 11 | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-x86_64.zip) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-arm64.zip) |
+| macOS | [Apple Silicon](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-arm64.tar.gz) · [Intel](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-macos-x86_64.tar.gz) |
+| Linux | [x86_64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-x86_64.tar.gz) · [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-arm64.tar.gz) · [armv7](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-armv7.tar.gz) · [i386](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-i386.tar.gz) · [riscv64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-riscv64.tar.gz) · [ppc64le](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-ppc64le.tar.gz) · [s390x](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-linux-s390x.tar.gz) |
+| Navegador | [mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html) |
+
+São os arquivos da última versão. As anteriores, e o `SHA256SUMS` para conferir,
+estão nos [Releases](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases). Os binários de Linux
+precisam da glibc 2.35 ou mais nova (2.41 em riscv64 e s390x) e da readline.
+
 ## Linux e macOS
 
 ```sh
@@ -41,9 +55,8 @@ curl -fsSL URL | bash -s -- --prefix /usr/local
 
 ## Windows
 
-1. Baixe `mindstone-windows-x86_64.zip` (ou `-arm64`) do
-   [último Release](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases)
-   ou dos artifacts do CI.
+1. Baixe o [mindstone-windows-x86_64.zip](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-x86_64.zip)
+   (ou o [arm64](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-windows-arm64.zip)).
 2. Extraia onde quiser. O programa é `bin\mindstone.exe` e não precisa de mais
    nada instalado.
 3. Rode no Windows Terminal ou no console do Windows 10 ou mais novo:
@@ -54,30 +67,27 @@ bin\mindstone.exe share\mindstone\examples\cripta.ss
 
 ## Android
 
-Instale o APK `mindstone-VERSÃO.apk`. O app traz editor, console, terminal e
-os jogos de exemplo. Veja [Android](android.md).
+1. No celular, baixe o [mindstone-android.apk](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-android.apk)
+   e abra-o.
+2. O Android pede para permitir a instalação de apps dessa fonte. Permita e
+   confirme.
+
+O app traz editor, console, terminal e os jogos de exemplo. Uma versão nova
+instala por cima da anterior e mantém os projetos. Veja
+[Android](android.md).
 
 ## Navegador
 
-Não há o que instalar: abra `mindstone-web.html` e escolha um script `.ss` do
+Não há o que instalar: baixe o
+[mindstone-web.html](https://github.com/AlerrandroV/Stone-Script-Interpreter/releases/latest/download/mindstone-web.html),
+abra-o e escolha um script `.ss` do
 disco. Veja [Navegador](web.md).
 
-## Sistemas com binário pronto
-
-| Sistema | Arquiteturas |
-|---|---|
-| Linux | x86_64, arm64, armv7, i386, riscv64, ppc64le, s390x |
-| macOS | arm64 (Apple Silicon), x86_64 (Intel) |
-| Windows 10 e 11 | x86_64, arm64 |
-
-Os binários de Linux precisam da glibc 2.35 ou mais nova (2.41 em riscv64 e
-s390x) e da readline.
+## Compilar do código
 
 > [!NOTE]
-> Este manual acompanha a branch `main`. O que é novo nela, como a `ui`, chega
-> aos binários no Release seguinte. Para usar já, compile o projeto.
-
-## Compilar do código
+> Este manual acompanha a branch `main`. O que é novo nela chega aos binários na
+> versão seguinte. Para usar já, compile o projeto.
 
 ```sh
 git clone https://github.com/AlerrandroV/Stone-Script-Interpreter

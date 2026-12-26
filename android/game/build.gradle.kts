@@ -8,7 +8,8 @@ plugins {
 }
 
 val ciVersionCode = System.getenv("MINDSTONE_VERSION_CODE")?.toIntOrNull()
-val baseVersionName = "0.1.0"  // as in ../app
+val baseVersionName = Regex("""project\(mindstone VERSION ([\d.]+)""")
+    .find(rootDir.resolve("../CMakeLists.txt").readText())!!.groupValues[1]
 
 android {
     namespace = "io.github.alerrandrov.mindstone"
