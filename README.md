@@ -353,7 +353,7 @@ OFL 1.1, veja [`third_party/unifont`](third_party/unifont/README.md)).
 ## App para Android
 
 A pasta [`android/`](android/README.md) tem o app MindStone: projetos com pastas,
-abas, histórico de versões com git e exportação em `.zip`, editor com cores de sintaxe e verificação de erros, console StoneScript,
+abas, histórico de versões com git, envio ao GitHub e exportação em `.zip`, editor com cores de sintaxe e verificação de erros, console StoneScript,
 terminal com os comandos `mindstone run/check/edit/build`, geração do jogo como
 app Android ou página web e tela de jogo controlada por teclado físico, controle (como o DualShock 4) ou toque. Ele usa o mesmo
 núcleo C++ do `mindstone`, e os scripts podem ler teclas, botões e dedos

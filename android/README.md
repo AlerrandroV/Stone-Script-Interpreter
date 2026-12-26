@@ -17,6 +17,8 @@ dois.
   A orientação segue `config.orientation`.
 - **Versões** (menu ⋮ do projeto): guarda versões do projeto, mostra o que
   mudou e volta atrás, sem internet. É um repositório git de verdade.
+- **GitHub** (em Versões): publica o projeto, envia e recebe versões. Na lista
+  de projetos, **Baixar do GitHub** traz um repositório.
 - **Gerar jogo** (menu ⋮ do projeto): faz do projeto um app Android ou uma
   página web, sem PC nem internet.
 - **Console e terminal** (menu ⋮ da lista ou do projeto), em duas abas. As
@@ -36,6 +38,7 @@ Dentro da área privada do app (`~` no terminal):
 | `builds/NOME/` | o último app e a última página gerados do projeto |
 | `keys/` | a chave que assina os seus jogos |
 | `git-autor` | o nome e o e-mail que vão nas versões |
+| `github/` | o acesso à sua conta do GitHub, cifrado |
 
 **Rodar** (▶) roda sempre o arquivo principal, mesmo com outro aberto. Ele fica
 em `project.cfg`:
@@ -67,12 +70,14 @@ Num projeto com versões, o app pergunta se o zip leva o histórico. Ele contém
 as versões antigas e o nome e o e-mail de quem as fez: desmarque para mandar o
 projeto a alguém sem isso.
 
-**Desinstalar o app apaga todos os projetos.** Exporte os que quiser guardar.
+**Desinstalar o app apaga todos os projetos.** Exporte ou publique no GitHub os
+que quiser guardar.
 
 ### Versões
 
 **Versões**, no menu ⋮ do projeto ou segurando o projeto na lista, guarda como
-ele estava em cada momento. Tudo fica no celular.
+ele estava em cada momento. Tudo fica no celular, a não ser que você publique
+o projeto no GitHub.
 
 - **Começar a guardar versões** cria o histórico. Na primeira vez, o app pede
   um nome e um e-mail, que ficam gravados em cada versão de todos os projetos.
@@ -94,7 +99,45 @@ Voltar ou desfazer não muda `package` nem
 
 No PC, o `git` abre o projeto exportado com o histórico. Um projeto vindo de lá
 também abre aqui. Se ele estiver fora de um ramo ou no meio de uma junção, dá
-para ver o histórico, mas não para salvar. Ainda não há ramos nem GitHub no app.
+para ver o histórico, mas não para salvar. O app não cria nem troca ramos.
+
+### GitHub
+
+Serve para ter uma cópia fora do celular e continuar o mesmo jogo no PC ou em
+outro aparelho.
+
+- **Entrar:** o app mostra um código, que você digita no site do GitHub. Sua
+  senha não passa pelo app. A permissão pedida vale para todos os seus
+  repositórios, porque o GitHub não oferece uma menor a este tipo de app; o app
+  só mexe nos que você escolher.
+- **Publicar no GitHub** cria um repositório, privado se você não mudar, e
+  envia todas as versões do projeto, com o nome e o e-mail gravados em cada
+  uma. Dá para usar nas próximas o e-mail anônimo que o GitHub oferece. As
+  antigas não mudam.
+- **Enviar** manda as versões salvas. O que ainda não virou versão não vai. Se
+  houver versões novas no GitHub, o app pede para receber antes: ele nunca
+  apaga nada de lá.
+- **Receber** junta o que veio com o que está aqui. O que não estava salvo
+  vira antes a versão "Antes de receber". Mudanças em arquivos ou em linhas
+  diferentes se juntam sozinhas. Se os dois lados mudaram o mesmo trecho, o
+  app pergunta, arquivo por arquivo, qual fica; o outro continua no histórico.
+- **Baixar do GitHub**, no menu ⋮ da lista de projetos, faz um projeto de um
+  repositório seu ou de um link. Um repositório público não exige entrar. Vem
+  só o ramo principal, com até 5.000 arquivos e 200 MB.
+- **Desligar do GitHub** esquece o endereço. O projeto e o repositório
+  continuam, cada um por si.
+- **Sair do GitHub**, no menu ⋮ de Versões, apaga o acesso do celular. Para
+  cancelá-lo também no site: **Settings → Applications → Authorized OAuth Apps**.
+
+Ao receber, `package` continua o deste celular e `version_code` fica com o
+maior número, para o jogo instalado sempre poder atualizar.
+
+O acesso fica cifrado com uma chave que o Android guarda e não entrega, fora
+dos backups, dos zips e dos jogos. O app só o envia a `github.com` e
+`api.github.com`, mesmo que um projeto importado aponte para outro site.
+
+O GitHub recusa o envio de versões que mudam `.github/workflows`, porque o app
+não pede essa permissão. Envie essas pelo PC.
 
 ### Vindo de uma versão sem projetos
 
@@ -216,16 +259,18 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `git log` | lista as versões |
 | `git commit -m "TEXTO"` | salva uma versão com tudo que mudou |
 | `git restore ARQUIVO` | desfaz as mudanças de um arquivo (um arquivo novo não é apagado) |
+| `git push` / `git pull` | envia e recebe versões pelo GitHub; havendo escolhas a fazer, `git pull` não muda nada e manda abrir Versões |
+| `git clone LINK` | baixa um repositório do GitHub como projeto |
 | `clear` / `exit` | limpa a tela / reinicia o shell |
 
 Os comandos `mindstone` e `git` são do app, não do shell: não funcionam com `|`,
-`>` nem `&&`. O `git` só tem os comandos acima e vale para projetos que já
-guardam versões.
+`>` nem `&&`. O `git` só tem os comandos acima e, fora o `git clone`, vale para
+projetos que já guardam versões. `^C` cancela o que está usando a internet.
 
 Os pacotes instalados na pasta do projeto funcionam nos scripts e no
 console dele com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
-valem para todos os projetos. Por causa dos pacotes, o app pede a permissão de
-internet. Os jogos gerados não a têm.
+valem para todos os projetos. Por causa dos pacotes e do GitHub, o app pede a
+permissão de internet. Os jogos gerados não a têm.
 
 O terminal não é um terminal de verdade (o Android não dá um pseudo-terminal
 ao app): os programas veem a saída como arquivo, então não há cores nem
@@ -364,8 +409,22 @@ versões, confere o SHA-256 e o descompacta com `tar`:
 | SHA-256 | `a88a42a4ea9bdab7aa8686eead3bf7d9c6dd74529caca16ab22eaa92433d31d9` |
 | Licença | GPL 2 com uma exceção que permite usá-la em programas de qualquer licença; o texto vai no app, em `assets/licenses/libgit2.txt` |
 
-Ela é usada sem mudanças e sem rede, e os jogos gerados não a levam. No PC, os
+Ela é usada sem mudanças e não abre conexões: quem fala com o GitHub é o app,
+pelo HTTPS do Android. Os jogos gerados não a levam. No PC, os
 testes dela rodam com `cmake -DMINDSTONE_BUILD_GIT=ON`.
+
+### GitHub no seu próprio app
+
+O app se identifica no GitHub com o **Client ID** de um OAuth App. Ele é
+público e fica em `app/src/main/res/values/github.xml`. Sem ele, o app compila e
+funciona, mas não entra em contas. Para usar o seu:
+
+1. No GitHub: **Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. Dê um nome e ponha o endereço do seu repositório nos dois campos de link.
+3. Marque **Enable Device Flow** e salve.
+4. Copie o Client ID para `github_client_id`.
+
+Não crie um Client secret: o app não o usa, e ele nunca deve ir para o código.
 
 ### Com a página web
 
@@ -391,6 +450,10 @@ dentro do próprio app, atualiza este por cima para conferir que os dados
 continuam, e joga no Chromium a página gerada no emulador.
 
 O `git` do PC também confere um histórico feito no emulador.
+
+As telas do GitHub usam um site de mentira, dentro do próprio teste: nenhuma
+conta de verdade é usada. No PC, `ctest -R git_remote` envia e recebe com o
+`git` de verdade.
 
 As regras de projetos, arquivos, zip, chave, versões e cores têm testes que não precisam de
 aparelho (`app/src/test`): `./gradlew testDebugUnitTest`.
