@@ -35,6 +35,13 @@ jint argb(stone::Rgb c) {
     return static_cast<jint>(0xFF000000u | (static_cast<unsigned>(c.r) << 16) | (static_cast<unsigned>(c.g) << 8) | c.b);
 }
 
+// What every game has here, run by the IDE or built.
+void prepare(stone::Runtime& rt) {
+    rt.set_audio_output(stone::Runtime::AudioOutput::Waiting);
+    rt.keys().set_precise(true);  // touch and gamepads report releases
+    rt.set_clipboard(true);
+}
+
 // Indexes for configInt (keep in sync with NativeEngine.kt).
 enum ConfigKey { kFps = 0, kWidth = 1, kHeight = 2, kVertical = 3, kBorder = 4 };
 
@@ -51,8 +58,7 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
     try {
         e->rt = std::make_unique<stone::Runtime>(
             project_options(env, project_dir, storage_dir, storage_base, global_packages));
-        e->rt->set_audio_output(stone::Runtime::AudioOutput::Waiting);
-        e->rt->keys().set_precise(true);  // touch and gamepads report releases
+        prepare(*e->rt);
         const std::string file = to_utf8(env, path);
         stone::Diagnostics diags(file.substr(file.find_last_of('/') + 1));
         if (!e->rt->load_file(file, diags)) e->load_errors = format_diagnostics(diags);
@@ -83,9 +89,7 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
         o.mobile = true;
         o.files = std::make_shared<const std::map<std::string, std::string>>(bundle.files);
         e->rt = std::make_unique<stone::Runtime>(o);
-        e->rt->set_audio_output(stone::Runtime::AudioOutput::Waiting);
-        e->rt->keys().set_precise(true);
-        e->rt->set_clipboard(true);
+        prepare(*e->rt);
         stone::Diagnostics diags(bundle.main);
         const std::string main = stone::Interpreter::kBundlePrefix + bundle.main;
         if (!e->rt->load_text(main, bundle.files.at(bundle.main), diags)) {
