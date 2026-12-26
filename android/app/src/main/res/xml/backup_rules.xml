@@ -4,5 +4,7 @@
 <full-backup-content>
     <exclude domain="file" path="builds/" />
     <exclude domain="file" path="keys/" />
+    <exclude domain="file" path="github/" />
     <exclude domain="file" path="tmp-import/" />
+    <exclude domain="file" path="tmp-clone/" />
 </full-backup-content>

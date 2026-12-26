@@ -4,10 +4,14 @@
     <cloud-backup>
         <exclude domain="file" path="builds/" />
         <exclude domain="file" path="keys/" />
+        <exclude domain="file" path="github/" />
         <exclude domain="file" path="tmp-import/" />
+        <exclude domain="file" path="tmp-clone/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="builds/" />
+        <exclude domain="file" path="github/" />
         <exclude domain="file" path="tmp-import/" />
+        <exclude domain="file" path="tmp-clone/" />
     </device-transfer>
 </data-extraction-rules>

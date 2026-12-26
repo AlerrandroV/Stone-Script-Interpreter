@@ -45,4 +45,4 @@ object Names {
 }
 
 /** A problem to show to the user, already in their language. */
-class ProjectException(message: String) : Exception(message)
+open class ProjectException(message: String) : Exception(message)
