@@ -255,12 +255,12 @@ JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_aud
 }
 
 JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_mix(JNIEnv* env, jclass, jlong handle,
-                                                                             jshortArray out) {
+                                                                             jshortArray out, jint rate) {
     std::int16_t piece[2 * 256];
     const jsize size = env->GetArrayLength(out);
     for (jsize at = 0; at + 1 < size;) {
         const jsize n = std::min<jsize>(size - at, 2 * 256) & ~1;
-        engine(handle)->rt->mixer().mix(piece, static_cast<std::size_t>(n / 2));
+        engine(handle)->rt->mixer().mix(piece, static_cast<std::size_t>(n / 2), rate);
         env->SetShortArrayRegion(out, at, n, piece);
         at += n;
     }

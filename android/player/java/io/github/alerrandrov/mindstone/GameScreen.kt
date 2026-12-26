@@ -72,7 +72,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
             return
         }
 
-        sound = GameSound(handle)
+        sound = GameSound(handle, getSystemService(Context.AUDIO_SERVICE) as AudioManager)
         volumeControlStream = AudioManager.STREAM_MUSIC
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

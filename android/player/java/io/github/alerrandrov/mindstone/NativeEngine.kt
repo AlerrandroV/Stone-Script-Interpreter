@@ -72,8 +72,8 @@ object NativeEngine {
     @JvmStatic external fun setAudioOutput(handle: Long, output: Int)
     /** Something has played, so the output is worth opening. */
     @JvmStatic external fun audioUsed(handle: Long): Boolean
-    /** Fills [out] with the next stereo samples, 44,100 a second. */
-    @JvmStatic external fun mix(handle: Long, out: ShortArray)
+    /** Fills [out] with the next stereo samples, [rate] a second. */
+    @JvmStatic external fun mix(handle: Long, out: ShortArray, rate: Int)
 
     @JvmStatic external fun lastError(handle: Long): String
     @JvmStatic external fun quitRequested(handle: Long): Boolean

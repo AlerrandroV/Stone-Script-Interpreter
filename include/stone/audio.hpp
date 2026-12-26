@@ -85,7 +85,8 @@ public:
     float volume() const;
     bool used() const;  // something has played, so the system's output is worth opening
 
-    void mix(std::int16_t* out, std::size_t frames);  // stereo, left and right alternate
+    // Stereo, left and right alternate; `rate` is that of whoever plays it.
+    void mix(std::int16_t* out, std::size_t frames, int rate = kRate);
 
 private:
     struct Voice {

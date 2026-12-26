@@ -1,5 +1,7 @@
 package io.github.alerrandrov.mindstone
 
+import android.content.Context
+import android.media.AudioManager
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,7 +36,7 @@ class SoundTest : UiTest() {
             assertEquals("", NativeEngine.errors(handle))
             assertTrue("the sound did not start", NativeEngine.audioUsed(handle))
             val samples = ShortArray(2048)
-            NativeEngine.mix(handle, samples)
+            NativeEngine.mix(handle, samples, 44_100)
             assertTrue("only silence", samples.any { it.toInt() != 0 })
         } finally {
             NativeEngine.destroy(handle)
@@ -61,10 +63,11 @@ class SoundTest : UiTest() {
     /** With music on, the output is never empty: whatever waits in it comes before a new sound. */
     @Test
     fun aNewSoundIsHeardAtOnce() {
-        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "atraso").apply { mkdirs() }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = File(context.cacheDir, "atraso").apply { mkdirs() }
         val script = File(dir, "som.ss").apply { writeText(loop) }
         val handle = NativeEngine.create(script.path, dir.path, dir.path, null, dir.path)
-        val sound = GameSound(handle)
+        val sound = GameSound(handle, context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
         try {
             NativeEngine.step(handle)
             sound.update()

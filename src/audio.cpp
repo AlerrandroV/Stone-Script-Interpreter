@@ -332,7 +332,7 @@ bool Mixer::used() const {
     return used_;
 }
 
-void Mixer::mix(std::int16_t* out, std::size_t frames) {
+void Mixer::mix(std::int16_t* out, std::size_t frames, int rate) {
     std::lock_guard<std::mutex> lock(mutex_);
     while (frames > 0) {
         // Gains go to their new value along each piece, so nothing clicks.
@@ -348,7 +348,7 @@ void Mixer::mix(std::int16_t* out, std::size_t frames) {
             }
             const Sound& s = *v.sound;
             const std::size_t have = s.frames(), ch = static_cast<std::size_t>(s.channels);
-            const double step = static_cast<double>(s.rate) / kRate * static_cast<double>(v.settings.pitch);
+            const double step = static_cast<double>(s.rate) / rate * static_cast<double>(v.settings.pitch);
             bool over = false;
             for (std::size_t i = 0; i < n; ++i) {
                 if (v.at >= static_cast<double>(have)) {

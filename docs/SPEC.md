@@ -850,6 +850,7 @@ Um som tem:
   ou 6 em mono, a 44100 Hz. Os sons gerados têm 16 bits, 44100 Hz e um canal.
 - **Mixer:** 44100 Hz, estéreo, 32 sons ao mesmo tempo. Com os 32 ocupados,
   sai o mais antigo que não está em `loop`; se todos estão, o novo não toca.
+  No Android, sai na taxa do próprio aparelho, com o menor atraso que ele aceita.
 - **Arquivos:** `Load` procura nas mesmas pastas do `import`, depois nos sons
   salvos. Um caminho absoluto, com `..` ou que saia do projeto por um atalho
   é erro. Scripts soltos, fora de um projeto, salvam separados pela pasta do script.

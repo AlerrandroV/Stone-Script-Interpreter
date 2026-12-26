@@ -2,13 +2,20 @@ package io.github.alerrandrov.mindstone
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Build
+import android.util.Log
 
 /**
  * Plays what the game's scripts play (SPEC 14.3). Its thread pulls the mixed
  * sound from the engine, so the engine must outlive it: see [close].
+ *
+ * A new sound waits for all that was written before it, and with music on
+ * there is always something. So little is written ahead, and only as much more
+ * as this device proves to need.
  */
-class GameSound(private val handle: Long) {
+class GameSound(private val handle: Long, private val manager: AudioManager) {
     private var thread: Thread? = null
     private var paused = false
     @Volatile private var running = false
@@ -61,7 +68,9 @@ class GameSound(private val handle: Long) {
 
     /** False if the output did not open or took no sound at all. */
     private fun playUntilStopped(): Boolean {
-        val least = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        // Only at the device's own rate does Android give the shortest way to the speaker.
+        val rate = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: 44_100
+        val least = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         if (least <= 0) return false
         val track = try {
             AudioTrack.Builder()
@@ -69,32 +78,47 @@ class GameSound(private val handle: Long) {
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .apply { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) oldLowLatency() }
                         .build(),
                 )
                 .setAudioFormat(
                     AudioFormat.Builder()
-                        .setSampleRate(RATE)
+                        .setSampleRate(rate)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                         .build(),
                 )
-                .setBufferSizeInBytes(2 * least)
+                .setBufferSizeInBytes(2 * least)  // room to grow; see below
+                .apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                    }
+                }
                 .build()
         } catch (e: RuntimeException) {  // no output, or too many open
             return false
         }
         var wrote = false
         try {
+            // What the device takes at a time: two of them, and 20 ms at least.
+            val turn = manager.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toIntOrNull()?.takeIf { it > 0 } ?: 256
+            track.setBufferSizeInFrames(maxOf(2 * turn, rate / 50))
             track.play()
-            val piece = ShortArray(2 * 512)
+            val piece = ShortArray(2 * 256)
             var written = 0L
+            var gaps = track.underrunCount
             while (running) {
-                NativeEngine.mix(handle, piece)
+                NativeEngine.mix(handle, piece, rate)
                 if (track.write(piece, 0, piece.size) <= 0) break
                 wrote = true
                 written += piece.size / 2
-                if (written > RATE) delay = maxOf(delay, waiting(track, written))
+                if (track.underrunCount > gaps) {  // the sound broke: this device needs more ahead
+                    gaps = track.underrunCount
+                    track.setBufferSizeInFrames(track.bufferSizeInFrames + turn)
+                }
+                if (written > rate) delay = maxOf(delay, waiting(track, written, rate))
             }
+            Log.i("mindstone", "sound at $rate Hz waited up to $delay ms, broke $gaps times")
             track.pause()
             track.flush()
         } catch (e: IllegalStateException) {
@@ -106,13 +130,15 @@ class GameSound(private val handle: Long) {
     }
 
     /** What was written and not played yet, in ms. */
-    private fun waiting(track: AudioTrack, written: Long): Int {
+    private fun waiting(track: AudioTrack, written: Long, rate: Int): Int {
         val played = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL  // an unsigned number that wraps
-        return (((written - played) and 0xFFFFFFFFL) * 1000 / RATE).toInt()
+        return (((written - played) and 0xFFFFFFFFL) * 1000 / rate).toInt()
     }
+
+    @Suppress("DEPRECATION")
+    private fun AudioAttributes.Builder.oldLowLatency() = setFlags(AudioAttributes.FLAG_LOW_LATENCY)
 
     companion object {
         const val THREAD = "mindstone-sound"
-        private const val RATE = 44_100
     }
 }

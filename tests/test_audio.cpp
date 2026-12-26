@@ -212,6 +212,13 @@ void mixer() {
     m.play(1, flat(0.5f, 1000, 22050), {});
     CHECK(around(heard(m, 3000), 2000));
 
+    // At another rate the sound lasts the same: half a second is 24000 frames at 48000 Hz.
+    m.play(1, flat(0.5f, 22050), {});
+    std::vector<std::int16_t> other(2 * 30000);
+    m.mix(other.data(), 30000, 48000);
+    CHECK(around(std::count_if(other.begin(), other.end(), [](std::int16_t s) { return s != 0; }) / 2, 24000));
+    CHECK(!m.playing(1));
+
     Mixer::Settings loop;
     loop.loop = true;
     m.play(1, flat(0.5f, 100), loop);
