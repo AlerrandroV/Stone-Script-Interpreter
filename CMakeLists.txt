@@ -128,7 +128,7 @@ option(MINDSTONE_BUILD_GIT "Build the project history on libgit2 (downloads it)"
 if(MINDSTONE_BUILD_GIT)
   enable_language(C)
   include(cmake/libgit2.cmake)
-  add_library(stone_git STATIC src/git.cpp)
+  add_library(stone_git STATIC src/git.cpp src/git_remote.cpp)
   target_include_directories(stone_git PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
                                        PRIVATE ${libgit2_SOURCE_DIR}/include)
   target_link_libraries(stone_git PRIVATE libgit2package)
@@ -279,6 +279,10 @@ if(MINDSTONE_BUILD_GIT)
   add_test(NAME git COMMAND test_git)
   # What it writes, read by git itself, and the other way around.
   add_test(NAME git_interop COMMAND test_git --with ${GIT_PROGRAM})
+  add_executable(test_git_remote tests/test_git_remote.cpp)
+  target_link_libraries(test_git_remote PRIVATE stone_git)
+  target_compile_options(test_git_remote PRIVATE ${MINDSTONE_WARNINGS})
+  add_test(NAME git_remote COMMAND test_git_remote ${GIT_PROGRAM})
 endif()
 
 add_executable(test_packages tests/test_packages.cpp)

@@ -1,6 +1,5 @@
 #include "stone/git.hpp"
 
-#include <git2.h>
 #include <git2/sys/config.h>
 #include <git2/sys/repository.h>
 
@@ -12,41 +11,18 @@
 #include <memory>
 #include <set>
 
+#include "git_internal.hpp"
+
 namespace stone::git {
 namespace fs = std::filesystem;
 
-namespace {
-
-template <typename T, void (*Free)(T*)>
-struct Owned {
-    T* p = nullptr;
-    Owned() = default;
-    Owned(const Owned&) = delete;
-    Owned& operator=(const Owned&) = delete;
-    ~Owned() { Free(p); }
-    T** out() { return &p; }
-    operator T*() const { return p; }
-};
-using Repo = Owned<git_repository, git_repository_free>;
-using Index = Owned<git_index, git_index_free>;
-using Tree = Owned<git_tree, git_tree_free>;
-using Commit = Owned<git_commit, git_commit_free>;
-using Ref = Owned<git_reference, git_reference_free>;
-using DiffList = Owned<git_diff, git_diff_free>;
-using Entry = Owned<git_tree_entry, git_tree_entry_free>;
-using Walk = Owned<git_revwalk, git_revwalk_free>;
-using Signature = Owned<git_signature, git_signature_free>;
-using Config = Owned<git_config, git_config_free>;
-using Blob = Owned<git_blob, git_blob_free>;
-using Builder = Owned<git_treebuilder, git_treebuilder_free>;
-using StatusList = Owned<git_status_list, git_status_list_free>;
+namespace internal {
 
 bool fail(std::string& error, const std::string& message) {
     error = message;
     return false;
 }
 
-// For a libgit2 call that failed.
 bool failed(std::string& error, const std::string& what) {
     const git_error* e = git_error_last();
     return fail(error, what + ": " + (e && e->message ? e->message : "erro desconhecido"));
@@ -122,8 +98,6 @@ bool show_hidden(git_repository* repo, std::string& error) {
     return true;
 }
 
-// Opens the repository in dir/.git. One that sends git elsewhere is refused:
-// the project may come from anyone.
 bool open(const std::string& dir, Repo& repo, std::string& error) {
     start();
     const fs::path git = local(dir, ".git");
@@ -168,7 +142,6 @@ bool open(const std::string& dir, Repo& repo, std::string& error) {
     return true;
 }
 
-// The last version; null when there is none yet.
 bool head(git_repository* repo, Commit& out, std::string& error) {
     Ref ref;
     const int rc = git_repository_head(ref.out(), repo);
@@ -186,7 +159,6 @@ bool head_tree(git_repository* repo, Tree& out, std::string& error) {
     return true;
 }
 
-// For what writes.
 bool may_write(git_repository* repo, std::string& error) {
     if (git_repository_state(repo) != GIT_REPOSITORY_STATE_NONE) {
         return fail(error, "Há uma junção ou outra operação do git pela metade neste projeto; termine-a no PC");
@@ -272,7 +244,6 @@ bool read_file(const fs::path& p, std::string& text) {
     return ok;
 }
 
-// No name in a version may lead out of the project, or into its history.
 bool safe(const std::string& path) {
     for (std::size_t start = 0, end = 0; end != std::string::npos; start = end + 1) {
         end = path.find('/', start);
@@ -432,7 +403,8 @@ bool keep_ignoring(const std::string& dir, git_repository* repo, std::string& er
 
 bool blank(const std::string& s) { return s.find_first_not_of(" \t\r\n") == std::string::npos; }
 
-}  // namespace
+}  // namespace internal
+using namespace internal;
 
 bool create(const std::string& dir, std::string& error) {
     start();

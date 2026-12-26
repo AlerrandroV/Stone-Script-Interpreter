@@ -7,6 +7,7 @@
 // makes sure that two of them never run at the same time.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -81,5 +82,50 @@ struct Own {
 // its place, nothing in the folder changes.
 bool go_back(const std::string& dir, const std::string& version, const Own& own, const std::string& message,
              const Author& author, std::string& id, std::string& error);
+
+// The same history elsewhere: a repository at GitHub, reached by HTTPS. The
+// app makes the requests, with the access to the account: this side only says
+// which, and never sees the access. All of them are to addresses that start
+// with the one given to set_remote or clone.
+class Http {
+public:
+    virtual ~Http() = default;
+    // Starts a request, one at a time: a GET if `type` is empty, or a POST of
+    // that content type, whose body comes in pieces by write. False, with a
+    // message for the user, if it failed.
+    virtual bool open(const std::string& url, const std::string& type, std::string& error) = 0;
+    virtual bool write(const char* data, std::size_t size, std::string& error) = 0;
+    // How many bytes of the answer were read; 0 at its end, -1 if it failed.
+    virtual long read(char* data, std::size_t size, std::string& error) = 0;
+    virtual void close() = 0;
+};
+
+// Called often while the network is in use, with how much is done; `total` is 0 while unknown. False stops it.
+using Progress = std::function<bool(std::int64_t done, std::int64_t total)>;
+
+struct Remote {
+    std::string url;  // empty when the project is in no other place
+    int to_send = 0, to_receive = 0;  // versions, as of the last fetch or push
+};
+
+// The most that a project from elsewhere may have, as in a zip.
+struct Limits {
+    int files = 5000;
+    std::int64_t bytes = 200 << 20;
+};
+
+// The address of the project's repository, https://github.com/OWNER/NAME; "" forgets it.
+bool set_remote(const std::string& dir, const std::string& url, std::string& error);
+bool remote(const std::string& dir, Remote& out, std::string& error);
+
+// Brings the versions that are there, without changing the project's.
+bool fetch(const std::string& dir, Http& http, const Progress& progress, std::string& error, Limits limits = {});
+
+// Sends the versions that are not there yet; refuses if there are others there to receive first.
+bool push(const std::string& dir, Http& http, const Progress& progress, std::string& error);
+
+// Makes the folder `dir`, which must not exist, with the files and the history of the main branch.
+bool clone(const std::string& dir, const std::string& url, Http& http, const Progress& progress, std::string& error,
+           Limits limits = {});
 
 }  // namespace stone::git
