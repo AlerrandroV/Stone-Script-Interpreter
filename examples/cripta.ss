@@ -5,7 +5,8 @@
 // Controle: analógico esquerdo anda, direito vira, R2/R1/✕ atira,
 //          L1 corre, Share/Select mostra o mapa, Options pausa.
 // Toque:   arraste no lado esquerdo para andar, no direito para mirar;
-//          ATIRAR atira; SOM, MAPA e PAUSA no canto de cima. No terminal e
+//          segure ATIRAR para atirar sem parar e arraste sem soltar para
+//          mirar com precisão. SOM, MAPA e PAUSA no canto de cima. No terminal e
 //          no Android, o mouse faz o mesmo: arraste com o botão esquerdo
 //          e clique.
 //
@@ -564,9 +565,24 @@ var BH = 3
 func InBox(x, y, bx, by, bw, bh)
   return x >= bx & x < bx + bw & y >= by & y < by + bh
 
-// Um dedo que começou num botão não mira nem anda.
+// Um dedo que começou num botão não anda, e só o do ATIRAR mira.
 func OnButton(x, y)
   return InBox(x, y, FX, FY, FW, FH) | InBox(x, y, SX, BY, BW, BH) | InBox(x, y, MX, BY, BW, BH) | InBox(x, y, PX, BY, BW, BH)
+
+// Quantas colunas o dedo andou desde o frame anterior.
+func Arraste(i)
+  var andou = 0
+  ?!touch.Pressed(i)
+    andou = touch.X(i) - olharX[i]
+  olharX[i] = touch.X(i)
+  return andou
+
+// O ATIRAR está seguro, mesmo com o dedo já fora dele?
+func Atirando()
+  for i = 0 .. 9
+    ?touch.Down(i) & InBox(touch.StartX(i), touch.StartY(i), FX, FY, FW, FH)
+      return true
+  return false
 
 func ReadTouch()
   var sx = 0
@@ -574,22 +590,22 @@ func ReadTouch()
   olhar = 0.0
   ?touch.Pressed() & !usouToque
     usouToque = true
-    msg = "Arraste à esquerda para andar e à direita para mirar"
+    msg = "Esquerda: andar   Direita: mirar   ATIRAR: segure e arraste"
     msgT = 150
   for i = 0 .. 9
     ?touch.Down(i)
       sx = touch.StartX(i)
       sy = touch.StartY(i)
-      ?OnButton(sx, sy)
-        ?InBox(touch.X(i), touch.Y(i), FX, FY, FW, FH)
-          atira = true
+      ?InBox(sx, sy, FX, FY, FW, FH)
+        // Mais fino que a mira livre: quem atira já tem um alvo.
+        atira = true
+        olhar = olhar + Arraste(i) * 0.5
+      :?OnButton(sx, sy)
       :?sx < STICK_W
         lado = lado + math.Clamp((touch.X(i) - sx) / 8.0, -1, 1)
         fwd = fwd - math.Clamp((touch.Y(i) - sy) / 4.0, -1, 1)
       :
-        ?!touch.Pressed(i)
-          olhar = olhar + touch.X(i) - olharX[i]
-        olharX[i] = touch.X(i)
+        olhar = olhar + Arraste(i)
   fwd = math.Clamp(fwd, -1, 1)
   lado = math.Clamp(lado, -1, 1)
 var atira = false
@@ -1093,7 +1109,7 @@ func RenderTouch()
   ?!achou
     draw.Box(4, VH - 13, 17, 9, "#4a525c", -6)
     >`10,@VH - 9@,#6a737e,ANDAR
-  ?touch.In(FX, FY, FW, FH)
+  ?Atirando()
     draw.Bg(FX, FY, "#5a1010", FW, FH)
   draw.Box(FX, FY, FW, FH, "#c05050", -1)
   >`@FX + 6@,@FY + 4@,#ff8080,ATIRAR

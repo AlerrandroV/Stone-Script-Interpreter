@@ -34,7 +34,8 @@ mindstone --window examples/cripta.ss
 | Som | M | |
 
 Na tela de toque, arraste no lado esquerdo para andar e no direito para mirar.
-Os botões aparecem no primeiro toque.
+Segure ATIRAR para atirar sem parar e arraste sem soltar para corrigir a mira:
+ela gira pela metade, com mais precisão. Os botões aparecem no primeiro toque.
 
 [Código da Cripta](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 

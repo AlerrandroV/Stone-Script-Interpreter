@@ -286,8 +286,8 @@ if(MINDSTONE_BUILD_GIT)
   target_compile_options(test_git_remote PRIVATE ${MINDSTONE_WARNINGS})
   add_test(NAME git_remote COMMAND test_git_remote ${GIT_PROGRAM})
 endif()
-# The markdown package and the manual, checked against the interpreter.
-foreach(t markdown docs)
+# The markdown package, the manual and the examples, checked against the interpreter.
+foreach(t markdown docs examples)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE stone_core)
   target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})

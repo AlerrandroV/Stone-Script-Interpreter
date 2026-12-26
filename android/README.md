@@ -291,8 +291,8 @@ tiro em primeira pessoa com corredores, três fases e monstros, feito todo em
 StoneScript. Na Cripta: analógico esquerdo anda, direito vira, R2 atira, L1
 corre, Share mostra o mapa e Options pausa. No teclado: WASD ou setas, Espaço
 atira, Shift corre, Tab mostra o mapa e P pausa. Na tela de toque: arraste no
-lado esquerdo para andar, no direito para mirar, e use os botões ATIRAR, MAPA
-e PAUSA, que aparecem no primeiro toque.
+lado esquerdo para andar e no direito para mirar. Segure ATIRAR e arraste sem
+soltar para mirar enquanto atira. Os botões aparecem no primeiro toque.
 
 Android 7.0 ou mais novo (API 24).
 
