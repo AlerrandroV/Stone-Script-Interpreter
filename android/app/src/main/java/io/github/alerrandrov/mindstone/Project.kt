@@ -49,8 +49,8 @@ class Project(val dir: File, val saves: File) {
     fun gameInfo() = GameInfo(
         name = setting("name")?.takeIf { it.isNotEmpty() } ?: name,
         version = setting("version")?.takeIf { Names.isValidVersion(it) } ?: "1.0",
-        versionCode = setting("version_code")?.toIntOrNull()?.takeIf { it in 0..MAX_VERSION_CODE } ?: 0,
-        packageName = setting("package")?.takeIf { Names.isValidPackage(it) },
+        versionCode = versionCodeIn(configLines()),
+        packageName = packageIn(configLines()),
         icon = setting("icon")?.takeIf { it.isNotEmpty() && runCatching { file(it).isFile }.getOrDefault(false) },
     )
 
@@ -81,9 +81,7 @@ class Project(val dir: File, val saves: File) {
     internal fun withIdentity(text: String?): String? {
         if (!config.isFile) return text
         val now = gameInfo()
-        val before = text?.reader()?.readLines().orEmpty()
-        val lines = changed(before, "package" to now.packageName, "version_code" to now.versionCode.takeIf { it > 0 }?.toString())
-        return if (lines == before) text else lines.joinToString("\n", postfix = "\n")
+        return identified(text, now.packageName, now.versionCode)
     }
 
     internal fun replaceConfig(text: String?) {
@@ -91,8 +89,7 @@ class Project(val dir: File, val saves: File) {
         else if (config.exists() && !config.delete()) throw ProjectException("Não foi possível apagar ${config.name}")
     }
 
-    private fun setting(key: String): String? =
-        configLines().firstNotNullOfOrNull { settingLine(key).matchEntire(it)?.groupValues?.get(1) }
+    private fun setting(key: String): String? = settingIn(configLines(), key)
 
     /** Changes lines of project.cfg, or removes them (null); the others stay as they are. */
     private fun configure(vararg settings: Pair<String, String?>) {
@@ -100,21 +97,6 @@ class Project(val dir: File, val saves: File) {
         val lines = changed(before, *settings)
         if (lines != before) put(config, lines.joinToString("\n", postfix = "\n"))
     }
-
-    private fun changed(before: List<String>, vararg settings: Pair<String, String?>): List<String> {
-        val lines = before.toMutableList()
-        for ((key, value) in settings) {
-            val at = lines.indexOfFirst { settingLine(key).matches(it) }
-            when {
-                value == null -> if (at >= 0) lines.removeAt(at)
-                at >= 0 -> lines[at] = "$key = $value"
-                else -> lines.add("$key = $value")
-            }
-        }
-        return lines
-    }
-
-    private fun settingLine(key: String) = Regex("\\s*${Regex.escape(key)}\\s*=\\s*(.*?)\\s*")
 
     fun fileCount(): Int = ownFiles().count()
 
@@ -347,6 +329,50 @@ class Project(val dir: File, val saves: File) {
         private const val SAVE = "save."
         const val MAX_VERSION_CODE = 2_100_000_000  // Android's limit
         private val STONE = setOf("ss", "txt", "stone")
+
+        /**
+         * project.cfg on the two sides of a history, both of the same game
+         * for Android: the package of this phone, where it may be
+         * installed, and a number that no version of it is past.
+         */
+        internal fun agreed(sides: GitSides): GitSides {
+            val all = listOf(sides.before, sides.here, sides.there)
+            val lines = all.map { it?.reader()?.readLines().orEmpty() }
+            val name = packageIn(lines[1]) ?: packageIn(lines[2])
+            val code = lines.maxOf { versionCodeIn(it) }
+            val (before, here, there) = all.map { text -> text?.let { identified(it, name, code) } }
+            // Deleted there, it still says which game this is.
+            return GitSides(before, here, there ?: if (before != null && here != null) identified(null, name, code) else null)
+        }
+
+        private fun identified(text: String?, packageName: String?, versionCode: Int): String? {
+            val before = text?.reader()?.readLines().orEmpty()
+            val lines = changed(before, "package" to packageName, "version_code" to versionCode.takeIf { it > 0 }?.toString())
+            return if (lines == before) text else lines.joinToString("\n", postfix = "\n")
+        }
+
+        private fun packageIn(lines: List<String>) = settingIn(lines, "package")?.takeIf { Names.isValidPackage(it) }
+
+        private fun versionCodeIn(lines: List<String>) =
+            settingIn(lines, "version_code")?.toIntOrNull()?.takeIf { it in 0..MAX_VERSION_CODE } ?: 0
+
+        private fun settingIn(lines: List<String>, key: String): String? =
+            lines.firstNotNullOfOrNull { settingLine(key).matchEntire(it)?.groupValues?.get(1) }
+
+        private fun changed(before: List<String>, vararg settings: Pair<String, String?>): List<String> {
+            val lines = before.toMutableList()
+            for ((key, value) in settings) {
+                val at = lines.indexOfFirst { settingLine(key).matches(it) }
+                when {
+                    value == null -> if (at >= 0) lines.removeAt(at)
+                    at >= 0 -> lines[at] = "$key = $value"
+                    else -> lines.add("$key = $value")
+                }
+            }
+            return lines
+        }
+
+        private fun settingLine(key: String) = Regex("\\s*${Regex.escape(key)}\\s*=\\s*(.*?)\\s*")
 
         fun isStone(name: String) = name.substringAfterLast('.', "").lowercase() in STONE
 

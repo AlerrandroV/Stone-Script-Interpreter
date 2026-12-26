@@ -83,8 +83,9 @@ class GitHubConnection(private val github: GitHub, private val authorization: ()
         if (cancelled) throw ProjectException("Cancelado")
         try {
             return GitHub.online(work)
-        } catch (e: ProjectException) {
-            throw if (cancelled) ProjectException("Cancelado") else e
+        } catch (e: Exception) {
+            // Whatever it is goes to the person, so nothing of it but what this app wrote.
+            throw if (cancelled) ProjectException("Cancelado") else e as? ProjectException ?: ProjectException("A conexão com o GitHub falhou")
         }
     }
 

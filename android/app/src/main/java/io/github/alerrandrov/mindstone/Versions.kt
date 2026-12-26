@@ -41,7 +41,7 @@ class Versions(private val store: ProjectStore, val project: Project) {
         GitEngine.commit(dir, paths, message.trim(), author.name, author.email)
     }
 
-    private fun author() =
+    internal fun author() =
         GitAuthor.load(store.files) ?: throw ProjectException("Informe antes seu nome e e-mail, na tela Versões")
 
     /** The newest versions, or those before [after]. */
@@ -64,12 +64,16 @@ class Versions(private val store: ProjectStore, val project: Project) {
     fun goBack(version: GitVersion) {
         alone {
             val author = author()
-            // A folder with its own repository cannot be in a version, and stays as it is.
-            val paths = changes().map { it.path }.filter { !it.endsWith("/") }
-            if (paths.isNotEmpty()) save(paths, "Antes de voltar")
+            saveUnsaved("Antes de voltar")
             val config = project.withIdentity(GitEngine.fileAt(dir, version.id, Project.CONFIG))
             GitEngine.goBack(dir, version.id, Project.CONFIG, config, "Volta para: ${version.title}", author.name, author.email)
         }
+    }
+
+    /** Before the files change by themselves. A folder with its own repository cannot be in a version, and stays as it is. */
+    internal fun saveUnsaved(message: String) {
+        val paths = changes().map { it.path }.filter { !it.endsWith("/") }
+        if (paths.isNotEmpty()) save(paths, message)
     }
 
     private fun <T> alone(work: () -> T): T = ProjectStore.alone(work)

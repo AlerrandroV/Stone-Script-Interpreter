@@ -14,6 +14,18 @@ data class GitLine(val kind: Char, val old: Int, val new: Int, val text: String)
 /** [binary]: not text, or too large. [cut]: only the first lines. */
 data class GitDiff(val binary: Boolean, val cut: Boolean, val lines: List<GitLine>)
 
+/** Where else the project is, and how many versions are only here or only there. */
+data class GitRemote(val url: String, val toSend: Int, val toReceive: Int) {
+    /** "ana/jogo"; null if it is not at GitHub, as in a project that came from a PC. */
+    val repo get() = GitHubUrl.parse(url)
+}
+
+/** A file that changed on both sides: 'N'ew, 'M'odified or 'D'eleted on each. */
+data class GitConflict(val path: String, val here: Char, val there: Char)
+
+/** A file when the two sides parted, here and there; null where it is not. */
+class GitSides(val before: String?, val here: String?, val there: String?)
+
 /**
  * The history of a project's folder (include/stone/git.hpp, through
  * app/src/main/cpp/git_jni.cpp). Slow: off the main thread, and one call at
@@ -40,7 +52,11 @@ object GitEngine {
 
     /** [version] null compares the folder with the last version. */
     fun diff(dir: String, version: String?, path: String): GitDiff {
-        val r = results(nativeDiff(dir, version.orEmpty(), path))
+        return diffIn(nativeDiff(dir, version.orEmpty(), path))
+    }
+
+    private fun diffIn(all: Array<String>): GitDiff {
+        val r = results(all)
         val lines = r.drop(1).map { it.split(' ', limit = 4) }
             .map { GitLine(it[0].single(), it[1].toInt(), it[2].toInt(), it[3]) }
         return GitDiff(r[0] == "binary", r[0] == "cut", lines)
@@ -60,6 +76,41 @@ object GitEngine {
         results(nativeGoBack(dir, version, own, text, message, name, email))
     }
 
+    // --- the same history at GitHub ---
+
+    /** "" forgets it. */
+    fun setRemote(dir: String, url: String) {
+        results(nativeSetRemote(dir, url))
+    }
+
+    fun remote(dir: String): GitRemote? =
+        results(nativeRemote(dir)).let { r -> GitRemote(r[0], r[1].toInt(), r[2].toInt()) }.takeIf { it.url.isNotEmpty() }
+
+    fun fetch(dir: String, connection: GitHubConnection, progress: GitProgress) {
+        results(nativeFetch(dir, connection, progress))
+    }
+
+    fun push(dir: String, connection: GitHubConnection, progress: GitProgress) {
+        results(nativePush(dir, connection, progress))
+    }
+
+    /** [dir] must not exist. */
+    fun clone(dir: String, url: String, connection: GitHubConnection, progress: GitProgress) {
+        results(nativeClone(dir, url, connection, progress))
+    }
+
+    fun sides(dir: String, path: String): GitSides =
+        results(nativeSides(dir, path)).map { if (it.startsWith("1")) it.substring(1) else null }.let { GitSides(it[0], it[1], it[2]) }
+
+    /** Joins what [fetch] brought, with [texts] as what [own] has on each side; what needs a choice comes back. */
+    fun receive(dir: String, choices: Map<String, Boolean>, own: String, texts: GitSides, name: String, email: String): List<GitConflict> {
+        val (theirs, ours) = choices.keys.partition { choices.getValue(it) }
+        return results(nativeReceive(dir, ours.toTypedArray(), theirs.toTypedArray(), own, texts.before, texts.here, texts.there, name, email))
+            .map { GitConflict(it.substring(2), it[0], it[1]) }
+    }
+
+    fun compare(dir: String, path: String): GitDiff = diffIn(nativeCompare(dir, path))
+
     private fun changesIn(r: Array<String>) = results(r).map { GitChange(it[0], it.substring(1)) }
 
     private fun results(r: Array<String>): List<String> {
@@ -78,4 +129,14 @@ object GitEngine {
     @JvmStatic private external fun nativeFileAt(dir: String, version: String, path: String): Array<String>
     @JvmStatic private external fun nativeGoBack(dir: String, version: String, own: String, text: String?, message: String,
                                                  name: String, email: String): Array<String>
+    @JvmStatic private external fun nativeSetRemote(dir: String, url: String): Array<String>
+    @JvmStatic private external fun nativeRemote(dir: String): Array<String>
+    @JvmStatic private external fun nativeFetch(dir: String, connection: GitHubConnection, progress: GitProgress): Array<String>
+    @JvmStatic private external fun nativePush(dir: String, connection: GitHubConnection, progress: GitProgress): Array<String>
+    @JvmStatic private external fun nativeClone(dir: String, url: String, connection: GitHubConnection,
+                                                progress: GitProgress): Array<String>
+    @JvmStatic private external fun nativeSides(dir: String, path: String): Array<String>
+    @JvmStatic private external fun nativeReceive(dir: String, ours: Array<String>, theirs: Array<String>, own: String, before: String?,
+                                                  here: String?, there: String?, name: String, email: String): Array<String>
+    @JvmStatic private external fun nativeCompare(dir: String, path: String): Array<String>
 }

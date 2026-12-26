@@ -17,6 +17,11 @@ object GitHubUrl {
         return path.takeIf { REPO.matches(it) && it.substringAfter('/') !in listOf(".", "..") }
     }
 
+    private val NAME = Regex("[A-Za-z0-9._-]{1,100}")
+
+    /** What GitHub takes as it is; it changes other names without saying. */
+    fun isValidName(name: String) = NAME.matches(name) && name !in listOf(".", "..")
+
     fun of(repo: String) = "https://$SITE/$repo"
 
     /** A project's name as GitHub takes it. */

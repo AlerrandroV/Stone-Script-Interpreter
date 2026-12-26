@@ -202,6 +202,7 @@ class ProjectStore(val files: File) {
             val prefs = app.getSharedPreferences("mindstone", Context.MODE_PRIVATE)
             val isNew = !prefs.getBoolean(EXAMPLES_FLAG, false) && !File(app.filesDir, "scripts").exists()
             deleteTree(File(app.filesDir, ProjectZip.TMP))
+            deleteTree(File(app.filesDir, Remotes.TMP))
             try {
                 LegacyMigration.run(app.filesDir, app.packageName)
                 if (isNew) installExamples(app, store)
