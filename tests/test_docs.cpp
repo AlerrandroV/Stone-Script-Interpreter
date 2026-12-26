@@ -259,6 +259,7 @@ Pages load_pages(const std::string& language) {
 // The site, as the page runs it.
 struct Site {
     std::unique_ptr<Runtime> rt;
+    std::string address;
 
     Site(int columns, const std::string& browser, const std::string& path = "") {
         static const Pages files = [] {
@@ -280,7 +281,7 @@ struct Site {
         o.web = true;
         rt = std::make_unique<Runtime>(o);
         rt->set_web_language(browser);
-        rt->set_web_path(path);
+        rt->set_web_path(address = path);
         Diagnostics d("site/main.ss");
         if (rt->load_text("bundle:/main.ss", files.at("main.ss"), d)) {
             rt->set_view(columns, 50);
@@ -293,7 +294,8 @@ struct Site {
         for (int f = 0; f < frames; ++f) rt->step();
     }
     void go(const std::string& path) {
-        rt->set_web_path(path);
+        rt->take_requests();  // what it asked for before no longer counts
+        rt->set_web_path(address = path);
         run(12);
     }
     bool shows(const std::string& text) const { return rt->screen().text().find(text) != std::string::npos; }
@@ -312,12 +314,12 @@ struct Site {
         run(12);
         if (!rt->last_error().empty()) missing("site, " + text + ": " + rt->last_error());
     }
-    std::string path() const {
-        std::string p;
+    // The address the browser shows now.
+    std::string path() {
         for (const auto& [kind, text] : rt->take_requests()) {
-            if (kind == "path") p = text;
+            if (kind == "path") address = text;
         }
-        return p;
+        return address;
     }
 };
 
@@ -338,7 +340,6 @@ void check_site(const Pages& pages, int columns) {
 // Which language the site opens in, and how the reader changes it.
 void check_languages() {
     const std::string words[] = {"Buscar", "Search", "Buscar", "Поиск"}, home[] = {"Baixar", "Download", "Descargar", "Скачать"};
-    const std::string loops[] = {"Laços", "Loops", "Bucles", "Циклы"};
     // The address wins, then the browser. Without a translation, English.
     const struct {
         const char* browser;
@@ -354,8 +355,8 @@ void check_languages() {
     {   // An old link opens in the reader's language.
         Site site(160, "ru-RU", "/lacos");
         CHECK(site.shows("Циклы"));
-        site.click(loops[3]);
-        CHECK_EQ(site.path(), "/ru/lacos");
+        site.click("Функции");  // in the menu
+        CHECK_EQ(site.path(), "/ru/funcoes");
     }
     for (int columns : {160, 48}) {
         Site site(columns, "pt-BR", "/lacos");

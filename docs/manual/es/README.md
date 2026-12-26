@@ -23,7 +23,7 @@ navegador.
 
 ## El lenguaje
 
-- [Cómo se ejecuta un script](frames.md)
+- [Cómo corre un script](frames.md)
 - [Variables y tipos](variaveis.md)
 - [Operadores](operadores.md)
 - [Condiciones](condicoes.md)

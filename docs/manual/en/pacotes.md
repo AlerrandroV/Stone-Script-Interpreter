@@ -1,4 +1,4 @@
-# Using and publishing packages
+# Use and publish packages
 
 <!-- arte: pacotes 6 -->
 

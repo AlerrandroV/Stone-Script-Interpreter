@@ -55,7 +55,7 @@ browser.
 
 ## Packages
 
-- [Using and publishing packages](pacotes.md)
+- [Use and publish packages](pacotes.md)
 - [The markdown package](markdown.md)
 
 ## Sharing your game

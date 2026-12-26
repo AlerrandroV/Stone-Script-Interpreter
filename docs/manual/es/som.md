@@ -135,8 +135,8 @@ Para el juego entero:
 | `sonido.Convert(bits, [tasa])` | un sonido nuevo de 8, 16 o 32 bits |
 | `sonido.Save(nombre)` | escribe un WAV en la carpeta de datos del juego; `audio.Load` también busca allí |
 
-Con 8 bits los números van de 0 a 255; con 16, de -32768 a 32767; con 32, de -1 a
-1. La tasa va de 1000 a 192000 muestras por segundo.
+Con 8 bits los números van de 0 a 255; con 16, de -32768 a 32767; con 32,
+de -1 a 1. La tasa va de 1000 a 192000 muestras por segundo.
 
 ```stonescript
 var onda = []

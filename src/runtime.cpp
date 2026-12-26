@@ -296,8 +296,10 @@ void Runtime::compose() {
 }
 
 void Runtime::set_view(int columns, int rows) {
-    view_w_ = std::clamp(columns, 10, 400);
-    view_h_ = std::clamp(rows, 5, 200);
+    // The limits of config, but a stage can be a small picture.
+    const bool stage = options_.depth > 0;
+    view_w_ = std::clamp(columns, stage ? 1 : 10, 400);
+    view_h_ = std::clamp(rows, stage ? 1 : 5, 200);
 }
 
 void Runtime::mirror_input(const Runtime& host, bool focused, int ox, int oy, int cx, int cy, int cw, int ch) {

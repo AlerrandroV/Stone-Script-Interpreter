@@ -1,4 +1,4 @@
-# Cómo se ejecuta un script
+# Cómo corre un script
 
 <!-- arte: frames 7 -->
 

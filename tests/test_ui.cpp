@@ -236,6 +236,15 @@ void test_stage() {
     CHECK_EQ(g.row(0), "oi 1");
 }
 
+// A stage can be smaller than the smallest screen of a game (10x5).
+void test_small_stage() {
+    Game g(std::string("var c\n?loc.begin\n  c = ui.AddStage(file.Read(\"demo.ss\"))\n  c.w = 6\n  c.h = 2\n") + kCorner,
+           {{"demo.ss", ">`0,0,@screen.w@x@screen.h@\n>`0,1,down\n"}});
+    g.step(3);
+    CHECK_EQ(g.row(0), "6x2");
+    CHECK_EQ(g.row(1), "down");
+}
+
 void test_stage_errors_stay_inside() {
     Game g("var c\n?loc.begin\n  c = ui.AddStage(\"var x = 1 / 0\")\n  c.w = 30\n  c.h = 3\n" + std::string(kCorner));
     g.step(3);
@@ -345,6 +354,7 @@ int main() {
     test_list_tabs_table();
     test_anim_canvas_style();
     test_stage();
+    test_small_stage();
     test_stage_errors_stay_inside();
     test_errors();
     test_file();

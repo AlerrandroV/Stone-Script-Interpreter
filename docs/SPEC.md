@@ -1292,8 +1292,9 @@ A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
   celular, o foco num campo abre o teclado da tela.
 - **Palcos:** `ui.AddStage(código)` roda outro script num runtime próprio, com
   `storage` em memória e as mesmas pastas de `import` e `file`. Ele começa
-  quando aparece pela primeira vez e só anda enquanto está visível. No máximo
-  3 níveis.
+  quando aparece pela primeira vez e só anda enquanto está visível. A tela dele
+  tem o tamanho do palco, mesmo menor que o mínimo de `config` (10 × 5). No
+  máximo 3 níveis.
 
 ### 15.14 Página (`web`) [D]
 
