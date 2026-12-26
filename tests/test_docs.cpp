@@ -196,7 +196,8 @@ void check_site(const std::map<std::string, std::string>& pages, int columns) {
         {"main.ss", read(kRoot / "site" / "main.ss")},
         {"packages/markdown/main.ss", read(kRoot / "registry" / "markdown" / "1.0.0" / "main.ss")},
         {"snake.ss", read(kRoot / "examples" / "snake.ss")},
-        {"hello.ss", read(kRoot / "examples" / "hello.ss")}};
+        {"hello.ss", read(kRoot / "examples" / "hello.ss")},
+        {"ilha.ss", read(kRoot / "examples" / "ilha.ss")}};
     for (const auto& [name, text] : pages) files["manual/" + name] = text;
     for (const auto& e : fs::directory_iterator(kRoot / "site" / "arte")) {
         files["arte/" + e.path().filename().string()] = read(e.path());

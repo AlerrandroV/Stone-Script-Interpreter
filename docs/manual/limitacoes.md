@@ -14,13 +14,14 @@ Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e
 ## Só do mindstone
 
 Não funcionam dentro do jogo: `config`, `keyboard`, `gamepad`, `touch`,
-`mouse`, `lua`, `file` e `web`. A `ui` existe nos dois, mas os componentes e
+`mouse`, `lua`, `file`, `web`, `audio` e as funções de `math` da página
+[Matemática para jogos](matematica.md). A `ui` existe nos dois, mas os componentes e
 propriedades marcados com ◆ na [Referência da ui](referencia-ui.md) são só do
 `mindstone`.
 
 ## Conhecidas
 
-- Não há som.
+- Um jogo dentro de um [palco](animacao.md#palcos-uiaddstage) não tem som.
 - As mensagens de erro são em inglês.
 - Em terminais de Linux e macOS sem o protocolo do kitty, o momento em que uma
   tecla é solta é [estimado](teclado.md#soltar-teclas-no-terminal).

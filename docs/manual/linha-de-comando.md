@@ -26,6 +26,7 @@ mindstone --window jogo.ss
 |---|---|
 | `--frames N` | roda N frames e imprime a tela final como texto |
 | `--press F:AÇÃO` | aperta uma [ação](teclado.md#ações-key) no frame F |
+| `--audio ARQ.wav` | com `--frames`, grava o [som](som.md) que o jogo tocaria |
 | `--screenshot ARQ.bmp` | com `--window` e `--frames`, salva o último frame |
 | `--ast`, `--tokens` | mostram como o script foi lido |
 
@@ -49,7 +50,8 @@ Gera um executável com o jogo dentro. Veja
 | `--terminal` | o jogo abre no terminal, não numa janela |
 | `--app` | gera um `.app` de macOS |
 | `-I PASTA` | outra pasta onde procurar arquivos importados |
-| `--add CAMINHO` | leva um arquivo ou uma pasta para `file.Read` |
+| `--add CAMINHO` | leva mais um arquivo ou uma pasta para [`file.Read`](distribuir.md#arquivos-de-texto) |
+| `--icon ARQUIVO` | Android: ícone, um PNG quadrado (432x432, por exemplo) |
 | `--key ARQUIVO` | Android: chave de assinatura (PEM) |
 | `--package NOME` | Android: identificador do app |
 | `--version-code N` | Android: número da versão |
@@ -73,5 +75,5 @@ Instala [pacotes](pacotes.md).
 ## Jogos prontos
 
 Um executável gerado aceita `--frames`, `--press`, `--seed`, `--width`,
-`--height`, `--fps`, `--storage`, `--no-storage`, `--window`, `--terminal` e
-`--screenshot`.
+`--height`, `--fps`, `--storage`, `--no-storage`, `--window`, `--terminal`,
+`--screenshot` e `--audio`.

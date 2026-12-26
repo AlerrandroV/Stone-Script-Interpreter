@@ -48,7 +48,7 @@ var mapa = json.decode(storage.Get("mapa", "[]"))
 | Linux e macOS | `~/.local/share/mindstone/` |
 | Windows | `%LOCALAPPDATA%\mindstone\` |
 | Jogo gerado com `build` | `games/NOME/` dentro da pasta acima |
-| Android | área privada do app |
+| Android | área privada do app, separada por projeto |
 | Navegador | IndexedDB do site |
 
 `--storage PASTA` escolhe outra pasta, e `--no-storage` guarda só em memória.

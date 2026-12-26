@@ -31,8 +31,32 @@ mindstone --window examples/cripta.ss
 | Correr | Shift | L1 |
 | Mapa | Tab | Select/Share |
 | Pausa | P | Start/Options |
+| Som | M | |
+
+Na tela de toque, arraste no lado esquerdo para andar e no direito para mirar.
+Os botões aparecem no primeiro toque.
 
 [Código da Cripta](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
+
+## Ilha
+
+Um mapa sem fim feito com [ruído](matematica.md#ruído-terrenos-e-nuvens). Setas,
+WASD ou arrastar movem o mapa, e Enter vai para outro mundo.
+
+<!-- jogo: ilha 64x24 -->
+
+[Código da ilha](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/ilha.ss)
+
+## Sons
+
+Uma mesa de efeitos e uma música nos seis [timbres](som.md#timbres). Dentro da
+página ela seria muda, então rode-a no computador ou no app:
+
+```sh
+mindstone examples/sons.ss
+```
+
+[Código dos sons](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/sons.ss)
 
 ## Olá
 

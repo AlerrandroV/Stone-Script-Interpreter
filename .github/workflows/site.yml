@@ -44,7 +44,7 @@ jobs:
           cd site
           ../build-host/mindstone pkg --index ../registry/index.txt install
           ../build-host/mindstone build main.ss --name MindStone --runtime ../build-web/mindstone-web.html \
-            -I ../docs -I ../examples --add manual --add arte --add snake.ss --add hello.ss -o ../_site/index.html
+            -I ../docs -I ../examples --add manual --add arte --add snake.ss --add hello.ss --add ilha.ss -o ../_site/index.html
 
       - name: Use it in Chromium
         working-directory: tests/web

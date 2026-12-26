@@ -453,6 +453,75 @@ void test_renamed_scripts_keep_their_storage() {
     std::filesystem::remove_all(dir);
 }
 
+// What file.Read needs goes along by itself, also without the terminal's --add.
+void test_texts_for_file_read() {
+    const auto dir = make_temp_dir("mindstone-test-texts");
+    std::filesystem::remove_all(dir);
+    const auto p = dir / "jogo";
+    write(p / "main.ss", "var util = import lib/util\n"
+                         ">`0,0,@file.Read(\"creditos.txt\")@ @util.Le()@ @file.Exists(\"falta.txt\")@\n"
+                         "// file.Read(\"comentario.txt\")\n");
+    write(p / "lib/util.ss", "func Le()\n  return file.Read(\"dados/a.txt\")\n");
+    write(p / "creditos.txt", "eu");
+    write(p / "lib/dados/a.txt", "um");
+    write(p / "comentario.txt", "x");
+    write(p / "fases/1.txt", "fase 1");
+    write(p / "fases/sub/2.txt", "fase 2");
+    write(p / "fases/.git/config", "x");
+    write(dir / "segredo.txt", "x");
+    const std::string main = (p / "main.ss").string();
+    Built b = build(p.string(), main);
+    CHECK_EQ(b.code, 0);
+    CHECK(b.result.problems.empty());
+    CHECK_EQ(play(b.bundle), std::string("`0,0,eu um false"));
+    CHECK_EQ(b.bundle.files.count("comentario.txt") + b.bundle.files.count("fases/1.txt"), std::size_t(0));
+
+    // Missing, or known only when the game runs: a warning at the line.
+    write(p / "main.ss", "var n = 1\nvar a = file.Read(\"nada.txt\")\nvar f = file.Read(\"fases/\" + n + \".txt\")\n>`0,0,@f@\n");
+    b = build(p.string(), main);
+    CHECK_EQ(b.code, 0);
+    CHECK_EQ(b.result.problems.size(), std::size_t(2));
+    if (b.result.problems.size() == 2) {
+        CHECK(b.result.problems[0].line == 2 && b.result.problems[0].message.find("nada.txt") != std::string::npos);
+        CHECK(b.result.problems[1].line == 3 && b.result.problems[1].message.find("add = ") != std::string::npos);
+        CHECK(b.result.problems[0].warning && b.result.problems[1].warning);
+    }
+
+    // project.cfg says what to take, for the phone and the PC alike.
+    write(p / "main.ss", "var n = 1\n>`0,0,@file.Read(\"fases/\" + n + \".txt\")@\n");
+    write(p / "project.cfg", "add = fases , creditos.txt\n");
+    b = build(p.string(), main);
+    CHECK_EQ(b.code, 0);
+    CHECK(b.result.problems.empty());
+    CHECK_EQ(play(b.bundle), std::string("`0,0,fase 1"));
+    CHECK_EQ(b.bundle.files.count("fases/sub/2.txt") + b.bundle.files.count("creditos.txt"), std::size_t(2));
+    CHECK_EQ(b.bundle.files.count("fases/.git/config"), std::size_t(0));
+
+    // With the main script in a folder, both its folder and the project's count.
+    write(p / "src/main.ss", ">`0,0,@file.Read(\"creditos.txt\")@ @file.Read(\"perto.txt\")@ @file.Read(\"fases/1.txt\")@\n");
+    write(p / "src/perto.txt", "aqui");
+    b = build(p.string(), (p / "src/main.ss").string());
+    CHECK_EQ(play(b.bundle), std::string("`0,0,eu aqui fase 1"));
+
+    for (const std::string bad : {"../segredo.txt", "nao-existe"}) {
+        write(p / "project.cfg", "add = " + bad + "\n");
+        b = build(p.string(), main);
+        CHECK(b.code != 0);
+        CHECK(b.err.find("project.cfg: add: " + bad) != std::string::npos);
+    }
+
+    // A link must not take a file from outside the project, like a key.
+    std::error_code ec;
+    std::filesystem::create_symlink(dir / "segredo.txt", p / "fases/link.txt", ec);
+    if (!ec) {
+        write(p / "main.ss", "var a = file.Read(\"fases/link.txt\")\n");
+        write(p / "project.cfg", "add = fases\n");
+        b = build(p.string(), main);
+        CHECK_EQ(b.bundle.files.count("fases/link.txt"), std::size_t(0));
+    }
+    std::filesystem::remove_all(dir);
+}
+
 #ifndef _WIN32
 // Without room on the disk nothing half written may pass for good.
 void test_full_disk() {
@@ -491,6 +560,7 @@ void test_full_disk() {
 int main() {
     test_projects();
     test_renamed_scripts_keep_their_storage();
+    test_texts_for_file_read();
 #ifndef _WIN32
     test_full_disk();
 #endif

@@ -1114,9 +1114,12 @@ scripts, com o caminho relativo à pasta do script principal.
   as pastas `-I`. O arquivo entra no pacote com o caminho relativo à pasta
   onde foi achado (as pastas `-I` contam como a raiz), então a busca dentro
   do pacote acha o mesmo arquivo. Um nome não encontrado só gera aviso.
-- **Arquivos de texto:** `--add CAMINHO` leva um arquivo ou uma pasta, com o
-  caminho que `file.Read` usa, achado nas mesmas pastas. Arquivos ocultos
-  ficam de fora.
+- **Arquivos de texto:** os citados em `file.Read("…")` e `file.Exists("…")`
+  vão sozinhos, em StoneScript e em Lua. O build avisa quando um `file.Read`
+  cita um arquivo que falta ou calcula o caminho sem que nada tenha sido
+  pedido. `--add CAMINHO` e a linha `add = A, B` do `project.cfg` levam
+  arquivos ou pastas inteiras, com o caminho que `file.Read` usa, achado nas
+  mesmas pastas. Arquivos ocultos e atalhos para fora ficam de fora.
 - **Ao abrir:** o runtime lê o fim do próprio executável (ou, num app de
   macOS, o arquivo `Contents/Resources/game.msb`, no mesmo formato sem o
   runtime na frente). Se a assinatura estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
@@ -1283,7 +1286,8 @@ A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
   `[link=destino]` e `[raw=N]` (os N caracteres seguintes são literais).
 - **Toque:** arrastar mais que uma célula rola em vez de clicar.
 - **Foco:** um campo ou palco clicado recebe o teclado; Esc o solta. `keyboard`
-  e `key` do script de fora continuam recebendo tudo: use `ui.typing`.
+  e `key` do script de fora continuam recebendo tudo: use `ui.typing`. Num
+  celular, o foco num campo abre o teclado da tela.
 - **Palcos:** `ui.AddStage(código)` roda outro script num runtime próprio, com
   `storage` em memória e as mesmas pastas de `import` e `file`. Ele começa
   quando aparece pela primeira vez e só anda enquanto está visível. No máximo

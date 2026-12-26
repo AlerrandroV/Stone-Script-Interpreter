@@ -109,15 +109,16 @@ int lua_line(const std::string& text) {
     return 0;
 }
 
-struct SoundUse {
+struct FileUse {
     std::string path;  // empty: worked out by the script, or the function kept to be called later
     int line;
 };
 
-// Every audio.Load(...) in a script, or in Lua code inside or outside one.
-std::vector<SoundUse> sound_uses(const std::string& text, bool lua) {
-    const std::string low = to_lower_ascii(text), key = "audio";
-    std::vector<SoundUse> found;
+// Every audio.Load(...) in a script, or in Lua code inside or outside one; or
+// another object and method, in lower case.
+std::vector<FileUse> file_uses(const std::string& text, bool lua, const std::string& key, const std::string& method) {
+    const std::string low = to_lower_ascii(text);
+    std::vector<FileUse> found;
     const auto skip_spaces = [&](std::size_t i) {
         while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i;
         return i;
@@ -130,14 +131,14 @@ std::vector<SoundUse> sound_uses(const std::string& text, bool lua) {
         std::size_t i = skip_spaces(at + key.size());
         if (i >= text.size() || (text[i] != '.' && text[i] != ':')) continue;
         i = skip_spaces(i + 1);
-        if (low.compare(i, 4, "load") != 0) continue;
-        i += 4;
+        if (low.compare(i, method.size(), method) != 0) continue;
+        i += method.size();
         if (i < text.size() && (std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '_')) continue;
         i = skip_spaces(i);
         const bool paren = i < text.size() && text[i] == '(';
         if (paren) i = skip_spaces(i + 1);
         const bool quoted = i < text.size() && (text[i] == '"' || text[i] == '\'');
-        SoundUse use{"", 1 + static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'))};
+        FileUse use{"", 1 + static_cast<int>(std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at), '\n'))};
         if (quoted) {
             const std::size_t end = text.find(text[i], i + 1);
             if (end != std::string::npos) {
@@ -624,6 +625,17 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
         return 0;
     };
     const std::string main_rel_dir = rel_dir_of(bundle.main);
+    // Texts for file.Read, from --add and project.cfg, each with where it was asked for.
+    std::vector<std::pair<std::string, std::string>> wanted_texts;
+    for (const std::string& name : opts.add) wanted_texts.emplace_back("--add ", name);
+    if (std::string line; config_value(root / "project.cfg", "add", line)) {
+        std::istringstream items(line);
+        for (std::string name; std::getline(items, name, ',');) {
+            const std::size_t from = name.find_first_not_of(" \t");
+            if (from == std::string::npos) continue;
+            wanted_texts.emplace_back("project.cfg: add: ", name.substr(from, name.find_last_not_of(" \t") - from + 1));
+        }
+    }
     while (!todo.empty()) {
         Pending cur = todo.back();
         todo.pop_back();
@@ -674,7 +686,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
                 continue;
             }
         }
-        for (const SoundUse& use : sound_uses(text, cur.lua)) {
+        for (const FileUse& use : file_uses(text, cur.lua, "audio", "load")) {
             std::string why;
             if (use.path.empty()) {
                 why = "o som de audio.Load só é conhecido com o jogo rodando e não vai junto; escreva o caminho entre aspas";
@@ -698,6 +710,31 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             err << "aviso: " << cur.rel << ':' << use.line << ": " << why << "\n";
             result.problems.push_back({cur.rel, use.line, 0, why, true});
         }
+        for (const char* method : {"read", "exists"}) {
+            for (const FileUse& use : file_uses(text, cur.lua, "file", method)) {
+                std::string file;
+                for (const auto& [dir, rel_dir] : dirs) {
+                    if (use.path.empty() || !is_script_relative_path(use.path)) break;
+                    file = audio_file_in(dir.string(), use.path);
+                    if (file.empty()) continue;
+                    std::string data;
+                    if (!read_all(file, data)) {
+                        err << "mindstone build: não foi possível ler " << file << "\n";
+                        return 1;
+                    }
+                    bundle.files.emplace(join(rel_dir, use.path), std::move(data));
+                    break;
+                }
+                // Asking if a file exists is no promise that it does.
+                if (!file.empty() || method[0] == 'e' || (use.path.empty() && !wanted_texts.empty())) continue;
+                const std::string why =
+                    use.path.empty() ? "o arquivo de file.Read só é conhecido com o jogo rodando e não vai junto; ponha a "
+                                       "linha \"add = PASTA\" no project.cfg ou use --add PASTA"
+                                     : "o arquivo '" + use.path + "' não foi encontrado no projeto";
+                err << "aviso: " << cur.rel << ':' << use.line << ": " << why << "\n";
+                result.problems.push_back({cur.rel, use.line, 0, why, true});
+            }
+        }
         for (const std::string& name : lua_imports(text, cur.lua)) {
             int r = add(dirs, lua_module_candidates(name), true, from_dir, from_rel_dir);
             if (r < 0) return 1;
@@ -706,12 +743,11 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
     }
     if (failed) return 1;
 
-    // --add: texts for file.Read, looked for where file.Read looks, and kept
-    // under the name given here.
-    for (std::string name : opts.add) {
+    // Looked for where file.Read looks, and kept under the name given here.
+    for (auto [asked, name] : wanted_texts) {
         while (!name.empty() && name.back() == '/') name.pop_back();
         if (!is_script_relative_path(name)) {
-            err << "mindstone build: --add " << name << ": use um caminho relativo à pasta do jogo ou de um -I\n";
+            err << "mindstone build: " << asked << name << ": use um caminho relativo à pasta do jogo ou de um -I\n";
             return 2;
         }
         std::vector<std::pair<fs::path, std::string>> dirs = {
@@ -742,6 +778,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
                 continue;
             }
             for (const auto& [rel, disk] : files) {
+                if (audio_file_in(dir.string(), rel).empty()) continue;  // a link to outside
                 std::string data;
                 if (!read_all(disk.string(), data)) {
                     err << "mindstone build: não foi possível ler " << disk.string() << "\n";
@@ -753,7 +790,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             break;
         }
         if (!found) {
-            err << "mindstone build: --add " << name << ": não encontrado na pasta do jogo nem nas pastas de -I\n";
+            err << "mindstone build: " << asked << name << ": não encontrado na pasta do jogo nem nas pastas de -I\n";
             return 1;
         }
     }

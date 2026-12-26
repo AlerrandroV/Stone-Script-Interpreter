@@ -9,7 +9,7 @@ mesma função. `[x]` marca um argumento opcional.
 |---|---|
 | `math.Abs(x)` | o valor sem sinal |
 | `math.Sign(x)` | `-1`, `0` ou `1` |
-| `math.Min(a, b)`, `math.Max(a, b)` | o menor e o maior |
+| `math.Min(a, b)`, `math.Max(a, b)` | o menor e o maior; também aceitam uma lista |
 | `math.Clamp(x, min, max)` | `x` dentro dos limites |
 | `math.Lerp(a, b, t)` | o ponto entre `a` e `b`; `t` vai de 0 a 1 |
 | `math.Floor(x)`, `math.Ceil(x)`, `math.Round(x)` | arredonda para baixo, para cima, para o mais próximo |
@@ -23,6 +23,9 @@ mesma função. `[x]` marca um argumento opcional.
 | `math.pi`, `math.e` | as constantes |
 
 `Round` leva o meio para o par mais próximo: `2.5` vira `2`.
+
+Curvas de animação, vetores, ruído, estatística e matrizes, que só existem no
+`mindstone`, estão em [Matemática para jogos](matematica.md).
 
 ## string
 
@@ -114,5 +117,6 @@ têm efeito (valem `false` ou `0`). O mesmo vale para `player.name`,
 - `key`, `keyboard`, `gamepad`: [Teclado e controle](teclado.md)
 - `mouse`, `touch`, `input`: [Mouse e toque](mouse-e-toque.md)
 - `ui`: [Referência da ui](referencia-ui.md)
+- `audio`: [Som e música](som.md)
 - `lua`: [Lua](lua.md)
 - `config`, `screen`, `sys`, `web`: [Configuração e sistema](configuracao.md)

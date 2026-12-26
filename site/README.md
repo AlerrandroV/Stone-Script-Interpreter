@@ -21,7 +21,7 @@ Para gerar a página, com o runtime web (`mindstone-web.html`):
 
 ```sh
 mindstone build main.ss --name MindStone --runtime mindstone-web.html \
-  -I ../docs -I ../examples --add manual --add arte --add snake.ss --add hello.ss \
+  -I ../docs -I ../examples --add manual --add arte --add snake.ss --add hello.ss --add ilha.ss \
   -o index.html
 ```
 

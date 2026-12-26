@@ -14,6 +14,7 @@ código nem arte do Stone Story RPG.
 - [Primeiro jogo](primeiro-jogo.md)
 - [Jogos de exemplo](exemplos.md)
 - [Console](console.md)
+- [Criar jogos no celular](ide-android.md)
 
 ## A linguagem
 
@@ -35,6 +36,8 @@ código nem arte do Stone Story RPG.
 - [Mouse e toque](mouse-e-toque.md)
 - [Componentes de interface](interface.md)
 - [Animação e palcos](animacao.md)
+- [Som e música](som.md)
+- [Matemática para jogos](matematica.md)
 - [Salvar dados](dados.md)
 - [Lua](lua.md)
 

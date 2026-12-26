@@ -190,6 +190,13 @@ pelo app, uma linha `save.NOVO = ANTIGO` guarda o nome com que ele salva, para
 quem já tem o jogo não perder o progresso ao atualizar. Renomear com `mv` no
 terminal não faz isso.
 
+Os textos que os scripts leem com `file.Read("caminho")` vão junto. Se o
+caminho é montado com o jogo rodando, diga o que levar:
+
+```
+add = fases, creditos.txt
+```
+
 Para um jogo ainda menor, escreva você mesmo no `project.cfg`:
 
 ```

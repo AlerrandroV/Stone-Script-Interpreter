@@ -16,14 +16,30 @@ cancela o build.
 
 ## Arquivos de texto
 
-Arquivos lidos com [`file.Read`](arquivos.md#ler-arquivos-de-texto) precisam
-ser pedidos com `--add`, um por um ou a pasta inteira:
+Um arquivo citado com o caminho inteiro, como em
+[`file.Read("creditos.txt")`](arquivos.md#ler-arquivos-de-texto), vai junto
+sozinho. Se ele não existir, o build avisa.
+
+Quando o caminho é montado com o jogo rodando, como
+`file.Read("fases/" + n + ".txt")`, diga o que levar no arquivo `project.cfg`,
+na pasta do projeto:
+
+```
+add = fases, creditos.txt
+```
+
+ou na linha de comando:
 
 ```sh
 mindstone build jogo.ss --add fases --add creditos.txt
 ```
 
-O caminho é o mesmo que o script usa em `file.Read`.
+Uma pasta leva tudo o que há nela, menos arquivos ocultos. O caminho é o mesmo
+que o script usa em `file.Read`.
+
+## Sons
+
+Os WAV citados em [`audio.Load("…")`](som.md#arquivos-wav) também vão sozinhos.
 
 ## Para outro sistema
 
