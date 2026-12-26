@@ -209,6 +209,8 @@ public:
     // script asks for is taken after each frame: {"open", url}, {"copy",
     // text} or {"path", path}.
     void set_web_path(const std::string& path) { web_path_ = path; }
+    // web.language: what the browser tells about the reader, as "pt-BR".
+    void set_web_language(const std::string& tag) { web_language_ = tag; }
     // The host can put text in the clipboard: it asks for it after each step.
     void set_clipboard(bool available) { clipboard_ = available; }
     bool take_copied(std::string& text);  // false if sys.Copy was not called
@@ -251,6 +253,7 @@ private:
     std::unique_ptr<Ui> ui_;
     int view_w_ = 0, view_h_ = 0;
     std::string web_path_;
+    std::string web_language_;
     std::vector<std::pair<std::string, std::string>> requests_;
     bool clipboard_ = false;
 

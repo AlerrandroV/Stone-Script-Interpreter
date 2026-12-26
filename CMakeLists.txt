@@ -295,8 +295,11 @@ foreach(t markdown docs examples)
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
 # The site, on a wide screen and on a phone, and its animations.
-add_test(NAME site_wide COMMAND test_docs 160)
-add_test(NAME site_phone COMMAND test_docs 48)
+foreach(l pt en es ru)
+  add_test(NAME site_wide_${l} COMMAND test_docs 160 ${l})
+  add_test(NAME site_phone_${l} COMMAND test_docs 48 ${l})
+endforeach()
+add_test(NAME site_languages COMMAND test_docs idiomas)
 add_test(NAME site_art_wide COMMAND test_docs arte 92)
 add_test(NAME site_art_phone COMMAND test_docs arte 36)
 

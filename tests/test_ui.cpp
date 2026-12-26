@@ -285,6 +285,14 @@ void test_web() {
     CHECK_EQ(pc.var("ok"), "false");
     CHECK_EQ(pc.var("p"), "/guia");
     CHECK(pc.rt->take_requests().empty());
+    // The reader's language, for scripts with more than one.
+    const std::string lang = "var l = web.language\n?time > 0\n  l = web.language\n";
+    Game reader(lang, {}, true);
+    CHECK_EQ(reader.var("l"), "");
+    reader.rt->set_web_language("ru-RU");
+    reader.step();
+    CHECK_EQ(reader.var("l"), "ru-RU");
+    CHECK(Game("web.language = \"en\"\n").error().empty() == false);
     CHECK(Game("web.Open(\"javascript:alert(1)\")\n").error().find("only opens") != std::string::npos);
 }
 

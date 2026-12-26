@@ -975,6 +975,7 @@ void Runtime::register_globals() {
 void Runtime::register_web() {
     auto web = std::make_shared<HostObject>("web");
     web->getter("available", [this] { return Value::boolean(options_.web); })
+        .getter("language", [this] { return Value::string(web_language_); })
         .getter("path", [this] { return Value::string(web_path_); })
         .setter("path", [this](Interpreter& in, const Value& v, SourceLoc) {
             std::string p = in.to_text(v);

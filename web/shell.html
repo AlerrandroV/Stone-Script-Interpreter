@@ -511,6 +511,7 @@
     const id = name.replace(/[^A-Za-z0-9._-]/g, "_") || "jogo";
     const mobile = window.matchMedia("(pointer: coarse)").matches ? 1 : 0;
     readPath();
+    withStrings([navigator.language || ""], (l) => M._ms_set_language(l));
     const ok = withStrings([main, name, "/storage/" + id], (a, b, c) => M._ms_start(a, b, c, mobile));
     if (!ok) {
       show(name, "O jogo tem erros:", str(M._ms_errors()));

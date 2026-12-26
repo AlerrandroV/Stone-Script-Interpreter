@@ -72,6 +72,7 @@ public:
     int grid_w = 0, grid_h = 0, border = 0;
     double now = 0;
     std::string web_path;
+    std::string web_language;
     int view_w = 0, view_h = 0;
 
     // Room on the page, in cells, border included.
@@ -96,6 +97,7 @@ public:
             rt->keys().set_precise(true);
             rt->set_audio_output(Runtime::AudioOutput::Waiting);
             rt->set_web_path(web_path);
+            rt->set_web_language(web_language);
             if (view_w > 0) set_view(view_w, view_h);
             Diagnostics diags(main);
             if (!rt->load_text(Interpreter::kBundlePrefix + main, files.at(main), diags)) {
@@ -386,6 +388,9 @@ EMSCRIPTEN_KEEPALIVE void ms_set_path(const char* path) {
     game.web_path = path;
     if (game.rt) game.rt->set_web_path(path);
 }
+
+// The language of the browser, before ms_start.
+EMSCRIPTEN_KEEPALIVE void ms_set_language(const char* tag) { game.web_language = tag; }
 
 // What is under the pointer: 0 nothing, 1 something to click, 2 a text field.
 EMSCRIPTEN_KEEPALIVE int ms_target(double px, double py) {
