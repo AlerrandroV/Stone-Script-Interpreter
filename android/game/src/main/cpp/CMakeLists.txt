@@ -8,11 +8,19 @@ project(mindstone_game LANGUAGES C CXX)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 add_compile_options(-flto -ffunction-sections -fdata-sections)
-add_link_options(-flto -Wl,--gc-sections -Wl,--icf=safe -Wl,--exclude-libs,ALL
+# Packed relocations: Android reads them since 6.0 (API 23).
+add_link_options(-flto -Wl,--pack-dyn-relocs=android -Wl,--gc-sections -Wl,--icf=safe -Wl,--exclude-libs,ALL
   "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
 
 set(MINDSTONE_BUILD_CLI OFF CACHE BOOL "" FORCE)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../.. mindstone_core EXCLUDE_FROM_ALL)
+
+# What runs once, or little in each frame, can be small instead of fast.
+set(CORE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../src)
+set_source_files_properties(
+  ${CORE}/source.cpp ${CORE}/lexer.cpp ${CORE}/parser.cpp ${CORE}/bundle_format.cpp ${CORE}/crypto.cpp
+  ${CORE}/audio_library.cpp ${CORE}/ui.cpp
+  TARGET_DIRECTORY stone_core PROPERTIES COMPILE_OPTIONS -Oz)
 
 set(PLAYER ${CMAKE_CURRENT_SOURCE_DIR}/../../../../player/cpp)
 # no_lua.cpp comes before stone_core, so its lua_bridge.cpp is never needed.

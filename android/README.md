@@ -165,12 +165,12 @@ O app leva só o que o jogo usa, e a tela diz o que foi junto depois do tamanho:
 
 | O que vai | Quando | Quanto pesa |
 |---|---|---|
-| A tela do jogo, o som e o motor de StoneScript | sempre | 0,8 MB |
+| A tela do jogo, o som e o motor de StoneScript | sempre | 0,9 MB |
 | Lua | se a palavra `lua` aparecer em algum script do jogo, fora de linhas que começam com `//` | mais 0,3 MB |
 | Um motor para cada processador | celulares de 64 e de 32 bits; veja `processors` abaixo | já contado |
 
 A IDE nunca vai junto. Instalado, o jogo ocupa mais que o arquivo, porque o
-Android descompacta o motor: o Cripta tem 0,8 MB e ocupa perto de 1,9 MB.
+Android descompacta o motor: o Cripta tem 0,9 MB e ocupa perto de 1,9 MB.
 
 As escolhas ficam em `project.cfg` e vão junto no `.zip`:
 
