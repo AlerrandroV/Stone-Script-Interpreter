@@ -57,6 +57,7 @@ Funciona só no [navegador](web.md). Nos outros sistemas, `web.available` é
 |---|---|
 | `web.available` | `true` no navegador |
 | `web.path` | o que vem depois do `#` no endereço; atribuir muda o endereço |
+| `web.language` | o idioma do navegador, como `"pt-BR"` ou `"ru"`; `""` fora dele |
 | `web.Open(url)` | abre um link `http`, `https` ou `mailto` em outra aba |
 | `web.Copy(texto)` | copia para a área de transferência |
 

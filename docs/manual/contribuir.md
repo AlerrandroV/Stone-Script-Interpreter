@@ -41,10 +41,12 @@ quando:
 - uma função nativa, um componente ou uma opção não aparece no manual;
 - um link ou uma âncora não existe;
 - um exemplo não compila, ou um exemplo `rodar` dá erro;
-- uma página não está no sumário (`docs/manual/README.md`).
+- uma página não está no sumário (`docs/manual/README.md`);
+- uma tradução não tem as mesmas páginas, ou uma página não tem os mesmos
+  títulos, exemplos, tabelas e links.
 
-Os testes `site_*` abrem todas as páginas no site, em tela larga e de celular, e
-rodam as animações.
+Os testes `site_*` abrem todas as páginas no site, em todos os idiomas, em tela
+larga e de celular, e rodam as animações.
 
 ### Escrever uma página
 
@@ -58,6 +60,16 @@ rodam as animações.
 
 Um trecho que não roda sozinho, porque importa um arquivo que o leitor não
 tem, usa ` ```stonescript trecho `. Sua sintaxe ainda é conferida.
+
+### Traduções
+
+O manual é escrito em português, em `docs/manual/`, e traduzido nas pastas `en`,
+`es` e `ru`, com os mesmos nomes de arquivo. Uma mudança numa página é feita nas
+quatro. Os textos do próprio site, e as palavras dentro das animações, estão em
+`site/textos.ss`.
+
+O código dos exemplos também é traduzido, menos o que se escreve como está:
+`rodar`, `trecho` e os nomes de funções e arquivos.
 
 ### Ver o site
 

@@ -66,3 +66,13 @@ Mude antes de montar: `md.cor_link = #ff8800`. As outras são `cor_texto`,
 `cor_titulo`, `cor_subtitulo`, `cor_forte`, `cor_enfase`, `cor_codigo`,
 `cor_apagada`, `cor_borda`, `fundo_codigo`, `cor_palavra`, `cor_funcao`,
 `cor_string`, `cor_numero` e `cor_comentario`.
+
+## Outros idiomas
+
+As âncoras e as buscas funcionam com as letras do português, do espanhol e do
+russo. Os títulos dos avisos vêm em português; para mudá-los, atribua os quatro:
+
+```stonescript trecho
+var md = import markdown
+md.avisos = ["TIP", "WARNING", "IMPORTANT", "NOTE"]
+```

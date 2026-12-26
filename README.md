@@ -12,7 +12,9 @@ escrita a partir do manual público da linguagem.
 
 **Manual completo:** <https://alerrandrov.github.io/Stone-Script-Interpreter/>,
 um site cuja interface inteira é um programa em StoneScript. Os textos estão em
-[`docs/manual/`](docs/manual/README.md) e também se leem no GitHub.
+[`docs/manual/`](docs/manual/README.md) e também se leem no GitHub, em
+português, [inglês](docs/manual/en/README.md),
+[espanhol](docs/manual/es/README.md) e [russo](docs/manual/ru/README.md).
 
 ## Instalação
 

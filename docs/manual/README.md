@@ -1,5 +1,7 @@
 # Manual do MindStone
 
+Português · [English](en/README.md) · [Español](es/README.md) · [Русский](ru/README.md)
+
 Este é o manual do `mindstone`, um interpretador livre de StoneScript com
 runtime para terminal, janela, Android e navegador. Os mesmos arquivos formam
 o [site do manual](https://alerrandrov.github.io/Stone-Script-Interpreter/),

@@ -1,0 +1,120 @@
+# Crear juegos en el móvil
+
+<!-- arte: ide 7 -->
+
+La app MindStone hace un juego de principio a fin, sin ordenador: escribe,
+prueba, guarda versiones, publica en GitHub y genera el APK. Funciona en Android
+7.0 o más nuevo. La app está en portugués; aquí los nombres de sus opciones
+aparecen como en la pantalla.
+
+## Proyectos
+
+Cada juego es un **proyecto**: una carpeta con sus scripts, archivos y paquetes.
+La lista de proyectos es la primera pantalla, y los ejemplos ya vienen en ella.
+Después de actualizar la app, **Exemplos** (ejemplos), en el menú ⋮ de la lista,
+crea un proyecto con la versión nueva de cada uno, sin tocar los tuyos.
+
+- **☰** abre el árbol de archivos: crear, importar, renombrar, mover, duplicar y
+  borrar. Mantén pulsado un archivo para ver las opciones.
+- **▶** ejecuta el archivo principal, aunque haya otro abierto. Para cambiar el
+  principal, mantenlo pulsado en ☰ y elige **Usar como principal**.
+- **Rodar este arquivo** (ejecutar este archivo), en el menú ⋮, ejecuta la
+  pestaña actual.
+
+El editor colorea el código, abre los archivos en pestañas y busca errores
+mientras escribes: toca la barra de abajo para ir al error.
+
+**Exportar .zip** guarda el proyecto fuera de la app, e **Importar** acepta ese
+zip, uno hecho en el ordenador o un script suelto.
+
+> [!WARNING]
+> Desinstalar la app borra todos los proyectos. Exporta los que quieras guardar,
+> o publícalos en GitHub.
+
+## Versiones
+
+**Versões**, en el menú ⋮ del proyecto, guarda cómo estaba el proyecto en cada
+momento, sin internet.
+
+- **Salvar versão** (guardar versión) guarda los archivos marcados con un texto
+  tuyo.
+- Tocar un archivo muestra las líneas que entraron (`+`) y salieron (`−`).
+- **Voltar para esta versão** (volver a esta versión) deja el proyecto como
+  estaba. Lo que no se había guardado se convierte antes en una versión, así que
+  no se pierde nada.
+
+Es un repositorio git de verdad: en el ordenador, `git` abre el proyecto
+exportado con su historial.
+
+## GitHub
+
+En la pantalla Versões:
+
+- **Publicar no GitHub** crea un repositorio, privado si no lo cambias, y envía
+  todas las versiones, con el nombre y el correo grabados en ellas.
+- **Enviar** manda las versiones nuevas, y **Receber** (recibir) trae las que
+  llegaron desde otro dispositivo. Si los dos lados cambiaron el mismo trozo, la
+  app pregunta cuál se queda.
+- **Baixar do GitHub** (descargar), en el menú de la lista de proyectos, crea un
+  proyecto a partir de un repositorio tuyo o de un enlace.
+
+Para entrar, la app muestra un código, que escribes en el sitio de GitHub. Tu
+contraseña no pasa por la app.
+
+## Generar el juego
+
+**Gerar jogo** (generar juego), en el menú ⋮ del proyecto, crea una de estas
+cosas, sin internet:
+
+| Tipo | Qué es |
+|---|---|
+| App de Android (`.apk`) | se instala en cualquier Android 7 o más nuevo, sin MindStone |
+| Página web (`.html`) | un solo archivo, que se abre en el navegador |
+
+Un juego sin Lua ocupa menos de 1 MB. Un error en cualquier archivo que usa
+aparece con su línea: tócalo para abrir el editor en ella.
+
+Los [sonidos](som.md) y los [archivos de texto](distribuir.md#archivos-de-texto)
+que usa el juego van con él.
+
+### project.cfg
+
+Tus elecciones se guardan en el archivo `project.cfg` del proyecto:
+
+| Línea | Significado |
+|---|---|
+| `main = main.ss` | el archivo principal |
+| `name`, `version`, `icon` | nombre, versión mostrada e icono (PNG) |
+| `version_code` | sube solo con cada app generada |
+| `package` | la identidad de la app; no la cambies después de compartir el juego |
+| `add = niveles, creditos.txt` | archivos y carpetas extra para [`file.Read`](distribuir.md#archivos-de-texto) |
+| `processors = arm64` | solo móviles de 64 bits: un juego aún más pequeño |
+
+`mindstone build` en el ordenador lee `add` y `processors` de aquí.
+
+### La clave
+
+Tus juegos se firman con una clave que se crea al generar la primera app. Si se
+pierde, los juegos ya instalados no se podrán actualizar más. En **Chave de
+assinatura** (clave de firma), en el menú ⋮, guarda una copia con contraseña y
+consérvala bien: quien tenga las dos puede hacer actualizaciones de tus juegos.
+
+## Terminal y consola
+
+La [consola](console.md) ejecuta StoneScript línea por línea. La terminal es el
+shell de Android, abierto en la carpeta del proyecto, con estos comandos de más:
+
+| Comando | Hace |
+|---|---|
+| `mindstone run ARCHIVO` | ejecuta el script |
+| `mindstone check ARCHIVO` | busca errores |
+| `mindstone edit ARCHIVO` | lo abre en el editor |
+| `mindstone console` | va a la consola |
+| `mindstone pkg …` | instala [paquetes](pacotes.md) |
+| `mindstone build` | genera la app; con `--web`, la página |
+| `git status`, `git diff`, `git log` | qué cambió, y las versiones |
+| `git commit -m "TEXTO"` | guarda una versión con todo lo que cambió |
+| `git restore ARCHIVO` | deshace los cambios de un archivo |
+| `git push`, `git pull`, `git clone ENLACE` | envía, recibe y descarga de GitHub |
+
+Son de la app, no del shell: no funcionan con `|`, `>` ni `&&`.

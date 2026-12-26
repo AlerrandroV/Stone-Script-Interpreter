@@ -1301,6 +1301,8 @@ A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
   `false`.
 - `web.path` é o que vem depois do `#` no endereço. Atribuir cria uma entrada no
   histórico; Voltar e Avançar mudam o valor.
+- `web.language` é o idioma do navegador (`navigator.language`), como `"pt-BR"`;
+  fora dele, `""`.
 - `web.Open(url)` abre outra aba. Só `http`, `https` e `mailto`; o resto é erro
   de execução.
 - `web.Copy(texto)` copia para a área de transferência.

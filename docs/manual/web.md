@@ -34,6 +34,7 @@ Este manual é um. As peças:
 - [`config.fit`](configuracao.md#ocupar-a-tela-toda) ajusta a grade à página;
 - [`web.path`](configuracao.md#web) dá um endereço a cada tela e faz o botão
   Voltar funcionar;
+- [`web.language`](configuracao.md#web) diz em que idioma abrir;
 - [`web.Open` e `web.Copy`](configuracao.md#web) abrem links e copiam texto;
 - a [`ui`](interface.md) faz menus, busca e rolagem;
 - o pacote [`markdown`](markdown.md) mostra os textos.

@@ -16,8 +16,14 @@ manual no mesmo commit**: função, opção, comportamento, limite ou mensagem.
 O teste `docs` falha se faltar um nome, se um link quebrar ou se um exemplo der
 erro. Ele não percebe um texto desatualizado: releia a página.
 
-Os textos são em português. Ilustre os assuntos novos com uma animação em
-`site/arte/` sempre que ajudar. O formato está em `docs/manual/contribuir.md`.
+O manual existe em quatro idiomas: português em `docs/manual/`, e inglês,
+espanhol e russo em `docs/manual/{en,es,ru}/`, com os mesmos nomes de arquivo.
+**Mudou uma página, mude as quatro no mesmo commit.** Textos do site e palavras
+das animações: `site/textos.ss`.
+
+Os textos são escritos primeiro em português. Ilustre os assuntos novos com uma
+animação em `site/arte/` sempre que ajudar. O formato está em
+`docs/manual/contribuir.md`.
 
 ## Pacotes
 
