@@ -124,6 +124,11 @@ object ShellSession {
     var busy = false
         private set
     private var toolBusy = false  // a `mindstone pkg` is downloading
+    private var gitWork: GitProgress? = null
+
+    /** A `git pull` is changing files that an editor may have open. */
+    var receiving = false
+        private set
     var cwd: File? = null
         private set
     var onPromptChanged: (() -> Unit)? = null
@@ -321,6 +326,11 @@ object ShellSession {
 
     /** Stops what is running. Without a terminal there is no Ctrl+C to send, so the shell starts over. */
     fun interrupt(activity: Activity) {
+        gitWork?.let { now ->
+            transcript.append("^C\n")
+            thread(name = "mindstone-cancel") { now.cancel() }
+            return
+        }
         if (!busy) return
         transcript.append("^C\n")
         restart(activity, "comando interrompido; o shell recomeçou em ${prompt().removeSuffix(" $ ")}")
@@ -431,28 +441,41 @@ object ShellSession {
         val app = activity.applicationContext
         val store = ProjectStore.open(app)
         val dir = cwd ?: folder(app)
+        val remotes = Remotes(store, GitHub.of(app))
+        val progress = GitProgress()
+        if (command is GitCommand.Clone) return git(progress) { command.download(remotes, progress) + "\n" }
         val project = store.projectOf(dir) ?: return problem("entre na pasta de um projeto (cd NOME)")
         val versions = Versions(store, project)
         if (!versions.started) return problem("este projeto ainda não guarda versões; comece em Versões, no menu do projeto")
+        git(progress, changesFiles = command is GitCommand.Pull) {
+            command.run(versions, remotes, progress) { path ->
+                // Only the folder is followed: a link may be in the place of the file.
+                val file = resolve(path).normalize()
+                project.relative(file.parentFile ?: file)?.let { if (it.isEmpty()) file.name else "$it/${file.name}" }
+                    ?: throw ProjectException("não é um arquivo deste projeto: $path")
+            }
+        }
+    }
+
+    private fun git(progress: GitProgress, changesFiles: Boolean = false, work: () -> String) {
         toolBusy = true
+        gitWork = progress
+        receiving = changesFiles
         onPromptChanged?.invoke()
         thread(name = "mindstone-git", isDaemon = true) {
             var error: String? = null
             val text = try {
-                command.run(versions) { path ->
-                    // Only the folder is followed: a link may be in the place of the file.
-                    val file = resolve(path).normalize()
-                    project.relative(file.parentFile ?: file)?.let { if (it.isEmpty()) file.name else "$it/${file.name}" }
-                        ?: throw ProjectException("não é um arquivo deste projeto: $path")
-                }
+                work()
             } catch (e: Throwable) {
                 error = e.message ?: e.toString()
                 ""
             }
             main.post {
                 toolBusy = false
+                gitWork = null
+                receiving = false
                 transcript.append(text)
-                error?.let { problem(it) }
+                error?.let { transcript.append(Transcript.red(it.trimEnd()) + "\n") }
                 onPromptChanged?.invoke()
             }
         }

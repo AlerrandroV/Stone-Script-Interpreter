@@ -331,8 +331,10 @@ bool remote(const std::string& dir, Remote& out, std::string& error) {
     Repo repo;
     if (!open(dir, repo, error) || !address(dir, out.url, error)) return false;
     if (out.url.empty() || git_repository_head_detached(repo) == 1) return true;
-    std::string branch;
-    return branch_name(repo, branch, error) && count(repo, branch, out.to_send, out.to_receive, error);
+    Commit last;
+    if (!branch_name(repo, out.branch, error) || !version_at(repo, there(out.branch), last, error)) return false;
+    if (last) out.last = git_oid_tostr_s(git_commit_id(last));
+    return count(repo, out.branch, out.to_send, out.to_receive, error);
 }
 
 bool fetch(const std::string& dir, Http& http, const Progress& progress, std::string& error, Limits limits) {

@@ -65,10 +65,11 @@ abstract class UiTest {
     @Before
     fun resetAppData() {
         closeScreens()
-        for (dir in listOf("scripts", "projects", "saves", "storage", "packages", "builds", "keys")) File(context.filesDir, dir).deleteRecursively()
+        for (dir in listOf("scripts", "projects", "saves", "storage", "packages", "builds", "keys", "github", "tmp-clone")) File(context.filesDir, dir).deleteRecursively()
         File(context.filesDir, "git-autor").delete()
         for (name in listOf("tabs", "folders")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         ProjectStore.reset()
+        GitHub.instead = null
         instrumentation.runOnMainSync {
             ConsoleSession.reset()
             ShellSession.reset()

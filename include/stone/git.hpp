@@ -106,6 +106,7 @@ using Progress = std::function<bool(std::int64_t done, std::int64_t total)>;
 struct Remote {
     std::string url;  // empty when the project is in no other place
     int to_send = 0, to_receive = 0;  // versions, as of the last fetch or push
+    std::string branch, last;         // the branch, and the last version there as of then; empty if none
 };
 
 // The most that a project from elsewhere may have, as in a zip.

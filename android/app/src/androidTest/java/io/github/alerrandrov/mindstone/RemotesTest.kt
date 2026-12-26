@@ -46,6 +46,8 @@ class RemotesTest {
         throw AssertionError()
     }
 
+    private fun where(p: Project) = remotes.state(p)!!.run { Triple(repo, toSend, toReceive) }
+
     private fun titles(p: Project) = Versions(store, p).history().map { it.title }
 
     private fun saveAll(p: Project, message: String) = Versions(store, p).run { save(changes().map { it.path }, message) }
@@ -68,8 +70,7 @@ class RemotesTest {
         saveAll(p, "Primeira")
         remotes.publish(p, "meu-jogo", true, quiet)
         assertTrue(site.repos.getValue("ana/meu-jogo").private)
-        assertEquals(GitRemote("https://github.com/ana/meu-jogo", 0, 0), remotes.state(p))
-        assertEquals("ana/meu-jogo", remotes.state(p)!!.repo)
+        assertEquals(Triple("ana/meu-jogo", 0, 0), where(p))
         p.write("main.ss", "dois")
         saveAll(p, "Segunda")
         assertEquals(1, remotes.state(p)!!.toSend)
@@ -117,7 +118,7 @@ class RemotesTest {
         val titles = titles(p)
         assertEquals("Junta com o GitHub", titles.first())
         assertEquals(setOf("Junta com o GitHub", "Antes de receber", "Do PC", "Primeira"), titles.toSet())
-        assertEquals(GitRemote("https://github.com/ana/jogo", 2, 0), remotes.state(p))
+        assertEquals(Triple("ana/jogo", 2, 0), where(p))
         // With nothing to receive, not even that version is made.
         p.write("main.ss", "mais\n")
         remotes.receive(p, emptyMap(), quiet)
@@ -196,6 +197,22 @@ class RemotesTest {
         assertEquals(1, remotes.state(p)!!.toReceive)
         remotes.receive(p, emptyMap(), quiet)
         assertEquals("dois", p.read("main.ss"))
+    }
+
+    /** The first look, which may take long, does not keep the projects from other work. */
+    @Test
+    fun knowsWhetherThereIsMore() {
+        val p = downloaded("main.ss" to "um")
+        assertFalse(remotes.hasNews(p, quiet))
+        there.commit("Do PC", "main.ss" to "dois")
+        assertTrue(remotes.hasNews(p, quiet))
+        assertEquals(0, remotes.state(p)!!.toReceive)
+        remotes.check(p, quiet)
+        assertFalse(remotes.hasNews(p, quiet))
+        site.offline()
+        problem { remotes.hasNews(p, quiet) }
+        remotes.forget(p)
+        assertFalse(remotes.hasNews(p, quiet))
     }
 
     /** Java's exceptions pass through C++ here. */

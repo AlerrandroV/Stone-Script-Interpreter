@@ -10,6 +10,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 
 /**
  * The console (StoneScript, line by line) and the terminal (the Android
@@ -35,7 +36,13 @@ class ToolsActivity : IdeActivity() {
         val toolbar = makeToolbar(getString(R.string.tools_title))
         toolbar.setNavigationIcon(R.drawable.ic_back)
         toolbar.setNavigationContentDescription(R.string.back)
-        toolbar.setNavigationOnClickListener { finish() }
+        toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                // In the editor, what is on the screen could be saved over the files that are coming.
+                if (ShellSession.receiving) toast(getString(R.string.wait_or_stop)) else finish()
+            }
+        })
         root.addView(toolbar)
 
         val tabBar = LinearLayout(this).apply { setBackgroundColor(themeColor(com.google.android.material.R.attr.colorSurfaceContainer)) }

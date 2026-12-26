@@ -224,12 +224,12 @@ GIT_JNI(nativeSetRemote)(JNIEnv* env, jclass, jstring dir, jstring url) {
     return to_array(env, ok, error, {});
 }
 
-// The address, or "", and how many versions to send and to receive.
+// The address, or ""; how many versions to send and to receive; the branch and the last version there.
 GIT_JNI(nativeRemote)(JNIEnv* env, jclass, jstring dir) {
     std::string error;
     git::Remote r;
     const bool ok = git::remote(to_utf8(env, dir), r, error);
-    return to_array(env, ok, error, {r.url, std::to_string(r.to_send), std::to_string(r.to_receive)});
+    return to_array(env, ok, error, {r.url, std::to_string(r.to_send), std::to_string(r.to_receive), r.branch, r.last});
 }
 
 GIT_JNI(nativeFetch)(JNIEnv* env, jclass, jstring dir, jobject connection, jobject progress) {

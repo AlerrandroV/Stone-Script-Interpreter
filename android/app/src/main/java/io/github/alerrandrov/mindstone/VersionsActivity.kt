@@ -7,11 +7,13 @@ import android.os.Bundle
 import android.text.InputType
 import android.text.format.DateUtils
 import android.view.Gravity
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DiffUtil
@@ -30,7 +32,10 @@ import com.google.android.material.R as MaterialR
 /** The project's versions: what changed since the last one, and the history. */
 class VersionsActivity : IdeActivity() {
     /** What the screen shows and takes reading files to know. */
-    private class Facts(val started: Boolean, val changes: List<GitChange>, val history: List<GitVersion>, val problem: String?) {
+    private class Facts(
+        val started: Boolean, val changes: List<GitChange>, val history: List<GitVersion>, val problem: String?,
+        val remote: GitRemote? = null, val user: GitHubUser? = null,
+    ) {
         /** The last page was full, so there may be older ones. */
         val more get() = history.isNotEmpty() && history.size % Versions.PAGE == 0
     }
@@ -38,6 +43,7 @@ class VersionsActivity : IdeActivity() {
     private sealed interface Row {
         data class Problem(val text: String) : Row
         data object Intro : Row
+        data object GitHub : Row
         data class ChangesTitle(val count: Int, val allChecked: Boolean) : Row
         data class File(val change: GitChange, val checked: Boolean) : Row
         data class OtherFiles(val count: Int) : Row
@@ -48,6 +54,8 @@ class VersionsActivity : IdeActivity() {
     }
 
     private lateinit var versions: Versions
+    private lateinit var github: GitHub
+    private lateinit var remotes: Remotes
     private lateinit var progress: View
 
     // One of each, whatever the list does: the text being typed lives here.
@@ -56,6 +64,9 @@ class VersionsActivity : IdeActivity() {
     private lateinit var saveBox: View
     private lateinit var message: TextInputLayout
     private lateinit var save: View
+    private lateinit var panel: GitHubPanel
+    private lateinit var account: MenuItem
+    private lateinit var disconnect: MenuItem
     private val adapter = Adapter()
     private var facts: Facts? = null
     private var loading = 0
@@ -65,6 +76,15 @@ class VersionsActivity : IdeActivity() {
     private var allFiles = false
     private var wanted = Versions.PAGE
 
+    /** The look at GitHub that the screen takes by itself, once. */
+    private var look: GitProgress? = null
+    private var looked = false
+
+    /** In the editor, what is on the screen could be saved over the files that are coming. */
+    private val stay = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = toast(getString(R.string.wait_or_cancel))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = ProjectStore.open(this)
@@ -73,6 +93,9 @@ class VersionsActivity : IdeActivity() {
             return
         }
         versions = Versions(store, project)
+        github = GitHub.of(this)
+        remotes = Remotes(store, github)
+        panel = GitHubPanel(this, ::publish, ::send, ::receive)
         intro = makeIntro()
         saveBox = makeSaveBox()
         savedInstanceState?.let {
@@ -86,7 +109,17 @@ class VersionsActivity : IdeActivity() {
             setBackgroundColor(themeColor(MaterialR.attr.colorSurface))
         }
         val toolbar = makeBackToolbar(getString(R.string.versions_title, project.name))
+        toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        onBackPressedDispatcher.addCallback(this, stay)
         toolbar.menu.add(R.string.git_author).setOnMenuItemClickListener { askAuthor {}; true }
+        account = toolbar.menu.add(R.string.action_sign_in).setVisible(false).setOnMenuItemClickListener {
+            if (facts?.user == null) signIn(github) { load() } else signOut(github) { load() }
+            true
+        }
+        disconnect = toolbar.menu.add(R.string.action_disconnect_github).setVisible(false).setOnMenuItemClickListener {
+            confirm(getString(R.string.confirm_disconnect), getString(R.string.action_disconnect)) { work { remotes.forget(project) } }
+            true
+        }
         root.addView(toolbar)
         progress = LinearProgressIndicator(this).apply {
             isIndeterminate = true
@@ -149,12 +182,15 @@ class VersionsActivity : IdeActivity() {
         if (isFinishing) return
         if (!versions.project.dir.isDirectory) return finish()
         VersionWork.onChange = { workEnded() }
+        VersionWork.onProgress = { show() }
         workEnded()
     }
 
     override fun onPause() {
         super.onPause()
         VersionWork.onChange = null
+        VersionWork.onProgress = null
+        stopLooking()
     }
 
     /** Here, or while this screen was not in front. */
@@ -165,8 +201,78 @@ class VersionsActivity : IdeActivity() {
             message.editText!!.setText("")
             unchecked.clear()
         }
+        when (val done = outcome?.done) {
+            is VersionWork.Done.Choices -> ConflictsActivity.open(this, versions.project.name, done.files)
+            is VersionWork.Done.Received -> toast(getString(if (done.news) R.string.github_received else R.string.github_nothing_new))
+            VersionWork.Done.Sent -> toast(getString(R.string.github_sent))
+            else -> {}
+        }
         show()
         load()
+    }
+
+    // --- GitHub ---
+
+    /** What to send and to receive may have changed; without internet, what was known stays on the screen. */
+    private fun lookAtGitHub() {
+        if (looked || look != null || VersionWork.running || facts?.remote?.repo == null) return
+        val mine = GitProgress().also { look = it }
+        thread(name = "mindstone-look") {
+            val news = runCatching { remotes.hasNews(versions.project, mine).also { if (it) remotes.check(versions.project, mine) } }
+            runOnUiThread {
+                if (look !== mine) return@runOnUiThread
+                look = null
+                looked = true
+                if (news.getOrDefault(false) && !isDestroyed) load()
+            }
+        }
+    }
+
+    private fun stopLooking() {
+        val now = look ?: return
+        look = null
+        thread(name = "mindstone-cancel") { now.cancel() }
+    }
+
+    private fun online(what: VersionWork.Online, work: (GitProgress) -> VersionWork.Done) {
+        stopLooking()
+        looked = true
+        VersionWork.startOnline(versions.project, what, work)
+        show()
+    }
+
+    private fun publish() {
+        val user = facts?.user ?: return signIn(github) {
+            // The next step needs to know who came in.
+            inBackground({ github.user }) { if (it != null) askToPublish(it) }
+        }
+        askToPublish(user)
+    }
+
+    private fun askToPublish(user: GitHubUser) = askToPublish(versions.project, user) { name, private ->
+        online(VersionWork.Online.SEND) {
+            remotes.publish(versions.project, name, private, it)
+            VersionWork.Done.Sent
+        }
+    }
+
+    private fun send() {
+        if (facts?.user == null) return signIn(github) { load(); startSending() }
+        startSending()
+    }
+
+    private fun startSending() = online(VersionWork.Online.SEND) {
+        remotes.send(versions.project, it)
+        VersionWork.Done.Sent
+    }
+
+    private fun receive() = withAuthor {
+        online(VersionWork.Online.RECEIVE) {
+            val before = versions.history().firstOrNull()?.id
+            val asked = remotes.receive(versions.project, emptyMap(), it)
+            if (asked.isEmpty()) VersionWork.Done.Received(versions.history().firstOrNull()?.id != before)
+            else VersionWork.Done.Choices(asked)
+        }
     }
 
     private fun load() {
@@ -179,12 +285,14 @@ class VersionsActivity : IdeActivity() {
                 facts = found
                 if (found.problem == null) unchecked.retainAll(found.changes.mapTo(HashSet()) { it.path })
                 show()
+                lookAtGitHub()
             }
         }
     }
 
     private fun read(count: Int): Facts {
-        if (!versions.started) return Facts(false, emptyList(), emptyList(), null)
+        val user = github.user
+        if (!versions.started) return Facts(false, emptyList(), emptyList(), null, user = user)
         return try {
             val history = versions.history().toMutableList()
             while (history.size in Versions.PAGE until count) {
@@ -192,7 +300,7 @@ class VersionsActivity : IdeActivity() {
                 history += older
                 if (older.size < Versions.PAGE) break
             }
-            Facts(true, versions.changes(), history, null)
+            Facts(true, versions.changes(), history, null, remotes.state(versions.project), user)
         } catch (e: Exception) {
             Facts(true, emptyList(), emptyList(), e.message ?: e.toString())
         }
@@ -213,6 +321,14 @@ class VersionsActivity : IdeActivity() {
         start.isEnabled = !busy
         save.isEnabled = !busy
         message.isEnabled = !busy
+        // Files only change while receiving; sending can go on by itself.
+        stay.isEnabled = VersionWork.online == VersionWork.Online.RECEIVE
+        panel.show(f?.remote)
+        account.isVisible = f != null && (github.available || f.user != null)
+        account.isEnabled = !busy
+        account.title = f?.user?.let { getString(R.string.github_account, it.login) } ?: getString(R.string.action_sign_in)
+        disconnect.isVisible = f?.remote != null
+        disconnect.isEnabled = !busy
         adapter.submitList(if (f == null) emptyList() else rows(f))
     }
 
@@ -225,6 +341,8 @@ class VersionsActivity : IdeActivity() {
             add(Row.Intro)
             return@buildList
         }
+        // With no version there is nothing to publish.
+        if (f.history.isNotEmpty() || f.remote != null) add(Row.GitHub)
         add(Row.ChangesTitle(f.changes.size, unchecked.isEmpty()))
         val shown = if (allFiles || f.changes.size <= FEW_FILES) f.changes else f.changes.take(FEW_FILES)
         shown.mapTo(this) { Row.File(it, it.path !in unchecked) }
@@ -269,6 +387,7 @@ class VersionsActivity : IdeActivity() {
         override fun getItemViewType(position: Int) = when (getItem(position)) {
             is Row.Problem -> PROBLEM
             is Row.Intro -> INTRO
+            is Row.GitHub -> GITHUB
             is Row.ChangesTitle -> CHANGES_TITLE
             is Row.File -> FILE
             is Row.OtherFiles -> OTHER_FILES
@@ -282,6 +401,7 @@ class VersionsActivity : IdeActivity() {
             val view = when (viewType) {
                 PROBLEM -> label(MaterialR.style.TextAppearance_Material3_BodyLarge)
                 INTRO -> single(intro)
+                GITHUB -> single(panel)
                 CHANGES_TITLE -> ChangesTitleView(parent.context)
                 FILE -> FileView(parent.context)
                 OTHER_FILES -> textButton(R.string.other_files) { allFiles = true; show() }
@@ -307,7 +427,7 @@ class VersionsActivity : IdeActivity() {
                 is Row.File -> (view as FileView).show(row)
                 is Row.OtherFiles -> (view as TextView).text = getString(R.string.other_files, row.count)
                 is Row.Version -> (view as VersionView).show(row.version)
-                Row.Intro, Row.Save, Row.HistoryTitle, Row.NoVersions -> {}
+                Row.Intro, Row.GitHub, Row.Save, Row.HistoryTitle, Row.NoVersions -> {}
             }
             if (position >= itemCount - 10) view.post { loadOlder() }
         }
@@ -404,6 +524,7 @@ class VersionsActivity : IdeActivity() {
         private const val HISTORY_TITLE = 6
         private const val NO_VERSIONS = 7
         private const val VERSION = 8
+        private const val GITHUB = 9
 
         fun open(context: Context, project: String) =
             context.startActivity(Intent(context, VersionsActivity::class.java).putExtra(EXTRA_PROJECT, project))

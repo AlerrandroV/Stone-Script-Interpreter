@@ -65,6 +65,19 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden" />
 
+        <!-- Which files stay, when they changed here and at GitHub. -->
+        <activity
+            android:name=".ConflictsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden" />
+
+        <!-- Makes a project of a repository at GitHub. -->
+        <activity
+            android:name=".CloneActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
         <!-- Console and terminal; the sessions outlive the screen. -->
         <activity
             android:name=".ToolsActivity"

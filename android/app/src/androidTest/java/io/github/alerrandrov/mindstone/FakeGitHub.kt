@@ -77,6 +77,9 @@ class FakeGitHub {
     /** Answers that end in the middle, by a part of the address. */
     val cut = mutableSetOf<String>()
 
+    /** While true, what is sent waits at the door. */
+    @Volatile var holding = false
+
     /** The code was accepted at the site. */
     @Volatile var accepted = true
 
@@ -88,8 +91,13 @@ class FakeGitHub {
     fun connect(url: URL): HttpURLConnection = object : HttpURLConnection(url) {
         private val sent = ByteArrayOutputStream()
         private var key: String? = null
+        @Volatile private var closed = false
         private val answer: Pair<Int, ByteArray> by lazy {
             synchronized(asked) { asked += "$requestMethod $url" }
+            while (holding && "/git-receive-pack" in url.path) {
+                if (closed) throw IOException("closed")
+                Thread.sleep(20)
+            }
             broken.entries.firstOrNull { it.key in url.toString() }?.value?.invoke()
             answer(requestMethod, url, sent.toByteArray(), key != null)
         }
@@ -109,7 +117,7 @@ class FakeGitHub {
         }
         override fun connect() = Unit
         override fun usingProxy() = false
-        override fun disconnect() = Unit
+        override fun disconnect() { closed = true }
     }
 
     private fun answer(method: String, url: URL, body: ByteArray, signedIn: Boolean): Pair<Int, ByteArray> {

@@ -32,6 +32,9 @@ class ChangeActivity : IdeActivity() {
     private var version: GitVersion? = null
     private var change: GitChange? = null
 
+    /** Between here and GitHub, instead of between versions. */
+    private var compares = false
+
     private var files: List<GitChange> = emptyList()
     private var lines: List<GitLine> = emptyList()
     private val adapter = Adapter()
@@ -49,6 +52,7 @@ class ChangeActivity : IdeActivity() {
             GitVersion(it[0], it[1], it[2], it[3], it[4].toLong(), it[5].toInt())
         }
         change = intent.getStringExtra(EXTRA_PATH)?.let { GitChange(intent.getCharExtra(EXTRA_KIND, 'M'), it) }
+        compares = intent.getBooleanExtra(EXTRA_COMPARE, false)
         if (project == null || (version == null && change == null)) return finish()
         versions = Versions(store, project)
 
@@ -84,7 +88,8 @@ class ChangeActivity : IdeActivity() {
         val old = version
         if (file != null) {
             addView(ChangeView(context).apply { show(file) }, wide())
-            if (old == null) {
+            if (compares) addView(label(MaterialR.style.TextAppearance_Material3_BodyMedium).apply { setText(R.string.compare_note) }, wide())
+            else if (old == null) {
                 action = MaterialButton(context, null, MaterialR.attr.materialButtonOutlinedStyle).apply {
                     setText(if (file.kind == 'N') R.string.action_delete_file else R.string.action_discard)
                     setOnClickListener { askToDiscard(file) }
@@ -144,7 +149,8 @@ class ChangeActivity : IdeActivity() {
             var diff: GitDiff? = null
             var list = emptyList<GitChange>()
             val problem = try {
-                if (file != null) diff = versions.diff(old?.id, file.path) else list = versions.changesOf(old!!.id)
+                if (file != null && compares) diff = Remotes(ProjectStore.open(this), GitHub.of(this)).compare(versions.project, file.path)
+                else if (file != null) diff = versions.diff(old?.id, file.path) else list = versions.changesOf(old!!.id)
                 null
             } catch (e: Exception) {
                 e.message ?: e.toString()
@@ -264,9 +270,15 @@ class ChangeActivity : IdeActivity() {
         private const val EXTRA_VERSION = "version"
         private const val EXTRA_PATH = "path"
         private const val EXTRA_KIND = "kind"
+        private const val EXTRA_COMPARE = "compare"
         private const val HEADER = 0
         private const val FILE = 1
         private const val LINE = 2
+
+        /** A file here and at GitHub, as last seen there. */
+        fun compare(context: Context, project: String, path: String) = context.startActivity(
+            Intent(context, ChangeActivity::class.java).putExtra(EXTRA_PROJECT, project).putExtra(EXTRA_PATH, path).putExtra(EXTRA_COMPARE, true),
+        )
 
         /** Without [version], what is not in one yet; without [change], the whole version. */
         fun open(context: Context, project: String, version: GitVersion?, change: GitChange?) {

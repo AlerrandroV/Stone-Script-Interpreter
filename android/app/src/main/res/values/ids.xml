@@ -6,4 +6,8 @@
     <item name="author_email" type="id" />
     <item name="version_message" type="id" />
     <item name="save_version" type="id" />
+    <item name="repo_name" type="id" />
+    <item name="clone_text" type="id" />
+    <item name="github_send" type="id" />
+    <item name="github_receive" type="id" />
 </resources>

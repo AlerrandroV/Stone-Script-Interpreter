@@ -26,7 +26,7 @@
     <string name="exported">Cópia salva</string>
     <string name="saved">Salvo</string>
     <string name="io_error">Erro: %1$s</string>
-    <string name="about_text">Versão %1$s\n\nEditor e interpretador de StoneScript.\n\nOs projetos ficam só neste aparelho: desinstalar o app apaga todos. Exporte em .zip os que quiser guardar.\n\nProjeto de fã, sem vínculo com a Martian Rex.\n\ngithub.com/AlerrandroV/Stone-Script-Interpreter</string>
+    <string name="about_text">Versão %1$s\n\nEditor e interpretador de StoneScript.\n\nOs projetos ficam neste aparelho: desinstalar o app apaga todos. Publique no GitHub ou exporte em .zip os que quiser guardar.\n\nProjeto de fã, sem vínculo com a Martian Rex.\n\ngithub.com/AlerrandroV/Stone-Script-Interpreter</string>
 
     <string name="status_ok">✓ Sem erros · Linha %1$d, coluna %2$d</string>
     <string name="status_error_more">Linha %1$d: %2$s (+%3$d)</string>
@@ -183,4 +183,65 @@
     <string name="diff_binary">Não é texto, ou é grande demais para mostrar as linhas.</string>
     <string name="diff_cut">São muitas linhas: só as primeiras aparecem aqui.</string>
     <string name="diff_empty">Nenhuma linha diferente.</string>
+
+    <!-- GitHub -->
+    <string name="action_publish_github">Publicar no GitHub</string>
+    <string name="action_download_github">Baixar do GitHub</string>
+    <string name="action_sign_in">Entrar no GitHub</string>
+    <string name="action_sign_out">Sair do GitHub</string>
+    <string name="github_account">Conta no GitHub: %1$s</string>
+    <string name="action_disconnect">Desligar</string>
+    <string name="action_disconnect_github">Desligar do GitHub</string>
+    <string name="confirm_disconnect">Esquecer onde este projeto está no GitHub? O projeto e o repositório continuam como estão, cada um por si.</string>
+    <string name="action_send">Enviar</string>
+    <string name="action_receive">Receber</string>
+    <string name="action_publish">Publicar</string>
+    <string name="action_download">Baixar</string>
+    <string name="wait_or_stop">Espere o git pull terminar, ou toque em ^C</string>
+    <string name="wait_or_cancel">Espere terminar, ou toque em Cancelar</string>
+    <string name="action_cancel_work">Cancelar</string>
+    <string name="action_open_github">Copiar e abrir o site</string>
+    <string name="action_copy_code">Copiar código</string>
+    <string name="github_at">GitHub: %1$s</string>
+    <string name="github_other_site">Este projeto está ligado a %1$s. O app só envia e recebe pelo GitHub.</string>
+    <string name="github_up_to_date">Tudo o que está salvo já está no GitHub</string>
+    <plurals name="versions_to_send">
+        <item quantity="one">%d versão para enviar</item>
+        <item quantity="many">%d versões para enviar</item>
+        <item quantity="other">%d versões para enviar</item>
+    </plurals>
+    <plurals name="versions_to_receive">
+        <item quantity="one">%d versão para receber</item>
+        <item quantity="many">%d versões para receber</item>
+        <item quantity="other">%d versões para receber</item>
+    </plurals>
+    <string name="github_both">%1$s · %2$d para receber</string>
+    <string name="github_sending">Enviando…</string>
+    <string name="github_receiving">Recebendo…</string>
+    <string name="github_downloading">Baixando…</string>
+    <string name="github_sent">Enviado</string>
+    <string name="github_received">Recebido</string>
+    <string name="github_nothing_new">Nada novo no GitHub</string>
+    <string name="github_unavailable">Este app foi compilado sem o cadastro no GitHub, por isso não pode entrar em contas.</string>
+    <string name="github_code_note">Abra %1$s, digite este código e autorize o MindStone. Depois volte para cá.\n\nO app poderá ler e mudar os seus repositórios, mas só mexe nos que você escolher aqui. Sua senha fica só no site.</string>
+    <string name="no_browser">Abra no navegador: %1$s</string>
+    <string name="github_sign_out_note">O acesso será apagado deste celular. Os projetos continuam ligados aos repositórios.\n\nPara cancelar o acesso também no site: github.com, Settings, Applications, Authorized OAuth Apps.</string>
+    <string name="repo_name">Nome do repositório</string>
+    <string name="repo_bad_name">Use letras sem acento, números, ponto, - e _</string>
+    <string name="repo_private">Privado</string>
+    <string name="repo_is_private">privado</string>
+    <string name="repo_is_public">público</string>
+    <string name="publish_note">Vão todas as versões salvas deste projeto, com o nome e o e-mail gravados em cada uma.</string>
+    <string name="hide_email">Usar o e-mail anônimo do GitHub nas próximas versões</string>
+    <string name="conflicts_title">Escolha o que fica</string>
+    <string name="conflicts_intro">Estes arquivos mudaram aqui e no GitHub, nos mesmos trechos. Escolha qual fica no projeto; o outro continua no histórico. Toque no nome para ver a diferença.</string>
+    <string name="conflict_kinds">aqui: %1$s · no GitHub: %2$s</string>
+    <string name="choice_here">Deste celular</string>
+    <string name="choice_there">Do GitHub</string>
+    <string name="choice_here_of">%1$s: deste celular</string>
+    <string name="choice_there_of">%1$s: do GitHub</string>
+    <string name="action_conclude">Concluir</string>
+    <string name="compare_note">− é deste celular, + é do GitHub</string>
+    <string name="clone_hint">Procurar, ou link do repositório</string>
+    <string name="clone_sign_in">Entre para ver os seus repositórios. Para baixar um público, basta o link.</string>
 </resources>

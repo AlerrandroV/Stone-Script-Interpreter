@@ -49,6 +49,15 @@ class Remotes(private val store: ProjectStore, private val github: GitHub) {
     /** Where the project is, as of the last check; null if only here. */
     fun state(p: Project): GitRemote? = alone { if (Versions(store, p).started) GitEngine.remote(p.dir.path) else null }
 
+    /**
+     * Whether GitHub has a version that [check] did not see yet. A slow
+     * connection makes nothing else wait: the project is only read.
+     */
+    fun hasNews(p: Project, progress: GitProgress): Boolean {
+        val known = state(p) ?: return false
+        return progress.use(github) { github.lastVersion(it, known.url, known.branch) } != known.last
+    }
+
     /** Asks GitHub what is new there; nothing in the project changes. */
     fun check(p: Project, progress: GitProgress) = alone { fetch(p, progress) }
 

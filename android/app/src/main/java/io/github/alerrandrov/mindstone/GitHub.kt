@@ -1,5 +1,7 @@
 package io.github.alerrandrov.mindstone
 
+import android.content.Context
+import androidx.annotation.VisibleForTesting
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -188,7 +190,7 @@ class GitHub(
             val n = input.read(part)
             if (n < 0) return out.toByteArray().decodeToString()
             out.write(part, 0, n)
-            if (out.size() > 8 shl 20) throw IOException()
+            if (out.size() > MAX_ANSWER) throw IOException()
         }
     }
 
@@ -221,7 +223,33 @@ class GitHub(
     @OptIn(ExperimentalEncodingApi::class)
     fun connection() = GitHubConnection(this) { token()?.let { "Basic " + Base64.encode("x-access-token:$it".encodeToByteArray()) } }
 
+    /** The id of the newest version in a branch of a repository; "" if there is none. */
+    internal fun lastVersion(connection: GitHubConnection, url: String, branch: String): String {
+        connection.open("$url/info/refs?service=git-upload-pack", "")
+        val out = ByteArrayOutputStream()
+        val part = ByteArray(16 * 1024)
+        while (true) {
+            val n = connection.read(part)
+            if (n == 0) break
+            out.write(part, 0, n)
+            if (out.size() > MAX_ANSWER) throw ProjectException("O repositório tem ramos demais")
+        }
+        val line = Regex("([0-9a-f]{40}) ${Regex.escape("refs/heads/$branch")}[\\n\u0000]")
+        return line.find(out.toByteArray().decodeToString())?.groupValues?.get(1).orEmpty()
+    }
+
     companion object {
+        private const val MAX_ANSWER = 8 shl 20
+
+        /** In the place of the real one, in the tests of the screens. */
+        @VisibleForTesting
+        internal var instead: GitHub? = null
+
+        fun of(context: Context): GitHub = instead ?: GitHub(
+            context.applicationContext.filesDir, context.getString(R.string.github_client_id), KeystoreSealer(),
+            { it.openConnection() as HttpURLConnection }, System::currentTimeMillis, Thread::sleep,
+        )
+
         private const val SITE = "https://github.com"
         private const val API = "https://api.github.com"
         private const val MARGIN = 5 * 60_000L

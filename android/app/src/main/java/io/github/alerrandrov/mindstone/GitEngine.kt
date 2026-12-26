@@ -14,8 +14,8 @@ data class GitLine(val kind: Char, val old: Int, val new: Int, val text: String)
 /** [binary]: not text, or too large. [cut]: only the first lines. */
 data class GitDiff(val binary: Boolean, val cut: Boolean, val lines: List<GitLine>)
 
-/** Where else the project is, and how many versions are only here or only there. */
-data class GitRemote(val url: String, val toSend: Int, val toReceive: Int) {
+/** Where else the project is, and how many versions are only here or only there; [last] is the newest one seen there in [branch]. */
+data class GitRemote(val url: String, val toSend: Int, val toReceive: Int, val branch: String, val last: String) {
     /** "ana/jogo"; null if it is not at GitHub, as in a project that came from a PC. */
     val repo get() = GitHubUrl.parse(url)
 }
@@ -84,7 +84,7 @@ object GitEngine {
     }
 
     fun remote(dir: String): GitRemote? =
-        results(nativeRemote(dir)).let { r -> GitRemote(r[0], r[1].toInt(), r[2].toInt()) }.takeIf { it.url.isNotEmpty() }
+        results(nativeRemote(dir)).let { r -> GitRemote(r[0], r[1].toInt(), r[2].toInt(), r[3], r[4]) }.takeIf { it.url.isNotEmpty() }
 
     fun fetch(dir: String, connection: GitHubConnection, progress: GitProgress) {
         results(nativeFetch(dir, connection, progress))
