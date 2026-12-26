@@ -316,6 +316,43 @@ void a_name_that_leaves_the_folder_is_refused() {
     }
 }
 
+// A link in what comes from there never leads out of the project: it comes as a file with the address.
+void links_do_not_lead_outside() {
+    Site site("links");
+    const fs::path out = fresh("out"), kept = published(site, "kept"), pc = fresh("pc");
+    write(out / "chave", "segredo");
+    on_pc(g_root, "clone -q '" + site.repo.string() + "' pc");
+    fs::create_symlink(out / "chave", pc / "a.ss");
+    fs::create_directory_symlink(out, pc / "pasta");
+    on_pc(pc, "add -A");
+    on_pc(pc, "commit -q -m Atalhos");
+    on_pc(pc, "push -q origin HEAD");
+    const fs::path copy = fresh("copy");
+    OK(git::clone(copy.string(), kUrl, site, kQuiet, g_error));
+    OK(git::fetch(kept.string(), site, kQuiet, g_error));
+    std::vector<git::Conflict> none;
+    OK(git::receive(kept.string(), {}, {}, kAna, none, g_error));
+    for (const fs::path& dir : {copy, kept}) {
+        CHECK(!fs::is_symlink(dir / "a.ss") && !fs::is_symlink(dir / "pasta"));
+        CHECK_EQ(read(dir / "a.ss"), (out / "chave").string());
+        CHECK_EQ(log(dir), std::string("Atalhos|Primeira"));
+        CHECK_EQ(changes(dir), std::string(""));
+    }
+
+    // Then a file inside of what was a link.
+    fs::remove(pc / "pasta");
+    write(pc / "pasta/chave", "trocada");
+    on_pc(pc, "add -A");
+    on_pc(pc, "commit -q -m Pasta");
+    on_pc(pc, "push -q origin HEAD");
+    for (const fs::path& dir : {copy, kept}) {
+        OK(git::fetch(dir.string(), site, kQuiet, g_error));
+        OK(git::receive(dir.string(), {}, {}, kAna, none, g_error));
+        CHECK_EQ(read(dir / "pasta/chave"), std::string("trocada"));
+    }
+    CHECK_EQ(read(out / "chave"), std::string("segredo"));
+}
+
 void an_empty_repository_clones_with_a_message() {
     Site site("empty");
     const fs::path dir = fresh("here");
@@ -680,6 +717,7 @@ int main(int argc, char** argv) {
     clone_follows_the_main_branch();
     clone_refuses_too_much();
     a_name_that_leaves_the_folder_is_refused();
+    links_do_not_lead_outside();
     an_empty_repository_clones_with_a_message();
     refusals_are_explained();
     settings_of_the_project_do_not_lead_elsewhere();

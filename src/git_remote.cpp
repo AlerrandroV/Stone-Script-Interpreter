@@ -248,7 +248,7 @@ bool bring(git_repository* repo, const std::string& url, There& to, Call& call, 
     for (std::size_t i = 0; i < count; ++i) to.exists |= heads[i]->name == from;
     if (!to.exists) {
         git_reference_remove(repo, there(to.branch).c_str());  // gone there, or never sent
-            return true;
+        return true;
     }
     std::string spec = "+" + from + ":" + there(to.branch);
     char* specs[] = {spec.data()};
@@ -314,7 +314,7 @@ bool set_remote(const std::string& dir, const std::string& url, std::string& err
         for (const std::string& key : {"branch." + branch + ".remote", "branch." + branch + ".merge"}) {
             git_config_delete_entry(config, key.c_str());
         }
-            return true;
+        return true;
     }
     // As git would write them, for a PC.
     if (git_config_set_string(config, "remote.origin.url", url.c_str()) ||
