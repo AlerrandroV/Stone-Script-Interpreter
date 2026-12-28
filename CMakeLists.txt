@@ -65,6 +65,7 @@ add_library(stone_core STATIC
   src/diagnostic.cpp
   src/image.cpp
   src/interpreter.cpp
+  src/json_library.cpp
   src/lexer.cpp
   src/lua_bridge.cpp
   src/natives.cpp
@@ -98,7 +99,7 @@ if(NOT MSVC)
 endif()
 # Four copies go in each APK: what does not run every frame is made small.
 if(ANDROID)
-  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/image.cpp src/image_convert.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
+  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/image.cpp src/image_convert.cpp src/json_library.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
@@ -312,6 +313,10 @@ foreach(t markdown docs examples)
   endif()
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
+add_executable(test_json tests/test_json.cpp)
+target_link_libraries(test_json PRIVATE stone_core)
+target_compile_options(test_json PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME json COMMAND test_json)
 add_executable(test_image tests/test_image.cpp)
 target_link_libraries(test_image PRIVATE stone_build)
 target_compile_options(test_image PRIVATE ${MINDSTONE_WARNINGS})

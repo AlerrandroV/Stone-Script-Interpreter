@@ -27,6 +27,7 @@ No hay bytecode: el árbol se ejecuta directamente.
 | `src/advanced_math.cpp` | las [matemáticas](matematica.md) avanzadas |
 | `src/audio_library.cpp` | el objeto `audio`, con `src/synth.cpp` (ondas y timbres) y `src/audio.cpp` (WAV y mezclador) |
 | `src/image.cpp` | el objeto `image`. Quien convierte las [imágenes](imagens.md) es `src/image_convert.cpp`, que no va en los juegos |
+| `src/json_library.cpp` | los objetos de [JSON](json.md) |
 | `src/lua_bridge.cpp` | el puente con Lua |
 
 Un objeto nativo es un `HostObject`: un mapa de propiedades y otro de funciones.

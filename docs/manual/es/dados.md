@@ -30,16 +30,11 @@ espacio: un archivo importado no ve las claves del otro.
 
 ## Guardar listas y objetos
 
-Junta los elementos en un texto, o usa el paquete `json`:
-
-```sh
-mindstone pkg install json
-```
+Junta los elementos en un texto con [JSON](json.md):
 
 ```stonescript trecho
-var json = lua.Import("json")
-storage.Set("mapa", json.encode([1, 2, 3]))
-var mapa = json.decode(storage.Get("mapa", "[]"))
+storage.Set("mapa", json.Text([1, 2, 3]))
+var mapa = json.Parse(storage.Get("mapa", "[]"))
 ```
 
 ## Dónde se guarda

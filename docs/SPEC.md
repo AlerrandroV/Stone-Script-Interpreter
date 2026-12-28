@@ -675,6 +675,7 @@ Implementada conforme o manual, com estas decisões:
 | global | `Type` | Ver seção 5. |
 | `audio` | `AddSynth`, `available`, `Delete`, `Digits`, `Files`, `Frequencies`, `FromSamples`, `Load`, `Mix`, `Note`, `NoteHz`, `Notes`, `Rename`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
 | `image` | `New` | Extensão do mindstone: imagens feitas de caracteres. Ver seção 14.4. [D] |
+| `json` | `Parse`, `Text`, `Object` | Extensão do mindstone: ler e escrever JSON. Ver seção 14.5. [D] |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 
 ### 14.1 Lua (`lua`) [D]
@@ -911,6 +912,28 @@ script, com a linha.
   o grupo maior. Com mais cores que o limite, a paleta é reduzida para a imagem
   toda. Um ponto com menos de metade de opacidade é transparente; um bloco com
   algum assim tem uma cor só, a de um dos seus pontos.
+
+### 14.5 JSON (`json`) [D]
+
+Extensão do mindstone: `json` **não existe no Stone Story**.
+
+| Uso | Resultado |
+|---|---|
+| `json.Parse(texto)` | o valor do texto. Texto inválido é erro, com a linha e a coluna |
+| `json.Text(valor)` | o valor como JSON, numa linha |
+| `json.Object()` | um objeto vazio |
+
+- **Objeto:** `o.nome` lê (erro se não existir) e `o.nome = v` cria ou troca.
+  `o.Get(nome[, padrão])`, `o.Set(nome, valor)`, `o.Has(nome)` e `o.Keys()`, na
+  ordem do texto. Nomes diferenciam maiúsculas. Num nome repetido vale o último
+  valor. No Lua (`stone.json`), um nome ausente é `nil`.
+- **Leitura:** a gramática do JSON, sem extensões; um BOM no começo é ignorado.
+  Um inteiro que não cabe em 32 bits vira decimal. Metade de um par substituto
+  sozinha vira U+FFFD.
+- **Escrita:** números, textos, booleanos, `null`, listas, objetos e tabelas do
+  Lua (vazia: `[]`). Um decimal usa os dígitos necessários para voltar igual.
+  Infinito, funções e outros objetos são erro.
+- **Limite:** 64 níveis, na leitura e na escrita.
 
 ---
 

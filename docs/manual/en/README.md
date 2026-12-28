@@ -45,6 +45,7 @@ browser.
 - [Sound and music](som.md)
 - [Math for games](matematica.md)
 - [Saving data](dados.md)
+- [JSON](json.md)
 - [Lua](lua.md)
 
 ## Reference

@@ -45,6 +45,7 @@ navegador.
 - [Som e música](som.md)
 - [Matemática para jogos](matematica.md)
 - [Salvar dados](dados.md)
+- [JSON](json.md)
 - [Lua](lua.md)
 
 ## Referência

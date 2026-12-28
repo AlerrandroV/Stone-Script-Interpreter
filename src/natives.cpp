@@ -1,5 +1,6 @@
 #include "stone/natives.hpp"
 
+#include "stone/json.hpp"
 #include "stone/lua_bridge.hpp"
 
 #include <algorithm>
@@ -489,6 +490,7 @@ bool is_script_relative_path(const std::string& path) {
 
 void register_stdlib(Interpreter& in) {
     register_lua(in);
+    register_json(in);
     in.set_global("Type", Value::object(std::make_shared<NativeFunction>("Type", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 1, 1, "Type", loc);
         return Value::string(in.type_of(a[0]));

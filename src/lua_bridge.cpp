@@ -144,6 +144,22 @@ struct LuaRef : Object {
         return true;
     }
 
+    bool members(Interpreter&, std::vector<std::pair<std::string, Value>>& out) override {
+        if (function || !ctx->L) return false;
+        run_protected(ctx, SourceLoc{}, [&](lua_State* L) {
+            push_self(L);
+            const int table = lua_gettop(L);
+            lua_pushnil(L);
+            while (lua_next(L, table)) {
+                Value value = to_value(L, ctx, -1);
+                out.emplace_back(luaL_tolstring(L, -2, nullptr), std::move(value));  // the key itself stays as it is
+                lua_pop(L, 2);
+            }
+            lua_pop(L, 1);
+        });
+        return true;
+    }
+
     // t.F(a) calls t.F(a). A function found through the metatable (a method
     // of a class) gets the table as its first argument, like t:F(a) in Lua.
     bool call_method(Interpreter& in, const std::string& name, Args& args, Value& out, SourceLoc loc) override {
@@ -417,6 +433,8 @@ int object_index(lua_State* L) {
         if (box->obj->get_member(*ctx->in, name, v, SourceLoc{}) &&
             !(method && v.is_object() && std::dynamic_pointer_cast<NativeFunction>(v.as_object()))) {
             push(L, ctx, v);
+        } else if (!box->obj->data_methods(name)) {
+            lua_pushnil(L);
         } else {
             lua_pushvalue(L, 1);
             lua_pushvalue(L, 2);

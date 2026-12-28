@@ -77,6 +77,12 @@ struct Object : std::enable_shared_from_this<Object> {
     virtual bool call_method(Interpreter&, const std::string& name, std::vector<Value>& args, Value& out,
                              SourceLoc loc);
 
+    // The names and values it holds, for json.Text. False if it is not plain data.
+    virtual bool members(Interpreter&, std::vector<std::pair<std::string, Value>>&) { return false; }
+    // For data read from JSON: whether `name` is a method. Lua sees nil for
+    // any other name that is not there, and a method everywhere else.
+    virtual bool data_methods(const std::string&) const { return true; }
+
     // Host objects that also act as a plain value, like `time` (a number with
     // members) or `key` (a string with members).
     virtual bool primitive(Interpreter&, Value& out);
