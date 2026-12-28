@@ -273,7 +273,7 @@ void Mixer::play(int source, std::shared_ptr<const Sound> sound, Settings settin
         voices_[oldest].stopping = true;
     }
     // Voices still fading out are few, whatever the script does in a frame.
-    if (voices_.size() >= 2 * kVoices) {
+    if (voices_.size() >= std::size_t{2} * kVoices) {
         for (std::size_t i = 0; i < voices_.size(); ++i) {
             if (!voices_[i].stopping) continue;
             release(voices_, i);

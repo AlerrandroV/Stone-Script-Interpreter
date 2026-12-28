@@ -262,6 +262,7 @@ std::string Interpreter::storage_key(const std::string& module_path) const {
 
 std::vector<std::string> Interpreter::global_names() const {
     std::vector<std::string> names;
+    names.reserve(globals_.size() + dynamic_globals_.size());
     for (const auto& kv : globals_) names.push_back(kv.first);
     for (const auto& kv : dynamic_globals_) names.push_back(kv.first);
     std::sort(names.begin(), names.end());

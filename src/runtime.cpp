@@ -459,11 +459,17 @@ bool parse_int(const std::string& s, std::size_t& i, int& out) {
     return true;
 }
 
+bool take_comma(const std::string& s, std::size_t& i) {
+    if (i >= s.size() || s[i] != ',') return false;
+    ++i;
+    return true;
+}
+
 } // namespace
 
 void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
     if (options_.console) {
-        (options_.console_out ? *options_.console_out : std::cout) << text << std::endl;
+        (options_.console_out ? *options_.console_out : std::cout) << text << '\n' << std::flush;
         return;
     }
     // SPEC 9.3: positional forms are ">mX,Y,[#color,]text".
@@ -473,7 +479,7 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
         if (mode == '`' || mode == 'c' || mode == 'o' || mode == 'h' || mode == 'f') {
             std::size_t i = 1;
             int x = 0, y = 0;
-            if (parse_int(text, i, x) && i < text.size() && text[i] == ',' && parse_int(text, ++i, y) &&
+            if (parse_int(text, i, x) && take_comma(text, i) && parse_int(text, i, y) &&
                 (i == text.size() || text[i] == ',')) {
                 std::string rest = i < text.size() ? text.substr(i + 1) : "";
                 ColorSpec color;
@@ -488,12 +494,13 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
                         }
                     }
                 }
+                long long px = x, py = y;
                 if (mode != '`') {
                     // No player or foe outside the game: anchor at the center.
-                    x += cfg_.width / 2;
-                    y += cfg_.height / 2;
+                    px += cfg_.width / 2;
+                    py += cfg_.height / 2;
                 }
-                prints_.push_back(PrintOp{x, y, color, rest});
+                prints_.push_back(PrintOp{px, py, color, rest});
                 return;
             }
         }
@@ -509,7 +516,7 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
 
 void Runtime::command(Interpreter&, const std::string& name, const std::string& args, SourceLoc) {
     // Equipment, abilities and sound only exist inside the game.
-    if (options_.console) (options_.console_out ? *options_.console_out : std::cout) << "\x1b[2m<" << name << (args.empty() ? "" : " " + args) << ">\x1b[0m" << std::endl;
+    if (options_.console) (options_.console_out ? *options_.console_out : std::cout) << "\x1b[2m<" << name << (args.empty() ? "" : " " + args) << ">\x1b[0m\n" << std::flush;
 }
 
 // -------------------------------------------------------------- globals

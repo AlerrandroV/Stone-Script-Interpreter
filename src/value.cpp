@@ -139,7 +139,7 @@ std::string ArrayObject::to_text(Interpreter& in) {
 // -------------------------------------------------------------- HostObject
 
 HostObject& HostObject::value(const std::string& key, Value v) {
-    getters[to_lower_ascii(key)] = [v] { return v; };
+    getters[to_lower_ascii(key)] = [v = std::move(v)] { return v; };
     return *this;
 }
 HostObject& HostObject::getter(const std::string& key, Getter g) {

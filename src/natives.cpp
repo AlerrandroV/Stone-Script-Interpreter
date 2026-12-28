@@ -318,7 +318,7 @@ void register_string(Interpreter& in) {
         if (start < 0 || static_cast<std::size_t>(start) > n) {
             in.fail(loc, "string.Sub: start " + std::to_string(start) + " is outside the text (size " + std::to_string(n) + ")");
         }
-        if (a.size() == 3 && (len < 0 || static_cast<std::size_t>(start + len) > n)) {
+        if (a.size() == 3 && (len < 0 || static_cast<std::size_t>(start) + static_cast<std::size_t>(len) > n)) {
             in.fail(loc, "string.Sub: length " + std::to_string(len) + " goes past the end of the text");
         }
         return Value::string(sub_glyphs(t, static_cast<std::size_t>(start), len < 0 ? std::string::npos : static_cast<std::size_t>(len)));
@@ -545,7 +545,7 @@ void register_stdlib(Interpreter& in) {
             if (used == core.size() && v >= -2147483648LL && v <= 2147483647LL) {
                 return Value::integer(static_cast<std::int32_t>(v));
             }
-        } catch (const std::exception&) {
+        } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): reported below
         }
         in.fail(loc, "int.Parse: \"" + t + "\" is not an integer");
     });

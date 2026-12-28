@@ -374,6 +374,7 @@ void stdlib() {
     CHECK_EQ(show("color.ToRGB(\"#red\")"), std::string("[255, 0, 0]"));
     CHECK_EQ(show("color.Lerp(\"#000000\", \"#ffffff\", 0.5)"), std::string("#808080"));
     CHECK(error_contains(run(">@string.Sub(\"abc\", 9)@"), "outside the text"));
+    CHECK(error_contains(run(">@string.Sub(\"abc\", 1, 2147483647)@"), "past the end"));
     CHECK(error_contains(run(">@math.Sqrt()@"), "expects 1 argument"));
 }
 

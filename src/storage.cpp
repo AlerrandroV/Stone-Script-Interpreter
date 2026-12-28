@@ -65,7 +65,7 @@ std::map<std::string, Value>& Storage::table(const std::string& module) {
             else if (type == "int") t[key] = Value::integer(std::stoi(val));
             else if (type == "float") t[key] = Value::number(std::stod(val));
             else if (type == "string") t[key] = Value::string(val);
-        } catch (const std::exception&) {
+        } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch)
             // Skip corrupt entries rather than failing the whole script.
         }
     }

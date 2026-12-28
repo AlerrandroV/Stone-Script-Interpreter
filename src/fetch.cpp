@@ -52,6 +52,7 @@ int run(const std::vector<std::string>& args) {
     return static_cast<int>(code);
 #else
     std::vector<char*> argv;
+    argv.reserve(args.size() + 1);
     for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
     argv.push_back(nullptr);
     pid_t pid;

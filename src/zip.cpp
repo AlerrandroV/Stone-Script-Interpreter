@@ -126,13 +126,13 @@ private:
                 err_ = true;
                 return;
             }
-            std::size_t len = static_cast<std::size_t>(lbase[sym] + bits(lext[sym]));
+            std::size_t len = static_cast<std::size_t>(lbase[sym]) + static_cast<std::size_t>(bits(lext[sym]));
             int dsym = decode(distcode);
             if (dsym < 0 || dsym >= 30) {
                 err_ = true;
                 return;
             }
-            std::size_t dist = static_cast<std::size_t>(dbase[dsym] + bits(dext[dsym]));
+            std::size_t dist = static_cast<std::size_t>(dbase[dsym]) + static_cast<std::size_t>(bits(dext[dsym]));
             if (err_ || dist > out_.size()) {
                 err_ = true;
                 return;
