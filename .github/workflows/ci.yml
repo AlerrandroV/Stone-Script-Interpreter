@@ -82,7 +82,11 @@ jobs:
         run: |
           cat > termux.sh <<'EOF'
           set -e
-          yes | pkg update -y
+          # pkg draws a mirror among those that answer, and one that answers may
+          # still lack the package list: draw again.
+          for attempt in 1 2 3 4 5; do
+            if yes | pkg --check-mirror update -y; then break; fi
+          done
           pkg install -y cmake clang make git readline
           bash /src/install.sh --tests --build-dir ~/build
           mindstone --version
