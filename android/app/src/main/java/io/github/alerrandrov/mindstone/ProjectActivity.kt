@@ -33,7 +33,7 @@ class UnsavedText : ViewModel() {
 class ProjectActivity : IdeActivity() {
     private lateinit var project: Project
     private lateinit var tabs: EditorTabs
-    private lateinit var drawer: FileDrawer
+    internal lateinit var drawer: FileDrawer
     @VisibleForTesting
     internal lateinit var exporter: ProjectExporter
     private lateinit var drawerLayout: DrawerLayout

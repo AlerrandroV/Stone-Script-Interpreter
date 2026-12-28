@@ -147,11 +147,13 @@ public:
         };
         auto glyph = [&](int col, int row, char32_t ch, Rgb fg) {
             if (ch == U' ' || ch < 0x20 || col < 0 || row < 0 || col >= grid_w || row >= grid_h) return;
+            const bool block = is_block(ch);  // a picture: square dots that fill the character
             const int g = glyph_index(ch);
             for (int y = 0; y < kCellH; ++y) {
                 for (int x = 0; x < kCellW; ++x) {
-                    bool on = g >= 0 ? (kFontBits[g][y] & (0x80 >> x)) != 0
-                                     : y >= 3 && y < 13 && x >= 1 && x < 7 && (y == 3 || y == 12 || x == 1 || x == 6);
+                    bool on = block  ? block_dot(ch, x / 4, y / 4)
+                              : g >= 0 ? (kFontBits[g][y] & (0x80 >> x)) != 0
+                                       : y >= 3 && y < 13 && x >= 1 && x < 7 && (y == 3 || y == 12 || x == 1 || x == 6);
                     if (!on) continue;
                     unsigned char* p =
                         &pixels[(static_cast<std::size_t>(row * kCellH + y) * pw + col * kCellW + x) * 4];

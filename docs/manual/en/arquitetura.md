@@ -26,6 +26,7 @@ There is no bytecode: the tree is executed directly.
 | `src/ui.cpp` | `ui` |
 | `src/advanced_math.cpp` | the advanced [math](matematica.md) |
 | `src/audio_library.cpp` | the `audio` object, with `src/synth.cpp` (waves and timbres) and `src/audio.cpp` (WAV and mixer) |
+| `src/image.cpp` | the `image` object. [Images](imagens.md) are converted by `src/image_convert.cpp`, which does not go into games |
 | `src/lua_bridge.cpp` | the bridge to Lua |
 
 A native object is a `HostObject`: a map of properties and another of functions.

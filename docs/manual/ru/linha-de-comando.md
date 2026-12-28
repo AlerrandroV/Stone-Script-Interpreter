@@ -56,6 +56,21 @@ mindstone --seed 1 --frames 40 --press 10:down examples/snake.ss
 | `--version-code N` | Android: номер версии |
 | `--version-name ТЕКСТ` | Android: версия, которую видит пользователь |
 
+## mindstone image
+
+Превращает PNG в скрипт, который его рисует. Смотрите [Изображения](imagens.md).
+
+```sh
+mindstone image hero.png
+mindstone image walk1.png walk2.png -o walk.ss --width 12
+```
+
+| Параметр | Что делает |
+|---|---|
+| `-o ФАЙЛ` | куда сохранить; без него — имя изображения с `.ss` |
+| `--width N` | ширина в символах, до 500; без него — точка на каждый пиксель |
+| `--colors N` | число цветов, от 2 до 63 |
+
 ## mindstone pkg
 
 Устанавливает [пакеты](pacotes.md).

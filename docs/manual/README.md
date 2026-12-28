@@ -37,6 +37,7 @@ navegador.
 ## Fazer jogos
 
 - [Desenho e cores](desenho.md)
+- [Imagens](imagens.md)
 - [Teclado e controle](teclado.md)
 - [Mouse e toque](mouse-e-toque.md)
 - [Componentes de interface](interface.md)

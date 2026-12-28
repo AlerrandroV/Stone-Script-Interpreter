@@ -212,6 +212,8 @@ jobs:
           node sound.mjs ../../sound.html
           ../../build-host/mindstone build ../audio/exportar.ss --name Exportar --runtime ../../mindstone-web.html -o ../../export.html
           node export.mjs ../../export.html
+          ../../build-host/mindstone build ../image/quadrados.ss --name Imagem --runtime ../../mindstone-web.html -o ../../image.html
+          node image.mjs ../../image.html
 
       - uses: actions/upload-artifact@v6
         with:

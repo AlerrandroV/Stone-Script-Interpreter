@@ -1,9 +1,11 @@
 package io.github.alerrandrov.mindstone
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -47,6 +49,11 @@ class GameView(context: Context) : View(context) {
     private var errorLayoutText = ""
     private var errorLayoutWidth = 0
     private val glyphs = SparseArray<String>()
+
+    // The characters of pictures, a pixel for each of their 2x4 dots.
+    private var blocks: Bitmap? = null
+    private var blockPixels = IntArray(0)
+    private val blockPaint = Paint().apply { isFilterBitmap = false }
 
     /** Where touches and the mouse go, in grid cells (SPEC 15.7 and 15.8). */
     interface Pointer {
@@ -209,6 +216,7 @@ class GameView(context: Context) : View(context) {
             fillPaint.color = f[2]
             canvas.drawRect(originX, originY, originX + cellW * cols, originY + cellH * rows, fillPaint)
         }
+        var pictures = false
         for (y in 0 until rows) {
             val row = 4 + y * cols * 3
             val top = originY + y * cellH
@@ -227,15 +235,45 @@ class GameView(context: Context) : View(context) {
                 }
                 x = end
             }
+            for (cx in 0 until cols) if (isBlock(f[row + cx * 3])) pictures = true
+        }
+        if (pictures) drawBlocks(canvas, f)
+        for (y in 0 until rows) {
+            val row = 4 + y * cols * 3
+            val top = originY + y * cellH
             for (cx in 0 until cols) {
                 val cp = f[row + cx * 3]
-                if (cp != ' '.code && cp > 0) {
+                if (cp != ' '.code && cp > 0 && !isBlock(cp)) {
                     textPaint.color = f[row + cx * 3 + 1]
                     canvas.drawText(glyph(cp), originX + cx * cellW, top + baseline, textPaint)
                 }
             }
         }
         if (error.isNotEmpty()) drawError(canvas)
+    }
+
+    private fun isBlock(cp: Int) = cp and 0xFF.inv() == BLOCKS
+
+    /** The characters of pictures (stone::block_dot), with square dots that fill them. */
+    private fun drawBlocks(canvas: Canvas, f: IntArray) {
+        val w = cols * 2
+        val h = rows * 4
+        val bitmap = blocks?.takeIf { it.width == w && it.height == h }
+            ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+                blocks = it
+                blockPixels = IntArray(w * h)
+            }
+        blockPixels.fill(0)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val cell = 4 + (y / 4 * cols + x / 2) * 3
+                if (!isBlock(f[cell])) continue
+                val bit = if (y % 4 == 3) 6 + x % 2 else 3 * (x % 2) + y % 4
+                blockPixels[y * w + x] = f[cell + if (f[cell] shr bit and 1 != 0) 1 else 2]
+            }
+        }
+        bitmap.setPixels(blockPixels, 0, w, 0, 0, w, h)
+        canvas.drawBitmap(bitmap, null, RectF(originX, originY, originX + cellW * cols, originY + cellH * rows), blockPaint)
     }
 
     /** The script error, at the bottom, wrapped to at most three lines. */
@@ -262,6 +300,7 @@ class GameView(context: Context) : View(context) {
     }
 
     private companion object {
+        const val BLOCKS = 0x10F800  // stone::kBlocks
         val MOUSE_BUTTONS = listOf(
             MotionEvent.BUTTON_PRIMARY to "left",
             MotionEvent.BUTTON_SECONDARY to "right",

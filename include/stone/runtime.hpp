@@ -214,6 +214,8 @@ public:
     // The host can put text in the clipboard: it asks for it after each step.
     void set_clipboard(bool available) { clipboard_ = available; }
     bool take_copied(std::string& text);  // false if sys.Copy was not called
+    // Where draw.Bg and the pictures draw, below the ui and the prints.
+    Screen& canvas() { return base_; }
     // The host lets the user choose where to save a file: it asks for it
     // after each step (sound.Export).
     void set_export(bool available) { export_ = available; }

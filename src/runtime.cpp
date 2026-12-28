@@ -6,6 +6,7 @@
 #include <iostream>
 #include <iterator>
 
+#include "stone/image.hpp"
 #include "stone/natives.hpp"
 
 namespace stone {
@@ -207,6 +208,7 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     ui_ = std::make_unique<Ui>(*this);
     register_globals();
     register_audio(*this, mixer_);
+    register_image(*this);
     register_web();
     ui_->register_globals();
     base_.resize(cfg_.width, cfg_.height);
@@ -977,7 +979,7 @@ void Runtime::register_globals() {
         check_arity(in, a, 2, 2, "draw.GetSymbol", loc);
         int x = arg_int(in, a[0], "draw.GetSymbol", loc), y = arg_int(in, a[1], "draw.GetSymbol", loc);
         std::string s;
-        if (final_.inside(x, y)) utf8_append(s, final_.at(x, y).ch);  // as shown last frame
+        if (final_.inside(x, y)) utf8_append(s, shown_as_text(final_.at(x, y).ch));  // as shown last frame
         return Value::string(s);
     });
     draw->method("Player", [](Interpreter&, Args&, SourceLoc) { return Value::null(); });

@@ -16,7 +16,7 @@ std::uint32_t rd(const std::string& s, std::size_t at, int n) {
 // manifest inside an APK and for packages.
 class Inflater {
 public:
-    Inflater(const std::string& in, std::string& out) : in_(in), out_(out) {}
+    Inflater(const std::string& in, std::string& out, std::size_t limit) : in_(in), out_(out), limit_(limit) {}
 
     bool run() {
         int last;
@@ -117,6 +117,10 @@ private:
                 continue;
             }
             if (sym == 256) return;
+            if (out_.size() > limit_) {
+                err_ = true;
+                return;
+            }
             sym -= 257;
             if (sym >= 29) {
                 err_ = true;
@@ -208,6 +212,7 @@ private:
 
     const std::string& in_;
     std::string& out_;
+    std::size_t limit_;  // a small file must not fill the memory
     std::size_t pos_ = 0;
     std::uint32_t buf_ = 0;
     int count_ = 0;
@@ -217,9 +222,13 @@ private:
 } // namespace
 
 bool inflate(const std::string& in, std::uint32_t size, std::uint32_t crc, std::string& out) {
+    return inflate(in, size, out) && crypto::crc32(out) == crc;
+}
+
+bool inflate(const std::string& in, std::uint32_t size, std::string& out) {
     out.clear();
     out.reserve(size);
-    return Inflater(in, out).run() && out.size() == size && crypto::crc32(out) == crc;
+    return Inflater(in, out, size).run() && out.size() == size;
 }
 
 

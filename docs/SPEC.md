@@ -674,6 +674,7 @@ Implementada conforme o manual, com estas decisões:
 | `file` | `Read`, `Exists` | Extensão do mindstone: lê arquivos de texto nas pastas do `import` (seção 10). `Read` devolve `null` se o arquivo não existe. O caminho é relativo, com `/`; absolutos, `..`, `\` e `:` são recusados. [D] |
 | global | `Type` | Ver seção 5. |
 | `audio` | `AddSynth`, `available`, `Delete`, `Digits`, `Files`, `Frequencies`, `FromSamples`, `Load`, `Mix`, `Note`, `NoteHz`, `Notes`, `Rename`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
+| `image` | `New` | Extensão do mindstone: imagens feitas de caracteres. Ver seção 14.4. [D] |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 
 ### 14.1 Lua (`lua`) [D]
@@ -880,6 +881,36 @@ mudo, e os sons terminam no tempo certo. `--frames N --audio ARQ` grava num
 WAV o que o jogo tocaria. O exemplo `examples/sons.ss` é uma mesa de efeitos
 e uma música nos seis timbres, e `examples/piano.ss` grava o que se toca nele
 em WAV, organiza e exporta as gravações e copia a música como código.
+
+### 14.4 Imagens (`image`) [D]
+
+Extensão do mindstone: `image` **não existe no Stone Story**. `image.New(texto)`
+cria uma imagem do texto que `mindstone image` escreve; erro no texto para o
+script, com a linha.
+
+| Uso | Resultado |
+|---|---|
+| `imagem.Draw(x, y[, quadro])` | desenha o quadro (padrão: 0). Qualquer inteiro serve: vale o resto da divisão pelo número de quadros. Fora da tela é cortado |
+| `imagem.w`, `imagem.h` | tamanho em caracteres |
+| `imagem.frames` | número de quadros |
+
+- **Bloco:** cada caractere tem 2×4 pontos em duas cores. Os bits seguem a
+  numeração do braille: 1, 2 e 3 descem a coluna da esquerda, 4, 5 e 6 a da
+  direita, e 7 e 8 são a última linha.
+- **Texto:** `LARGURA ALTURA QUADROS`; uma linha de cores `#rrggbb` seguidas; e,
+  por linha de cada quadro, três: caracteres braille (U+2800 a U+28FF), a cor dos
+  pontos e a do fundo, uma letra por caractere (`A-Z`, `a-z`, `0-9`, `*`, na ordem
+  das cores; `.` é transparente). `=` no lugar das três repete a linha do quadro
+  anterior. Limites: 63 cores, 500×500 caracteres, 1 milhão de blocos ao todo.
+- **Camada:** a de `draw.Bg` e `draw.Box`. Um bloco com fundo cobre o que havia
+  na célula; sem fundo, muda só os pontos; vazio, não muda nada.
+- **Na tela:** a janela, a web e o Android pintam os pontos como quadrados que
+  enchem a célula. O terminal, `--frames` e `draw.GetSymbol` usam o braille.
+- **Conversão** (`mindstone image` e a IDE Android): cada bloco usa a divisão dos
+  8 pontos em dois grupos com o menor erro, cada um com sua cor média, e o fundo é
+  o grupo maior. Com mais cores que o limite, a paleta é reduzida para a imagem
+  toda. Um ponto com menos de metade de opacidade é transparente; um bloco com
+  algum assim tem uma cor só, a de um dos seus pontos.
 
 ---
 
@@ -1337,6 +1368,7 @@ A `ui` segue a do manual oficial (`Panel`, `Text`, `Button`, `Anim`, `Canvas`,
 | Web (seção 15.11) | Implementado (WebAssembly, uma página HTML) |
 | Matemática avançada (seção 14.2) | Implementado (terminal, janela, Android e web) |
 | Áudio (seção 14.3) | Implementado (terminal, janela, Android e web) |
+| Imagens (seção 14.4) | Implementado (terminal, janela, Android e web) |
 | Lua embutido (seção 14.1) | Implementado (terminal, janela, Android e web) |
 | Pacotes (seção 15.12) | Implementado (`mindstone pkg` no PC e no terminal do app Android) |
 | `ui` (seção 15.13) | Implementada, com componentes a mais |

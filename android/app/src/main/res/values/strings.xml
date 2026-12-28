@@ -49,6 +49,18 @@
     <string name="action_new_file">Novo arquivo</string>
     <string name="action_new_folder">Nova pasta</string>
     <string name="action_import_file">Importar arquivo</string>
+    <string name="image_title">Imagem em caracteres</string>
+    <string name="image_title_frames">Imagem em caracteres (%1$d quadros)</string>
+    <string name="image_name">Nome</string>
+    <string name="image_width">Largura em caracteres</string>
+    <string name="image_preview">Prévia da imagem</string>
+    <string name="image_size">%1$d×%2$d caracteres · %3$d KB</string>
+    <string name="image_create">Criar</string>
+    <string name="image_copy">Só copiar</string>
+    <string name="image_created">%1$s.ss foi criado. No jogo:\n\nvar %1$s = import %1$s\n%1$s.Draw(1, 1%2$s)</string>
+    <string name="image_bad_width">De 1 a 500</string>
+    <string name="image_name_used">Já existe um arquivo com esse nome</string>
+    <string name="image_bad_name">Use letras sem acento, números e _, começando por uma letra</string>
     <string name="action_new_file_here">Novo arquivo aqui</string>
     <string name="action_new_folder_here">Nova pasta aqui</string>
     <string name="action_move">Mover para…</string>

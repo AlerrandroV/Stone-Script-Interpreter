@@ -35,6 +35,15 @@ object NativeTools {
     @JvmStatic external fun build(script: String, root: String, runtime: String, output: String, name: String,
                                   packageName: String, versionCode: Int, versionName: String, icon: String?,
                                   key: String, globalPackages: String): Array<String>
+
+    /**
+     * `mindstone image`: a script that draws pictures of [width] x [height]
+     * pixels (ARGB), the frames of a sequence, [chars] characters wide.
+     * Slow: call it off the main thread. Returns {script, error}.
+     */
+    @JvmStatic external fun convertImages(frames: Array<IntArray>, width: Int, height: Int, name: String, chars: Int): Array<String>
+    /** What that script shows: {width, height, then a pixel for each dot}. */
+    @JvmStatic external fun previewImage(script: String): IntArray?
 }
 
 /** Converts a 1-based UTF-8 byte column into a 0-based index into [line]. */

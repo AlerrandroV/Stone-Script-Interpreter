@@ -40,8 +40,8 @@ class FileDrawer(
     private var copying: String? =
         activity.savedStateRegistry.consumeRestoredStateForKey(STATE)?.getString(STATE_COPYING)
 
-    private val pickImport = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) importFrom(uri)
+    private val pickImport = activity.registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) importAll(uris)
     }
     private val pickCopy = activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val rel = copying
@@ -231,14 +231,32 @@ class FileDrawer(
         }
     }
 
-    private fun importFrom(uri: Uri) {
+    /** Pictures become scripts that draw them, if the user wants; anything else is copied. */
+    internal fun importAll(uris: List<Uri>) {
         val resolver = activity.contentResolver
+        if (!uris.all { ImageImport.isPicture(resolver.getType(it)) }) return copyAll(uris)
         activity.inBackground({
-            val input = resolver.openInputStream(uri) ?: throw ProjectException(activity.getString(R.string.cannot_read))
-            input.use { project.importFile("", activity.displayName(uri, "importado.ss"), it) }
-        }) { rel ->
+            runCatching { ImageImport.load(uris.map { uri -> activity.displayName(uri, "imagem") to { open(uri) } }) }
+        }) { result ->
+            val pictures = result.getOrNull()
+            val problem = result.exceptionOrNull()
+            if (problem is DifferentSizes) {
+                activity.confirm(problem.message.orEmpty(), activity.getString(R.string.image_copy)) { copyAll(uris) }
+            } else if (problem is Error) throw problem
+            else if (pictures == null) copyAll(uris)  // a kind of picture that Android does not open
+            else ImageDialog(activity, project, pictures, copy = { copyAll(uris) }) { refresh() }.show()
+        }
+    }
+
+    private fun open(uri: Uri) =
+        activity.contentResolver.openInputStream(uri) ?: throw ProjectException(activity.getString(R.string.cannot_read))
+
+    private fun copyAll(uris: List<Uri>) {
+        activity.inBackground({
+            uris.map { uri -> open(uri).use { project.importFile("", activity.displayName(uri, "importado.ss"), it) } }
+        }) { all ->
             refresh()
-            if (project.kind(rel) != Project.Kind.OTHER) openFile(rel)
+            all.singleOrNull()?.let { if (project.kind(it) != Project.Kind.OTHER) openFile(it) }
         }
     }
 

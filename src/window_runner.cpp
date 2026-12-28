@@ -273,7 +273,8 @@ bool Window::open(std::string& error, bool hidden) {
 
 // Every glyph drawn white on transparent, 64 per row; each draw tints it.
 void Window::make_atlas() {
-    const int rows = (kFontGlyphs + 1 + kAtlasCols - 1) / kAtlasCols;  // + the "missing" box
+    // + the "missing" box and the characters of pictures
+    const int rows = (kFontGlyphs + 1 + 256 + kAtlasCols - 1) / kAtlasCols;
     const int w = kAtlasCols * kCellW, h = rows * kCellH;
     std::vector<Uint32> px(static_cast<std::size_t>(w) * h, 0);
     auto plot = [&](int g, int x, int y) {
@@ -291,6 +292,14 @@ void Window::make_atlas() {
     for (int y = 3; y < 13; ++y) {
         for (int x = 1; x < 7; ++x) {
             if (y == 3 || y == 12 || x == 1 || x == 6) plot(kFontGlyphs, x, y);
+        }
+    }
+    // The dots of pictures are squares that fill the character.
+    for (int b = 0; b < 256; ++b) {
+        for (int y = 0; y < kCellH; ++y) {
+            for (int x = 0; x < kCellW; ++x) {
+                if (block_dot(kBlocks + static_cast<char32_t>(b), x / 4, y / 4)) plot(kFontGlyphs + 1 + b, x, y);
+            }
         }
     }
     atlas_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -355,7 +364,7 @@ void Window::draw() {
 
     auto glyph = [&](int col, int row, char32_t ch, Rgb fg) {
         if (ch == U' ' || ch < 0x20) return;
-        int g = glyph_index(ch);
+        int g = is_block(ch) ? kFontGlyphs + 1 + static_cast<int>(ch - kBlocks) : glyph_index(ch);
         if (g < 0) g = kFontGlyphs;
         const SDL_FRect src{static_cast<float>((g % kAtlasCols) * kCellW), static_cast<float>((g / kAtlasCols) * kCellH),
                             kCellW, kCellH};

@@ -26,6 +26,7 @@
 | `src/ui.cpp` | `ui` |
 | `src/advanced_math.cpp` | расширенная [математика](matematica.md) |
 | `src/audio_library.cpp` | объект `audio` вместе с `src/synth.cpp` (волны и тембры) и `src/audio.cpp` (WAV и микшер) |
+| `src/image.cpp` | объект `image`. [Изображения](imagens.md) преобразует `src/image_convert.cpp`, который в игры не попадает |
 | `src/lua_bridge.cpp` | мост к Lua |
 
 Встроенный объект — это `HostObject`: одна таблица свойств и одна таблица функций.

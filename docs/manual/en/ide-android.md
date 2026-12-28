@@ -26,6 +26,11 @@ type: tap the bar at the bottom to go to the error.
 **Exportar .zip** keeps the project outside the app, and **Importar** accepts
 that zip, one made on a computer, or a single script.
 
+**Importar arquivo** (import file), in ☰, brings files from the phone. An image
+can become a script that [draws it with characters](imagens.md): choose the name
+and the width, see the preview and tap **Criar** (create). To bring the file as it
+is, an icon for example, tap **Só copiar** (just copy).
+
 > [!WARNING]
 > Uninstalling the app deletes every project. Export the ones you want to keep,
 > or publish them on GitHub.

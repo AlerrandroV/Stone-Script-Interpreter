@@ -411,7 +411,11 @@ int object_index(lua_State* L) {
         std::string name = lua_tostring(L, 2);
         auto ctx = shared_context(L);
         Value v;
-        if (box->obj->get_member(*ctx->in, name, v, SourceLoc{})) {
+        // A function of the host is called by name: its value would take the
+        // object of obj:M(x) as an argument.
+        const bool method = std::dynamic_pointer_cast<HostObject>(box->obj) != nullptr;
+        if (box->obj->get_member(*ctx->in, name, v, SourceLoc{}) &&
+            !(method && v.is_object() && std::dynamic_pointer_cast<NativeFunction>(v.as_object()))) {
             push(L, ctx, v);
         } else {
             lua_pushvalue(L, 1);

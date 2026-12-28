@@ -32,4 +32,4 @@
 - [x] **3. Android** — `engine_jni.cpp`, `NativeEngine.kt`, `GameScreen.kt`; teste no emulador.
 - [x] **4. Piano** — `examples/piano.ss`, `tests/test_examples.cpp`.
 - [x] **5. Manual** nos quatro idiomas, SPEC, versão 0.3.0.
-- [ ] **6. CI**, APK, e a `main` quando houver o pedido.
+- [x] **6. CI**, APK, e a `main` quando houver o pedido.
