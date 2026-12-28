@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include "jni_engine.hpp"
 #include "stone/bundle.hpp"
@@ -42,6 +43,7 @@ void prepare(stone::Runtime& rt) {
     rt.keys().set_precise(true);  // touch and gamepads report releases
     rt.set_clipboard(true);
     rt.set_export(true);
+    rt.set_network(true);
 }
 
 // Indexes for configInt (keep in sync with NativeEngine.kt).
@@ -271,6 +273,59 @@ JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_mix(JNI
         env->SetShortArrayRegion(out, at, n, piece);
         at += n;
     }
+}
+
+// The network. Without the mutex, as for the sound: the queue has its own, and
+// a script stuck in a frame must not hold the answers' threads.
+JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_takeHttp(JNIEnv* env, jclass, jlong handle) {
+    stone::HttpRequest q;
+    const auto& rt = engine(handle)->rt;
+    if (!rt || !rt->http()->take(q)) return nullptr;
+    std::vector<std::string> words{std::to_string(q.id), q.method, q.url};
+    for (const auto& [name, value] : q.headers) {
+        words.push_back(name);
+        words.push_back(value);
+    }
+    const jobjectArray texts = env->NewObjectArray(static_cast<jsize>(words.size()), env->FindClass("java/lang/String"), nullptr);
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        const jstring word = to_jstring(env, words[i]);
+        env->SetObjectArrayElement(texts, static_cast<jsize>(i), word);
+        env->DeleteLocalRef(word);
+    }
+    const jsize size = static_cast<jsize>(q.body.size());
+    const jbyteArray body = env->NewByteArray(size);
+    if (!body) return nullptr;
+    env->SetByteArrayRegion(body, 0, size, reinterpret_cast<const jbyte*>(q.body.data()));
+    const jobjectArray out = env->NewObjectArray(2, env->FindClass("java/lang/Object"), nullptr);
+    env->SetObjectArrayElement(out, 0, texts);
+    env->SetObjectArrayElement(out, 1, body);
+    return out;
+}
+
+JNIEXPORT jintArray JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_cancelledHttp(JNIEnv* env, jclass, jlong handle) {
+    const auto& rt = engine(handle)->rt;
+    const std::vector<int> ids = rt ? rt->http()->take_cancelled() : std::vector<int>();
+    const jintArray out = env->NewIntArray(static_cast<jsize>(ids.size()));
+    if (out) env->SetIntArrayRegion(out, 0, static_cast<jsize>(ids.size()), ids.data());
+    return out;
+}
+
+JNIEXPORT void JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_finishHttp(JNIEnv* env, jclass, jlong handle, jint id,
+                                                                                    jint status, jobjectArray headers,
+                                                                                    jbyteArray body, jstring error) {
+    stone::HttpResponse r;
+    r.status = status;
+    r.error = to_utf8(env, error);
+    const auto word = [&](jsize i) {
+        const auto s = static_cast<jstring>(env->GetObjectArrayElement(headers, i));
+        const std::string text = to_utf8(env, s);
+        env->DeleteLocalRef(s);
+        return text;
+    };
+    for (jsize i = 0; i + 1 < env->GetArrayLength(headers); i += 2) r.headers.emplace_back(word(i), word(i + 1));
+    r.body.resize(static_cast<std::size_t>(env->GetArrayLength(body)));
+    env->GetByteArrayRegion(body, 0, static_cast<jsize>(r.body.size()), reinterpret_cast<jbyte*>(&r.body[0]));
+    engine(handle)->rt->http()->finish(id, std::move(r));
 }
 
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_lastError(JNIEnv* env, jclass,

@@ -75,6 +75,13 @@ object NativeEngine {
     /** Fills [out] with the next stereo samples, [rate] a second. */
     @JvmStatic external fun mix(handle: Long, out: ShortArray, rate: Int)
 
+    // The scripts' http; see GameNetwork. These never wait for a running step.
+    /** The next request to start, or null: id, method, address, and header names and values in turns; and its body. */
+    @JvmStatic external fun takeHttp(handle: Long): Array<Any>?
+    /** Requests that were started and that the script does not want any more. */
+    @JvmStatic external fun cancelledHttp(handle: Long): IntArray
+    @JvmStatic external fun finishHttp(handle: Long, id: Int, status: Int, headers: Array<String>, body: ByteArray, error: String)
+
     @JvmStatic external fun lastError(handle: Long): String
     /** What the script put in the clipboard with sys.Copy in the last step, or null. */
     @JvmStatic external fun copied(handle: Long): String?

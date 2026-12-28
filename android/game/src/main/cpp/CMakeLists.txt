@@ -32,8 +32,8 @@ set_source_files_properties(
 set(PLAYER ${CMAKE_CURRENT_SOURCE_DIR}/../../../../player/cpp)
 # no_lua.cpp comes before stone_core, so its lua_bridge.cpp is never needed.
 # If the engine starts to need more of it, the names clash here.
-add_library(mindstone_jni SHARED ${PLAYER}/engine_jni.cpp no_lua.cpp)
-add_library(mindstone_lua SHARED ${PLAYER}/engine_jni.cpp)
+add_library(mindstone_jni SHARED ${PLAYER}/engine_jni.cpp no_demangle.cpp no_lua.cpp)
+add_library(mindstone_lua SHARED ${PLAYER}/engine_jni.cpp no_demangle.cpp)
 foreach(engine mindstone_jni mindstone_lua)
   target_link_libraries(${engine} PRIVATE stone_core log)
   target_compile_options(${engine} PRIVATE -Wall -Wextra)

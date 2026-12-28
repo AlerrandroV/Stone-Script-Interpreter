@@ -48,6 +48,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
     private var loop: Thread? = null
     protected var sound: GameSound? = null
         private set
+    private var network: GameNetwork? = null
     @Volatile private var running = false
     private var vertical: Boolean? = null
 
@@ -86,6 +87,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
             return
         }
 
+        network = GameNetwork(handle)
         sound = GameSound(handle, getSystemService(Context.AUDIO_SERVICE) as AudioManager)
         volumeControlStream = AudioManager.STREAM_MUSIC
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -161,6 +163,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
         // the engine under it would crash, so it is left to the process then.
         val stopped = stopLoop()
         val silent = sound?.close() ?: true
+        network?.close()
         if (stopped && silent && handle != 0L) {
             ended(handle)
             NativeEngine.destroy(handle)
@@ -243,6 +246,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
             val started = System.nanoTime()
             NativeEngine.step(handle)
             sound?.update()
+            network?.update()
             stepNanos += System.nanoTime() - started
             // Every 5 s, log the real frame rate and the interpreter's share.
             if (++frames == 150) {
