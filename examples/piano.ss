@@ -1,13 +1,17 @@
-// Piano: toque, grave e copie a música como código para o seu jogo.
+// Piano: toque, grave, guarde suas músicas em WAV e use-as nos seus jogos.
 //
 // Toque:   as teclas, com vários dedos; arraste para deslizar por elas.
 // Teclado: Z S X D C V G B H N J M é a oitava de baixo e
 //          Q 2 W 3 E R 5 T 6 Y 7 U I a de cima. Espaço grava, Enter ouve,
-//          P copia, L limpa, ← → mudam a oitava, ↑ o timbre e ↓ o ritmo.
+//          L abre as músicas, P copia o código, ← → mudam a oitava,
+//          ↑ o timbre e ↓ o ritmo.
 //
-// OUVIR toca exatamente o código que COPIAR leva: audio.Notes, em que cada
-// item dura o mesmo tempo e "-" segura a nota anterior. O ritmo é esse tempo:
-// menor segue melhor o que você tocou, maior deixa o código mais curto.
+// Uma música sai daqui de dois jeitos:
+//   WAV     o som exato do que você tocou. EXPORTAR o põe onde você quiser;
+//           no projeto do jogo, use audio.Load("nome.wav").
+//   código  um audio.Notes, que não precisa de arquivo. Cada item dura o mesmo
+//           tempo, o ritmo: menor segue melhor o que você tocou, maior deixa o
+//           código mais curto. RITMO toca a música como o código a faz.
 config.title = "Piano"
 config.width = 64
 config.height = 22
@@ -19,8 +23,10 @@ var FPS = 60
 var NOMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 var TIMBRES = ["chip", "lead", "bass", "pluck", "pad", "bell"]
 var RITMOS = [5, 10, 15, 20, 25]   // centésimos de segundo
-var BOTOES = ["GRAVAR", "OUVIR", "COPIAR", "LIMPAR", "OIT -", "OIT +", "TIMBRE", "RITMO"]
-var DICAS = ["espaço", "enter", "P", "L", "←", "→", "↑", "↓"]
+var BOTOES = ["GRAVAR", "OUVIR", "MÚSICAS", "OIT -", "OIT +", "TIMBRE", "RITMO"]
+var DICAS = ["espaço", "enter", "L", "←", "→", "↑", "↓"]
+var ATALHOS = ["space", "enter", "l", "left", "right", "up", "down"]
+var LARGO = 9          // largura de um botão
 var LETRAS = ["z", "s", "x", "d", "c", "v", "g", "b", "h", "n", "j", "m", "q", "2", "w", "3", "e", "r", "5", "t", "6", "y", "7", "u", "i"]
 var TECLAS = 25        // duas oitavas e o dó seguinte
 var KX = 2             // onde o teclado começa
@@ -40,14 +46,28 @@ var antes = []         // quais estavam apertadas no frame anterior
 var agora = []
 var gravando = false
 var inicio = -1        // o frame da primeira nota
-var notas = []         // [nota, começo, fim] em frames; fim -1 é apertada
 var ouvindo = -1       // o frame em que a música começou a tocar
-var musica
-var itens = []         // o que audio.Notes recebe
-var segundos = 0.1     // e quanto dura cada item
-var codigo = ""
+var tocando            // o som que está tocando: a música ou o código dela
 var acesas = []        // as teclas da música que está tocando
 var aviso = "Toque as teclas. GRAVAR guarda o que você tocar."
+
+// A música aberta: a última gravada ou escolhida.
+var arquivo = ""       // o nome do WAV; vazio antes de salvar
+var notas = []         // [nota, começo, fim] em frames; fim -1 é apertada
+var tom = "chip"       // o timbre em que foi gravada
+var musica             // o som
+var codigo = ""
+
+// As janelas são componentes da ui, por cima do teclado.
+var janela             // a que está aberta, ou null
+var fechou = -1        // o frame em que uma fechou: a tecla dela não vale aqui
+var campo              // o nome que está sendo escrito
+var recado             // o texto que explica o que falta
+var confirma = ""      // o que o próximo toque no mesmo botão faz de verdade
+var botoes = []        // da janela
+var trocando = ""      // o WAV que está mudando de nome; vazio ao salvar
+var lista              // as músicas do gerenciador
+var nomes = []
 var NL = ascii
 
 
@@ -103,20 +123,12 @@ func Aperta(t)
 func Solta(t)
   ?sons[t] ! null
     sons[t].Stop()
-  for n : notas
-    ?n[0] = Midi(t) & n[2] < 0
-      n[2] = time - inicio
+  ?gravando
+    for n : notas
+      ?n[0] = Midi(t) & n[2] < 0
+        n[2] = time - inicio
 
-func ParaDeGravar()
-  gravando = false
-  for n : notas
-    ?n[2] < 0
-      n[2] = time - inicio
-  ?notas.Count() = 0
-    aviso = "Nada foi gravado."
-  :
-    Monta()
-    aviso = "Gravado: OUVIR toca, COPIAR leva o código."
+// ------------------------------------------------------------- a música
 
 // Em que passo do ritmo um frame cai.
 func Passo(frames)
@@ -141,7 +153,7 @@ func Texto(item)
     s = s + Q + nome + Q
   return "[" + s + "]"
 
-// Da gravação ao código e à música que ele faz.
+// Da gravação ao código. Devolve a música que ele faz.
 func Monta()
   var maximo = LIMITE * 100 / RITMOS[ritmo]
   var inicios = []     // por passo: as notas que começam nele
@@ -180,7 +192,7 @@ func Monta()
         junta = math.Gcd(junta, i)
 
   var texto = ""
-  itens = []
+  var itens = []
   for i = 0 .. total - 1
     ?i % junta = 0
       ?itens.Count() > 0
@@ -189,121 +201,414 @@ func Monta()
         texto = texto + ", "
       texto = texto + Texto(passos[i])
       itens.Add(passos[i])
-  segundos = RITMOS[ritmo] * junta / 100.0
+  var segundos = RITMOS[ritmo] * junta / 100.0
   codigo = "// Feita no Piano do mindstone" + NL
-  codigo = codigo + "var musica = audio.Notes([" + texto + "], " + segundos + ", " + Q + TIMBRES[timbre] + Q + ")" + NL
+  codigo = codigo + "var musica = audio.Notes([" + texto + "], " + segundos + ", " + Q + tom + Q + ")" + NL
   codigo = codigo + "?loc.begin" + NL + "  musica.Play()" + NL
-  musica = audio.Notes(itens, segundos, TIMBRES[timbre])
+  return audio.Notes(itens, segundos, tom)
+
+// A gravação como foi tocada, com cada nota na hora dela.
+func FazMusica()
+  var feitos = []
+  var partes = []
+  for i = 0 .. 127
+    feitos.Add(null)
+  for n : notas
+    ?feitos[n[0]] = null
+      feitos[n[0]] = audio.Note(n[0], DURA, tom)
+      feitos[n[0]].volume = 0.5
+    partes.Add([feitos[n[0]], 1.0 * n[1] / FPS, 1.0 * math.Max(1, n[2] - n[1]) / FPS])
+  return audio.Mix(partes)
+
+func Tempo(segundos)
+  return time.FormatDigital(math.FloorToInt(segundos * 30))
 
 func ParaDeOuvir()
   ?ouvindo >= 0
-    musica.Stop()
+    tocando.Stop()
   ouvindo = -1
 
-// O que a música toca agora acende as teclas dela.
+func Ouve(som)
+  ParaDeOuvir()
+  tocando = som
+  tocando.Play()
+  ouvindo = time
+
+// As teclas da música se acendem na hora em que ela as toca.
 func Acende()
-  var i = math.FloorToInt((time - ouvindo) / (segundos * FPS))
-  ?i >= itens.Count()
+  var f = time - ouvindo
+  ?f > tocando.length * FPS
     ouvindo = -1
     return
-  for volta = 0 .. i
-    ?Texto(itens[i]) = Q + "-" + Q
-      i--
-  for t = 0 .. TECLAS - 1
-    ?Type(itens[i]) = "string"
-      acesas[t] = string.Equals(itens[i], Nome(Midi(t)))
-    :?Type(itens[i]) = "int"
-      acesas[t] = false
-    :
-      acesas[t] = Tem(itens[i], Nome(Midi(t)))
+  for n : notas
+    ?f >= n[1] & f < n[2] & n[0] >= Midi(0) & n[0] <= Midi(TECLAS - 1)
+      acesas[n[0] - Midi(0)] = true
+
+func Fecha_a_musica()
+  ParaDeOuvir()
+  arquivo = ""
+  notas = []
+  codigo = ""
+  musica = null
+
+// As notas ficam no storage, para o código continuar existindo:
+// "lead|60,0,15|64,15,30".
+func GuardaNotas(nome)
+  var partes = [tom]
+  for n : notas
+    partes.Add("" + n[0] + "," + n[1] + "," + n[2])
+  storage.Set("musica/" + nome, string.Join("|", partes))
+
+// Um WAV pode não ter notas guardadas: então toca, mas não tem código.
+func Abre(nome)
+  Fecha_a_musica()
+  arquivo = nome
+  musica = audio.Load(nome)
+  var partes = string.Split(storage.Get("musica/" + nome, ""), "|", true)
+  ?partes.Count() < 2
+    return
+  tom = partes[0]
+  var n
+  for i = 1 .. partes.Count() - 1
+    n = string.Split(partes[i], ",")
+    notas.Add([int.Parse(n[0]), int.Parse(n[1]), int.Parse(n[2])])
+  Monta()
+
+func Copia()
+  ?string.Size(codigo) = 0
+    ?string.Size(arquivo) = 0
+      return "Grave uma música primeiro."
+    return "Esta música não tem as notas guardadas."
+  ?sys.Copy(codigo)
+    return "Copiado! Cole no script do seu jogo."
+  return "Aqui não dá para copiar."
+
+// ------------------------------------------------------------- janelas
+
+func Poe(c, x, y, w, h)
+  c.anchor = top_left
+  c.dock = top_left
+  c.x = x
+  c.y = y
+  c.w = w
+  c.h = h
+  janela.Add(c)
+  return c
+
+func Escreve(texto, x, y, w, cor)
+  var t = Poe(ui.AddText(texto), x, y, w, 1)
+  t.color = cor
+  return t
+
+func PoeBotao(texto, x, y, w, cor, funcao)
+  var b = Poe(ui.AddButton(), x, y, w, 3)
+  b.text = texto
+  b.tcolor = cor
+  b.bcolor = cor
+  b.hcolor = #ffffff
+  b.SetPressed(funcao)
+  botoes.Add(b)
+
+func AbreJanela(titulo, w, h)
+  FechaJanela()
+  janela = ui.AddPanel()
+  janela.anchor = top_center
+  janela.dock = top_center
+  janela.w = w
+  janela.h = h
+  janela.style = 3
+  janela.color = #ffd75f
+  janela.bg = #14141f
+  Escreve(titulo, 2, 1, w - 8, #ffd75f)
+
+func FechaJanela()
+  ?janela ! null
+    janela.Recycle()
+    fechou = time
+  janela = null
+  campo = null
+  lista = null
+  confirma = ""
+  botoes = []
+
+// O primeiro toque avisa; o segundo, no mesmo botão, faz.
+func Confirma(botao, pergunta)
+  ?string.Equals(confirma, botao)
+    confirma = ""
+    return true
+  confirma = botao
+  recado.text = pergunta
+  recado.color = #ff8787
+  return false
+
+func Recado(texto)
+  confirma = ""
+  recado.text = texto
+  recado.color = #a8b8c8
+
+// O modal que pergunta o nome: de uma gravação nova ou, com um nome, para
+// trocar o de uma que já existe.
+func PerguntaNome(atual)
+  trocando = atual
+  var titulo = "Salvar gravação"
+  var sugestao = ""
+  ?string.Size(atual) > 0
+    titulo = "Mudar o nome"
+    sugestao = string.Sub(atual, 0, string.Size(atual) - 4)
+  :
+    // O primeiro número livre.
+    var usados = audio.Files()
+    var i = 1
+    for volta = 0 .. usados.Count()
+      ?Tem(usados, "musica-" + i + ".wav")
+        i++
+    sugestao = "musica-" + i
+  AbreJanela(titulo, 54, 13)
+  Escreve("Nome", 2, 4, 5, #c8c8d0)
+  campo = Poe(ui.AddInput(), 7, 3, 39, 3)
+  campo.text = sugestao
+  campo.limit = 40
+  campo.SetSubmitted(Salva)
+  campo.SetChanged(NomeMudou)
+  Escreve(".wav", 47, 4, 4, #c8c8d0)
+  recado = Escreve("", 2, 7, 50, #a8b8c8)
+  Recado(Tempo(musica.length) + "  ·  timbre " + tom)
+  PoeBotao("OUVIR", 2, 9, 14, #a8e08a, OuveDaJanela)
+  ?string.Size(atual) > 0
+    PoeBotao("CANCELAR", 17, 9, 16, #7fa8c8, AbreMusicas)
+  :
+    PoeBotao("DESCARTAR", 17, 9, 16, #ff8787, Descarta)
+  PoeBotao("SALVAR", 34, 9, 17, #ffd75f, Salva)
+  // Num celular o teclado cobriria metade do jogo: só abre com um toque.
+  ?!sys.isMobile
+    campo.focused = true
+
+func NomeMudou()
+  Recado("")
+
+func OuveDaJanela()
+  ?ouvindo >= 0
+    ParaDeOuvir()
+  :
+    Ouve(musica)
+
+func Descarta()
+  ?!Confirma("descartar", "A gravação vai ser perdida. Toque de novo para descartar.")
+    return
+  Fecha_a_musica()
+  FechaJanela()
+  aviso = "Gravação descartada."
+
+// O nome escrito, sem espaços nas pontas nem o .wav; vazio se não serve.
+func NomeEscrito()
+  var nome = campo.text
+  for volta = 1 .. 40
+    ?string.Size(nome) > 0
+      ?string.Equals(string.Sub(nome, 0, 1), " ")
+        nome = string.Sub(nome, 1)
+    ?string.Size(nome) > 0
+      ?string.Equals(string.Sub(nome, string.Size(nome) - 1), " ")
+        nome = string.Sub(nome, 0, string.Size(nome) - 1)
+  var fim = string.Size(nome) - 4
+  ?fim >= 0
+    ?string.Equals(string.ToLower(string.Sub(nome, fim)), ".wav")
+      nome = string.Sub(nome, 0, fim)
+  ?string.Size(nome) = 0
+    return ""
+  ?string.Equals(string.Sub(nome, 0, 1), ".")
+    return ""
+  for ruim : ["/", "\", ":"]
+    ?string.IndexOf(nome, ruim) >= 0
+      return ""
+  return nome
+
+func Salva()
+  var nome = NomeEscrito()
+  ?string.Size(nome) = 0
+    Recado("Escreva um nome que não comece com ponto, sem / \ :")
+    recado.color = #ff8787
+    return
+  nome = nome + ".wav"
+  var existe = Tem(audio.Files(), nome)
+  ?string.Size(trocando) > 0
+    ?string.Equals(nome, trocando)
+      AbreMusicas()
+      return
+    ?existe | !audio.Rename(trocando, nome)
+      Recado("Já existe uma música com esse nome.")
+      recado.color = #ff8787
+      return
+    ?notas.Count() > 0
+      GuardaNotas(nome)
+    storage.Delete("musica/" + trocando)
+    arquivo = nome
+    AbreMusicas()
+    return
+  ?existe
+    ?!Confirma(nome, "Esse nome já existe. Salve de novo para substituir.")
+      return
+  musica.Save(nome)
+  GuardaNotas(nome)
+  arquivo = nome
+  FechaJanela()
+  aviso = "Salva em MÚSICAS: " + nome
+
+// O gerenciador.
+func AbreMusicas()
+  AbreJanela("Minhas músicas", 62, 21)
+  PoeBotao("X", 56, 0, 5, #7fa8c8, FechaMusicas)
+  nomes = audio.Files()
+  recado = Escreve("", 2, 16, 58, #a8b8c8)
+  ?nomes.Count() = 0
+    Recado("Nenhuma música ainda: feche aqui e toque em GRAVAR.")
+    return
+  var linhas = []
+  var escolhida = 0
+  var partes
+  var nome = ""
+  for i = 0 .. nomes.Count() - 1
+    partes = string.Split(storage.Get("musica/" + nomes[i], ""), "|")
+    nome = nomes[i]
+    ?string.Size(nome) > 46
+      nome = string.Sub(nome, 0, 45) + "…"
+    for volta = string.Size(nome) .. 46
+      nome = nome + " "
+    linhas.Add("[raw=47]" + nome + partes[0])
+    ?string.Equals(nomes[i], arquivo)
+      escolhida = i
+  lista = Poe(ui.AddList(), 2, 3, 58, 12)
+  lista.items = linhas
+  lista.SetChanged(Escolhe)
+  PoeBotao("OUVIR", 1, 17, 12, #a8e08a, OuveDaJanela)
+  PoeBotao("RENOMEAR", 13, 17, 12, #7fa8c8, Renomeia)
+  PoeBotao("CÓDIGO", 25, 17, 12, #7fa8c8, CopiaDaLista)
+  PoeBotao("EXPORTAR", 37, 17, 12, #ffd75f, Exporta)
+  PoeBotao("APAGAR", 49, 17, 12, #ff8787, Apaga)
+  Escolhe(lista, escolhida)
+
+func FechaMusicas()
+  FechaJanela()
+
+func Escolhe(l, i)
+  l.selected = i
+  ?!string.Equals(nomes[i], arquivo) | musica = null
+    Abre(nomes[i])
+  Recado("Duração " + Tempo(musica.length))
+
+func Renomeia()
+  PerguntaNome(arquivo)
+
+func CopiaDaLista()
+  Recado(Copia())
+
+func Exporta()
+  ?musica.Export(arquivo)
+    Recado("Escolha onde salvar. No jogo: audio.Load(" + Q + "nome.wav" + Q + ")")
+  :
+    Recado("Aqui não há uma tela para escolher onde salvar.")
+
+func Apaga()
+  ?!Confirma(arquivo, "Apagar " + arquivo + "? Toque de novo para apagar.")
+    return
+  audio.Delete(arquivo)
+  storage.Delete("musica/" + arquivo)
+  Fecha_a_musica()
+  AbreMusicas()
+
+// ------------------------------------------------------------- comandos
+
+func ParaDeGravar()
+  gravando = false
+  for n : notas
+    ?n[2] < 0
+      n[2] = time - inicio
+  ?notas.Count() = 0
+    aviso = "Nada foi gravado."
+    return
+  Monta()
+  musica = FazMusica()
+  aviso = ""
+  PerguntaNome("")
 
 func Botao(n)
-  ?n = 0
-    ParaDeOuvir()
-    ?gravando
-      ParaDeGravar()
-    :
-      gravando = true
-      inicio = -1
-      notas = []
-      aviso = "Gravando: começa na primeira nota."
-    return
+  // Qualquer botão termina a gravação, e só isso.
   ?gravando
     ParaDeGravar()
+    return
   ?n = 1 & ouvindo >= 0
     ParaDeOuvir()
     return
   ParaDeOuvir()
-  ?n = 1 | n = 2
-    ?string.Size(codigo) = 0
+  ?n = 0
+    Fecha_a_musica()
+    tom = TIMBRES[timbre]
+    gravando = true
+    inicio = -1
+    aviso = "Gravando: começa na primeira nota."
+  :?n = 1
+    ?musica = null
       aviso = "Grave uma música primeiro."
       return
-  ?n = 1
-    musica.Play()
-    ouvindo = time
+    Ouve(musica)
   :?n = 2
-    ?sys.Copy(codigo)
-      aviso = "Copiado! Cole no script do seu jogo."
-    :
-      aviso = "Aqui não dá para copiar."
-  :?n = 3
-    notas = []
-    codigo = ""
-    aviso = "Limpo."
-  :?n = 4 & oitava > 0
+    AbreMusicas()
+  :?n = 3 & oitava > 0
     RefazSons()
     oitava--
-  :?n = 5 & oitava < 6
+  :?n = 4 & oitava < 6
     RefazSons()
     oitava++
-  :?n = 6
+  :?n = 5
     RefazSons()
     timbre = (timbre + 1) % TIMBRES.Count()
-  :?n = 7
+  :?n = 6
     ritmo = (ritmo + 1) % RITMOS.Count()
-  ?n > 5 & notas.Count() > 0
-    Monta()
+    ?notas.Count() > 0
+      Ouve(Monta())
+      aviso = "É assim que o código soa neste ritmo."
 
 func Desenha()
+  // Os prints ficam por cima da ui: com uma janela aberta, só as teclas.
+  var livre = janela = null
   var cor = ""
-  var nota = ""
-  for i = 0 .. BOTOES.Count() - 1
-    cor = "#7fa8c8"
-    ?i = 0 & gravando
-      cor = "#ff5f5f"
-    ?i = 1 & ouvindo >= 0
-      cor = "#a8e08a"
-    draw.Box(i * 8, 0, 8, 4, cor, 1)
-    >`@i * 8 + 1 + (6 - string.Size(BOTOES[i])) / 2@,1,@cor@,@BOTOES[i]@
-    >`@i * 8 + 1 + (6 - string.Size(DICAS[i])) / 2@,2,#667080,@DICAS[i]@
-  >`2,4,#c8c8d0,@Nome(Midi(0))@ a @Nome(Midi(TECLAS - 1))@   timbre @TIMBRES[timbre]@   ritmo @RITMOS[ritmo] / 100.0@ s
-  ?gravando & inicio >= 0
-    >`46,4,#ff5f5f,● @time.FormatDigital((time - inicio) / 2)@
-  >`2,5,#ffd75f,@aviso@
-  ?string.Size(codigo) > 0
-    cor = string.Split(codigo, NL)[1]
-    ?string.Size(cor) > W - 4
-      cor = string.Sub(cor, 0, W - 5) + "…"
-    >`2,7,#8ab4d8,@cor@
-  ?!audio.available
-    >`2,6,#ff8787,sem saída de som
+  ?livre
+    for i = 0 .. BOTOES.Count() - 1
+      cor = "#7fa8c8"
+      ?i = 0 & gravando
+        cor = "#ff5f5f"
+      ?i = 1 & ouvindo >= 0
+        cor = "#a8e08a"
+      draw.Box(i * LARGO, 0, LARGO, 4, cor, 1)
+      >`@i * LARGO + (LARGO - string.Size(BOTOES[i])) / 2@,1,@cor@,@BOTOES[i]@
+      >`@i * LARGO + (LARGO - string.Size(DICAS[i])) / 2@,2,#667080,@DICAS[i]@
+    >`2,4,#c8c8d0,@Nome(Midi(0))@ a @Nome(Midi(TECLAS - 1))@   timbre @TIMBRES[timbre]@   ritmo @RITMOS[ritmo] / 100.0@ s
+    ?gravando & inicio >= 0
+      >`52,4,#ff5f5f,● @Tempo((time - inicio) / FPS)@
+    >`2,5,#ffd75f,@aviso@
+    ?!audio.available
+      >`2,6,#ff8787,sem saída de som
+    ?string.Size(arquivo) > 0
+      >`2,7,#8ab4d8,♪ @arquivo@  @Tempo(musica.length)@
 
   for t = 0 .. TECLAS - 1
     ?!pretas[t]
       cor = "#d8d8e0"
+      ?!livre
+        cor = "#3c3c46"
       ?agora[t] | acesas[t]
         cor = "#ffd75f"
       draw.Bg(colunas[t], KY, cor, 3, ALTO)
-      >`@colunas[t] + 1@,@KY + ALTO - 3@,#303040,@string.ToUpper(LETRAS[t])@
-      nota = NOMES[t % 12]
-      >`@colunas[t] + 1@,@KY + ALTO - 2@,#808090,@nota@
+      ?livre
+        >`@colunas[t] + 1@,@KY + ALTO - 3@,#303040,@string.ToUpper(LETRAS[t])@
+        >`@colunas[t] + 1@,@KY + ALTO - 2@,#808090,@NOMES[t % 12]@
   for t = 0 .. TECLAS - 1
     ?pretas[t]
       cor = "#202030"
       ?agora[t] | acesas[t]
         cor = "#c89020"
       draw.Bg(colunas[t], KY, cor, 3, PRETA)
-      >`@colunas[t] + 1@,@KY + PRETA - 2@,#c8c8d8,@string.ToUpper(LETRAS[t])@
+      ?livre
+        >`@colunas[t] + 1@,@KY + PRETA - 2@,#c8c8d8,@string.ToUpper(LETRAS[t])@
 
 // ---------------------------------------------------------------- frame
 
@@ -321,22 +626,42 @@ func Desenha()
     agora.Add(false)
     acesas.Add(false)
 
-// Os botões, com o dedo, o mouse ou o teclado.
-var atalhos = ["space", "enter", "p", "l", "left", "right", "up", "down"]
-for i = 0 .. BOTOES.Count() - 1
-  ?touch.PressedIn(i * 8, 0, 8, 4) | keyboard.Pressed(atalhos[i])
-    Botao(i)
+// A tecla que fechou uma janela, neste frame, não vale para o piano.
+var tocavel = false
+tocavel = janela = null & fechou ! time
+?tocavel
+  // Os botões, com o dedo, o mouse ou o teclado.
+  for i = 0 .. BOTOES.Count() - 1
+    ?janela = null
+      ?touch.PressedIn(i * LARGO, 0, LARGO, 4) | keyboard.Pressed(ATALHOS[i])
+        Botao(i)
+  ?keyboard.Pressed("p") & !gravando & janela = null
+    aviso = Copia()
+:?janela ! null & !ui.typing & fechou ! time
+  ?keyboard.Pressed("enter") & lista ! null
+    OuveDaJanela()
+  :?keyboard.Pressed("enter") & campo ! null
+    Salva()
+  :?keyboard.Pressed("l") & campo = null
+    FechaJanela()
+  :?lista ! null
+    ?keyboard.Pressed("up") & lista.selected > 0
+      Escolhe(lista, lista.selected - 1)
+    :?keyboard.Pressed("down") & lista.selected < nomes.Count() - 1
+      Escolhe(lista, lista.selected + 1)
+tocavel = janela = null & fechou ! time
 
 // Pressed também: um toque rápido pode descer e subir no mesmo frame.
 for t = 0 .. TECLAS - 1
-  agora[t] = keyboard.Down(LETRAS[t]) | keyboard.Pressed(LETRAS[t])
+  agora[t] = tocavel & (keyboard.Down(LETRAS[t]) | keyboard.Pressed(LETRAS[t]))
   acesas[t] = false
 var tecla = -1
-for i = 0 .. 9
-  ?touch.Down(i) | touch.Pressed(i)
-    tecla = TeclaEm(touch.X(i), touch.Y(i))
-    ?tecla >= 0
-      agora[tecla] = true
+?tocavel
+  for i = 0 .. 9
+    ?touch.Down(i) | touch.Pressed(i)
+      tecla = TeclaEm(touch.X(i), touch.Y(i))
+      ?tecla >= 0
+        agora[tecla] = true
 for t = 0 .. TECLAS - 1
   ?agora[t] & !antes[t]
     Aperta(t)
