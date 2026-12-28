@@ -79,9 +79,10 @@ fun Activity.makeBackToolbar(title: String): MaterialToolbar = makeToolbar(title
 fun Context.wide(top: Int = 0) =
     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
-fun Context.textButton(label: Int, onClick: () -> Unit) =
+/** Without a [label], whoever shows the button writes it. */
+fun Context.textButton(label: Int?, onClick: () -> Unit) =
     MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-        setText(label)
+        label?.let { setText(it) }
         setOnClickListener { onClick() }
     }
 

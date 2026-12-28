@@ -163,7 +163,11 @@
     <string name="change_new">novo</string>
     <string name="change_modified">mudou</string>
     <string name="change_deleted">apagado</string>
-    <string name="other_files">Mostrar os outros %1$d arquivos</string>
+    <plurals name="other_files">
+        <item quantity="one">Mostrar o outro arquivo</item>
+        <item quantity="many">Mostrar os outros %1$d arquivos</item>
+        <item quantity="other">Mostrar os outros %1$d arquivos</item>
+    </plurals>
     <string name="version_message">O que você fez?</string>
     <string name="action_save_version">Salvar versão</string>
     <string name="include_file">Incluir %1$s</string>

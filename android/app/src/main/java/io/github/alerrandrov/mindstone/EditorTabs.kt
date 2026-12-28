@@ -160,7 +160,7 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
     fun check() {
         content.removeCallbacks(checkTask)
         val tab = current ?: return
-        val text = tab.editor.text.toString()
+        val text = tab.editor.editableText.toString()
         tab.diagnostics = parseDiagnostics(
             when (tab.kind) {
                 Project.Kind.STONE -> NativeTools.check(text)
@@ -177,7 +177,7 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
 
     private fun save(tab: Tab): Boolean {
         if (!tab.dirty) return true
-        val text = tab.editor.text.toString()
+        val text = tab.editor.editableText.toString()
         try {
             project.write(tab.rel, text)
         } catch (e: ProjectException) {
@@ -193,7 +193,7 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
     }
 
     /** What is only on the screen: file to text. */
-    fun unsaved(): Map<String, String> = tabs.filter { it.dirty }.associate { it.rel to it.editor.text.toString() }
+    fun unsaved(): Map<String, String> = tabs.filter { it.dirty }.associate { it.rel to it.editor.editableText.toString() }
 
     /** Puts back what [unsaved] gave to the screen that this one replaces. */
     fun restoreUnsaved(texts: Map<String, String>) {
@@ -243,7 +243,7 @@ class EditorTabs(private val activity: ProjectActivity, private val project: Pro
                 tab.stamp != file.lastModified() to file.length() || tab.onDisk != project.read(tab.rel) -> {
                     val cursor = tab.editor.selectionStart
                     load(tab)
-                    tab.editor.setSelection(cursor.coerceIn(0, tab.editor.text.length))
+                    tab.editor.setSelection(cursor.coerceIn(0, tab.editor.editableText.length))
                 }
             }
         }

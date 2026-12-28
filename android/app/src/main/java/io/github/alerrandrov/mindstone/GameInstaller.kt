@@ -1,5 +1,6 @@
 package io.github.alerrandrov.mindstone
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -42,7 +43,8 @@ object GameInstaller {
     fun allowed(context: Context) =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
-    /** Where the user lets MindStone install apps. */
+    /** Where the user lets MindStone install apps. Android 8 and later: before that it is always allowed. */
+    @SuppressLint("InlinedApi")
     fun permissionScreen(context: Context) =
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null))
 

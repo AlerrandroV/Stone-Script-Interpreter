@@ -409,7 +409,7 @@ class VersionsActivity : IdeActivity() {
                 GITHUB -> single(panel)
                 CHANGES_TITLE -> ChangesTitleView(parent.context)
                 FILE -> FileView(parent.context)
-                OTHER_FILES -> textButton(R.string.other_files) { allFiles = true; show() }
+                OTHER_FILES -> textButton(null) { allFiles = true; show() }
                 SAVE -> single(saveBox)
                 HISTORY_TITLE -> title().apply {
                     setText(R.string.history)
@@ -430,7 +430,7 @@ class VersionsActivity : IdeActivity() {
                 is Row.Problem -> (view as TextView).text = row.text
                 is Row.ChangesTitle -> (view as ChangesTitleView).show(row)
                 is Row.File -> (view as FileView).show(row)
-                is Row.OtherFiles -> (view as TextView).text = getString(R.string.other_files, row.count)
+                is Row.OtherFiles -> (view as TextView).text = resources.getQuantityString(R.plurals.other_files, row.count, row.count)
                 is Row.Version -> (view as VersionView).show(row.version)
                 Row.Intro, Row.GitHub, Row.Save, Row.HistoryTitle, Row.NoVersions -> {}
             }

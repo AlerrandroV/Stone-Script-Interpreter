@@ -128,6 +128,16 @@ class VersionsScreenTest : UiTest() {
     }
 
     @Test
+    fun aSingleFileMore() {
+        val v = started("main.ss" to "0")
+        v.saveAll("Primeira")
+        for (i in 1..21) v.project.file("packages/p$i/main.ss").apply { parentFile!!.mkdirs() }.writeText("$i")
+        open(v.project)
+        find(By.text("21 arquivos mudaram"), "lista de mudanças")
+        reach(By.text("Mostrar o outro arquivo"), "Mostrar o outro", "o arquivo que falta")
+    }
+
+    @Test
     fun aThousandFilesOpen() {
         val v = started("main.ss" to "0")
         v.saveAll("A mais antiga")
