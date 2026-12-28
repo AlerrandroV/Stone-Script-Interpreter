@@ -220,8 +220,9 @@ func FazMusica()
     partes.Add([feitos[n[0]], 1.0 * n[1] / FPS, 1.0 * math.Max(1, n[2] - n[1]) / FPS])
   return audio.Mix(partes)
 
+// Como 0:07; um resto de segundo conta como um inteiro.
 func Tempo(segundos)
-  return time.FormatDigital(math.FloorToInt(segundos * 30))
+  return time.FormatDigital(math.CeilToInt(segundos) * 30)
 
 func ParaDeOuvir()
   ?ouvindo >= 0
@@ -251,10 +252,10 @@ func Fecha_a_musica()
   codigo = ""
   musica = null
 
-// As notas ficam no storage, para o código continuar existindo:
-// "lead|60,0,15|64,15,30".
+// As notas ficam no storage, para o código continuar existindo, depois do
+// timbre e da duração: "lead|0:01|60,0,15|64,15,30".
 func GuardaNotas(nome)
-  var partes = [tom]
+  var partes = [tom, Tempo(musica.length)]
   for n : notas
     partes.Add("" + n[0] + "," + n[1] + "," + n[2])
   storage.Set("musica/" + nome, string.Join("|", partes))
@@ -265,11 +266,11 @@ func Abre(nome)
   arquivo = nome
   musica = audio.Load(nome)
   var partes = string.Split(storage.Get("musica/" + nome, ""), "|", true)
-  ?partes.Count() < 2
+  ?partes.Count() < 3
     return
   tom = partes[0]
   var n
-  for i = 1 .. partes.Count() - 1
+  for i = 2 .. partes.Count() - 1
     n = string.Split(partes[i], ",")
     notas.Add([int.Parse(n[0]), int.Parse(n[1]), int.Parse(n[2])])
   Monta()
@@ -303,6 +304,7 @@ func Escreve(texto, x, y, w, cor)
 func PoeBotao(texto, x, y, w, cor, funcao)
   var b = Poe(ui.AddButton(), x, y, w, 3)
   b.text = texto
+  b.bg = #14141f
   b.tcolor = cor
   b.bcolor = cor
   b.hcolor = #ffffff
@@ -469,11 +471,13 @@ func AbreMusicas()
   for i = 0 .. nomes.Count() - 1
     partes = string.Split(storage.Get("musica/" + nomes[i], ""), "|")
     nome = nomes[i]
-    ?string.Size(nome) > 46
-      nome = string.Sub(nome, 0, 45) + "…"
+    ?string.Size(nome) > 45
+      nome = string.Sub(nome, 0, 44) + "…"
     for volta = string.Size(nome) .. 46
       nome = nome + " "
-    linhas.Add("[raw=47]" + nome + partes[0])
+    ?partes.Count() < 3
+      partes = ["", Tempo(audio.Load(nomes[i]).length)]
+    linhas.Add("[raw=47]" + nome + partes[1] + "  " + partes[0])
     ?string.Equals(nomes[i], arquivo)
       escolhida = i
   lista = Poe(ui.AddList(), 2, 3, 58, 12)
@@ -493,7 +497,7 @@ func Escolhe(l, i)
   l.selected = i
   ?!string.Equals(nomes[i], arquivo) | musica = null
     Abre(nomes[i])
-  Recado("Duração " + Tempo(musica.length))
+  Recado("")
 
 func Renomeia()
   PerguntaNome(arquivo)
@@ -503,7 +507,7 @@ func CopiaDaLista()
 
 func Exporta()
   ?musica.Export(arquivo)
-    Recado("Escolha onde salvar. No jogo: audio.Load(" + Q + "nome.wav" + Q + ")")
+    Recado("Escolha onde salvar. No jogo, abra com audio.Load.")
   :
     Recado("Aqui não há uma tela para escolher onde salvar.")
 

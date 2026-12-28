@@ -30,6 +30,7 @@ struct Game {
         Runtime::Options o;
         o.seed = 3;
         o.storage_dir = storage;
+        o.storage_base = std::string(MINDSTONE_SOURCE_DIR) + "/examples";
         o.mobile = mobile;
         rt = std::make_unique<Runtime>(o);
         rt->set_clipboard(true);
@@ -44,9 +45,15 @@ struct Game {
     void down(int slot, int x, int y) { rt->touch_event(Runtime::kTouchDown, slot, x, y); step(); }
     void move(int slot, int x, int y) { rt->touch_event(Runtime::kTouchMove, slot, x, y); step(); }
     void up(int slot, int x, int y) { rt->touch_event(Runtime::kTouchUp, slot, x, y); step(); }
-    std::string text(const std::string& name) {
+    std::string text(const std::string& name) {  // of a variable, or of "variable.member"
+        const std::size_t dot = name.find('.');
         Value v;
-        rt->main().get_member(rt->interpreter(), name, v, SourceLoc{});
+        rt->main().get_member(rt->interpreter(), name.substr(0, dot), v, SourceLoc{});
+        if (dot != std::string::npos) {
+            if (!v.is_object()) return "null";
+            const Value of = v;
+            of.as_object()->get_member(rt->interpreter(), name.substr(dot + 1), v, SourceLoc{});
+        }
         return rt->interpreter().to_text(v);
     }
     double num(const std::string& name) { return std::stod(text(name)); }
@@ -236,11 +243,14 @@ void test_piano_records_a_minute() {
     Game g("piano", dir.path.string());
     std::string code;
     g.key("space", 1);
-    for (int i = 0; i < 150; ++i) g.key(i % 3 ? "s" : "i", 9 + i % 7);
+    for (int i = 0; i < 260; ++i) g.key(i % 3 ? "s" : "i", 9 + i % 7);
+    CHECK_EQ(g.text("gravando"), "true");
     g.rt->key_event("x", true);
-    for (int i = 0; i < 1900; ++i) g.step();
+    g.step(300);
     CHECK_EQ(g.text("gravando"), "false");
-    CHECK(g.shows("Salvar gravação") && g.shows("1:00"));
+    CHECK(g.shows("Salvar gravação"));
+    // The held key sounds for two seconds; the silence after it is left out.
+    CHECK(g.num("musica.length") > 58 && g.num("musica.length") < 60.1);
     g.rt->key_event("x", false);
     g.step();
     g.press("SALVAR");
@@ -331,7 +341,7 @@ void test_piano_manages_songs() {
     Game g("piano", dir.path.string());
     std::string code, name, bytes;
     g.press("MÚSICAS");
-    CHECK(g.shows("Minhas músicas") && g.shows("musica-1.wav") && g.shows("musica-2.wav") && g.shows("sem notas.wav") && g.shows("lead"));
+    CHECK(g.shows("Minhas músicas") && g.shows("musica-1.wav") && g.shows("musica-2.wav") && g.shows("sem notas.wav") && g.shows("0:01  lead"));
     g.press("musica-2.wav");
     CHECK_EQ(g.text("arquivo"), "musica-2.wav");
     g.press("CÓDIGO");

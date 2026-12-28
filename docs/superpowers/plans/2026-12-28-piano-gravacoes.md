@@ -27,9 +27,9 @@
 
 ## Tasks
 
-- [ ] **1. Motor** — `src/audio.cpp`, `src/audio_library.cpp`, `runtime.hpp`, `tests/test_audio.cpp`. `Sound mix_sounds(const std::vector<MixPart>&)`; `Runtime::set_export(bool)`, `bool take_export(std::string& name, std::string& bytes)`. Testes: um som sozinho sai igual; início e duração em pontos; dois lados; pasta com `Files`, `Rename`, `Delete`; nomes ruins; `Export` com e sem quem receba.
-- [ ] **2. PC e web** — `window_runner.cpp`, `web_runner.cpp`, `shell.html`, `tests/web/export.mjs`: o arquivo baixado é igual ao de `Save`.
-- [ ] **3. Android** — `engine_jni.cpp`, `NativeEngine.kt`, `GameScreen.kt`; teste no emulador.
-- [ ] **4. Piano** — `examples/piano.ss`, `tests/test_examples.cpp`.
-- [ ] **5. Manual** nos quatro idiomas, SPEC, versão 0.3.0.
+- [x] **1. Motor** — `src/audio.cpp`, `src/audio_library.cpp`, `runtime.hpp`, `tests/test_audio.cpp`. `Sound mix_sounds(const std::vector<MixPart>&)`; `Runtime::set_export(bool)`, `bool take_export(std::string& name, std::string& bytes)`. Testes: um som sozinho sai igual; início e duração em pontos; dois lados; pasta com `Files`, `Rename`, `Delete`; nomes ruins; `Export` com e sem quem receba.
+- [x] **2. PC e web** — `window_runner.cpp`, `web_runner.cpp`, `shell.html`, `tests/web/export.mjs`: o arquivo baixado é igual ao de `Save`.
+- [x] **3. Android** — `engine_jni.cpp`, `NativeEngine.kt`, `GameScreen.kt`; teste no emulador.
+- [x] **4. Piano** — `examples/piano.ss`, `tests/test_examples.cpp`.
+- [x] **5. Manual** nos quatro idiomas, SPEC, versão 0.3.0.
 - [ ] **6. CI**, APK, e a `main` quando houver o pedido.

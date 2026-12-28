@@ -1,7 +1,12 @@
 package io.github.alerrandrov.mindstone
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
 import android.os.Build
 import android.view.KeyEvent
 import android.view.View
@@ -15,6 +20,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /** Text fields of the ui, with the keyboard on the screen (SPEC 15.13), and copying. */
 @RunWith(AndroidJUnit4::class)
@@ -116,12 +122,58 @@ class GameKeyboardTest : UiTest() {
         play(example("piano"))
         find(By.pkg(pkg).depth(0), "piano")
         Thread.sleep(2000)
-        for (key in listOf(KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_P)) {
+        for (key in listOf(KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_SPACE)) {
             device.pressKeyCode(key)
             Thread.sleep(300)
         }
-        shot("82-piano")
+        shot("82-piano-salvar")
+        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
+        val music = File(store.get("Jogo")!!.saves, "audio/musica-1.wav")
+        waitFor("música salva") { music.length() > 44 }
+        device.pressKeyCode(KeyEvent.KEYCODE_L)
+        Thread.sleep(500)
+        shot("83-piano-musicas")
+        device.pressKeyCode(KeyEvent.KEYCODE_L)
+        Thread.sleep(300)
+        device.pressKeyCode(KeyEvent.KEYCODE_P)
         waitFor("música copiada") { copied().contains("var musica = audio.Notes([\"C4\"") }
         assertTrue(copied(), copied().contains("\"E4\""))
+    }
+
+    /** Runs a game that exports a sound; the system's screen answers at once with [place], or gives up. */
+    private fun export(place: File?) {
+        val filter = IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addDataType("audio/x-wav")
+        }
+        val answer = if (place == null) Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+        else Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(place)))
+        val monitor = instrumentation.addMonitor(filter, answer, true)
+        try {
+            play("?time = 10\n  audio.FromSamples([5, 6, 7], 8000, 8).Export(\"minha música.wav\")\n>`1,1,oi\n")
+            waitFor("tela de salvar") { monitor.hits == 1 }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    private val waiting get() = File(context.cacheDir, "exportar.wav")
+
+    @Test
+    fun aSoundIsExportedWhereTheUserChooses() {
+        val place = File(context.cacheDir, "escolhido.wav").apply { delete() }
+        export(place)
+        waitFor("arquivo exportado") { place.isFile && place.length() > 44 && !waiting.exists() }
+        val bytes = place.readBytes()
+        assertEquals("RIFF", String(bytes, 0, 4, Charsets.US_ASCII))
+        assertEquals(listOf<Byte>(5, 6, 7), bytes.slice(44..46))
+        place.delete()
+    }
+
+    @Test
+    fun givingUpOnExportingLeavesNothingBehind() {
+        export(null)
+        waitFor("nada à espera") { !waiting.exists() }
+        assertTrue("the game closed", frontActivity() is GameActivity)
     }
 }

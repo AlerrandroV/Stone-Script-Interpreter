@@ -386,7 +386,7 @@ O workflow `.github/workflows/android.yml`:
 
 Os APKs de cada execução ficam em **Actions > execução > Artifacts**:
 
-- `mindstone-0.2.0.N.apk`: versão assinada, que atualiza por cima da anterior.
+- `mindstone-0.3.0.N.apk`: versão assinada, que atualiza por cima da anterior.
 - `mindstone-debug-N.apk`: versão de depuração. Ela usa outro ID
   (`…mindstone.debug`), então é instalada ao lado da versão normal, sem
   conflito.

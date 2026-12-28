@@ -673,7 +673,7 @@ Implementada conforme o manual, com estas decisões:
 | `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo, com o nome tirado do caminho do script. [M] No IDE Android, o caminho conta a partir da pasta do projeto: mover ou renomear o projeto não perde os dados. Só guarda números, texto, booleanos e `null`. [D] |
 | `file` | `Read`, `Exists` | Extensão do mindstone: lê arquivos de texto nas pastas do `import` (seção 10). `Read` devolve `null` se o arquivo não existe. O caminho é relativo, com `/`; absolutos, `..`, `\` e `:` são recusados. [D] |
 | global | `Type` | Ver seção 5. |
-| `audio` | `AddSynth`, `available`, `Digits`, `Frequencies`, `FromSamples`, `Load`, `Note`, `NoteHz`, `Notes`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
+| `audio` | `AddSynth`, `available`, `Delete`, `Digits`, `Files`, `Frequencies`, `FromSamples`, `Load`, `Mix`, `Note`, `NoteHz`, `Notes`, `Rename`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 
 ### 14.1 Lua (`lua`) [D]
@@ -817,6 +817,9 @@ musica.loop = true
 | `audio.AddSynth(nome, onda, ataque, queda, sustentacao, soltura)` | cria um timbre: tempos em segundos, sustentação de 0 a 1. O nome de um timbre pronto é erro |
 | `audio.FromSamples(lista, taxa, bits)` | os números são a própria onda: 8 bits de 0 a 255, 16 de -32768 a 32767, 32 de -1 a 1. O que passa da faixa fica no limite dela. Taxa de 1000 a 192000 |
 | `audio.Load(caminho)` | um WAV do projeto: 8, 16, 24 ou 32 bits, inteiro ou ponto flutuante, mono ou estéreo |
+| `audio.Mix(lista)` | um som só, com cada item `[som, início]` ou `[som, início, duração]` na sua hora, em segundos |
+| `audio.Files()` | os nomes dos sons gravados com `Save`, em ordem |
+| `audio.Rename(de, para)`, `audio.Delete(nome)` | mudam o nome de um som gravado e o apagam. `false` se ele não existe, ou se `para` já existe |
 | `audio.volume` | volume geral, de 0 a 1 |
 | `audio.available` | `false` se não há saída de som |
 | `audio.Stop()` | para tudo |
@@ -832,6 +835,7 @@ Um som tem:
 | `Convert(bits[, taxa])` | um som novo, em 8, 16 ou 32 bits |
 | `Samples()` | os números da onda, na faixa de `bits`; em estéreo, esquerda e direita alternadas |
 | `Save(nome)` | grava um WAV na pasta de dados do jogo; `Load` também procura lá. O nome termina em `.wav` e não tem pastas |
+| `Export(nome)` | pede ao sistema que o jogador escolha onde salvar o WAV; `false` se não há essa tela |
 
 - **Timbres:** `chip` (padrão, som de console antigo), `lead` (duas serras
   levemente desafinadas), `bass` (quadrada com uma oitava abaixo), `pluck`
@@ -844,6 +848,15 @@ Um som tem:
 - **Limites:** frequências de 0 a 22050 Hz; até 60 segundos por som gerado e
   16 milhões de pontos por som (64 MB de memória): uns 3 minutos em estéreo
   ou 6 em mono, a 44100 Hz. Os sons gerados têm 16 bits, 44100 Hz e um canal.
+- **`Mix`:** é o que o mixer tocaria, sem o volume geral, com o `volume`, o
+  `pan`, o `pitch` e o `loop` que cada som tem na hora da chamada. Os tempos são
+  arredondados para 2 ms, e um som cortado some nos 2 ms seguintes, sem estalo.
+  Um som em `loop` precisa da duração. Até 180 segundos. Sai em 16 bits, com um
+  canal se os dois lados são iguais.
+- **`Export`:** Android (o seletor de arquivos do sistema, sem permissão
+  nenhuma), janela e web, onde o arquivo é baixado. No terminal, num palco e no
+  `--frames` sem janela, `false`. O script não sabe onde o arquivo foi salvo nem
+  se o jogador desistiu. Um pedido por frame: vale o último.
 - **Mixer:** 44100 Hz, estéreo, 32 sons ao mesmo tempo. Com os 32 ocupados,
   sai o mais antigo que não está em `loop`; se todos estão, o novo não toca.
   No Android, sai na taxa do próprio aparelho, com o menor atraso que ele aceita.
@@ -866,7 +879,7 @@ A saída só abre quando o jogo toca o primeiro som. Sem ela, tudo roda igual,
 mudo, e os sons terminam no tempo certo. `--frames N --audio ARQ` grava num
 WAV o que o jogo tocaria. O exemplo `examples/sons.ss` é uma mesa de efeitos
 e uma música nos seis timbres, e `examples/piano.ss` grava o que se toca nele
-e copia a música como código.
+em WAV, organiza e exporta as gravações e copia a música como código.
 
 ---
 
