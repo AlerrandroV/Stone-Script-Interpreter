@@ -190,6 +190,11 @@ void arrays() {
     CHECK_EQ(run("var a = [1, 2, 3]\nvar r = a.RemoveAt(1)\na.Emplace(0, 9)\n>@a@ @r@ @a.IndexOf(3)@ @a.IndexOf(7)@").joined(),
              std::string("[9, 3] 2 1 -1"));
     CHECK_EQ(run("var a = [\"Cherry\", 2, \"Apple\", 1]\na.Sort()\n>@a@").joined(), std::string("[1, 2, Apple, Cherry]"));
+    CHECK_EQ(run("var a = []\nfor i = 0..100\n  a.Add((i * 37) % 101)\na.Sort()\nvar bad = 0\nfor i = 0..100\n  ?a[i] ! i\n    bad++\n"
+                 ">@bad@ @a.Count()@").joined(), std::string("0 101"));
+    // What has no order between itself keeps its place, after the rest.
+    CHECK_EQ(run("var a = [[3], [1], 5, [2], [0], 4]\na.Sort()\n>@a@").joined(), std::string("[4, 5, [3], [1], [2], [0]]"));
+    CHECK_EQ(run("var a = []\na.Sort()\n>@a.Count()@").joined(), std::string("0"));
     CHECK_EQ(run("var a = [[1, 2], [3, 4]]\na[1][0] = 7\n>@a[1][0]@ @a.Contains(5)@").joined(), std::string("7 false"));
     CHECK_EQ(run("var a = [1]\nvar b = a\nb.Add(2)\na.Clear()\n>@b.Count()@").joined(), std::string("0"));
     // Contains uses exact equality, not '=' contains (SPEC 5.5).

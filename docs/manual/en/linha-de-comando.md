@@ -57,6 +57,21 @@ Builds an executable with the game inside. See
 | `--version-code N` | Android: number of the version |
 | `--version-name TEXT` | Android: version shown to the user |
 
+## mindstone image
+
+Turns a PNG into a script that draws it. See [Images](imagens.md).
+
+```sh
+mindstone image hero.png
+mindstone image walk1.png walk2.png -o walk.ss --width 12
+```
+
+| Option | Does |
+|---|---|
+| `-o FILE` | where to save; without it, the name of the image with `.ss` |
+| `--width N` | width in characters, up to 500; without it, a dot for each pixel |
+| `--colors N` | number of colors, from 2 to 63 |
+
 ## mindstone pkg
 
 Installs [packages](pacotes.md).

@@ -17,6 +17,17 @@ struct Cell {
     bool operator!=(const Cell& o) const { return !(*this == o); }
 };
 
+// The characters of pictures (SPEC 14.4): kBlocks + 8 dots, 2 wide and 4 high,
+// as bits in the order of braille. Private use in Unicode: whoever draws the
+// grid makes squares of them, and in text they are braille.
+constexpr char32_t kBlocks = 0x10F800;
+inline bool is_block(char32_t ch) { return ch >= kBlocks && ch < kBlocks + 256; }
+inline bool block_dot(char32_t ch, int x, int y) {
+    const int bit = y == 3 ? 6 + x : 3 * x + y;
+    return ((ch - kBlocks) >> bit & 1) != 0;
+}
+inline char32_t shown_as_text(char32_t ch) { return !is_block(ch) ? ch : ch == kBlocks ? U' ' : ch - kBlocks + 0x2800; }
+
 // The ASCII grid the script draws on.
 class Screen {
 public:

@@ -147,6 +147,15 @@ abstract class UiTest {
 
     protected fun fill(selector: BySelector, what: String, text: String) = steady { find(selector, what).text = text }
 
+    /** Types a name in the dialog in front. One still opening refuses the text in silence: it is typed again. */
+    protected fun typeName(name: String) {
+        val field = By.clazz(EditText::class.java).focused(true)
+        waitFor("nome $name no campo") {
+            fill(field, "campo de nome", name)
+            device.wait(Until.hasObject(By.copy(field).textStartsWith(name)), 1_000)
+        }
+    }
+
     /** Replaces the visible editor's text. */
     protected fun write(text: String) = fill(By.clazz(EditText::class.java), "editor", text)
 

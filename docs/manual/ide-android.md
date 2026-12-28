@@ -25,6 +25,11 @@ você digita: toque na barra de baixo para ir até o erro.
 **Exportar .zip** guarda o projeto fora do app, e **Importar** aceita esse zip,
 um feito no PC ou um script solto.
 
+**Importar arquivo**, em ☰, traz arquivos do celular. Uma imagem pode virar um
+script que a [desenha com caracteres](imagens.md): escolha o nome e a largura,
+veja a prévia e toque em **Criar**. Para levar o arquivo como ele é, um ícone por
+exemplo, toque em **Só copiar**.
+
 > [!WARNING]
 > Desinstalar o app apaga todos os projetos. Exporte ou publique no GitHub os
 > que quiser guardar.

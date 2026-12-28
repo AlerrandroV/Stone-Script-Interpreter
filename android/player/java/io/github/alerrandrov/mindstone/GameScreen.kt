@@ -2,13 +2,16 @@ package io.github.alerrandrov.mindstone
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Rect
 import android.hardware.input.InputManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -23,7 +26,10 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
+import java.io.File
+import java.io.IOException
 
 /**
  * Runs a script full screen. A game thread steps the interpreter at
@@ -62,7 +68,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
                 if (keyboard?.open == true && shown) keyboard?.leaveField() else finish()
             }
         }
-        handle = open(java.io.File(filesDir, "storage").path)
+        handle = open(File(filesDir, "storage").path)
         if (handle == 0L) {
             finish()
             return
@@ -251,6 +257,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
             val quit = NativeEngine.quitRequested(handle)
             val typing = NativeEngine.typing(handle)
             val copied = NativeEngine.copied(handle)
+            val exported = NativeEngine.exported(handle, exportFile.path)
             runOnUiThread {
                 if (!running) return@runOnUiThread
                 gameView.show(frame, error)
@@ -260,6 +267,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
                     (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                         .setPrimaryClip(ClipData.newPlainText("", copied))
                 }
+                if (exported != null) askWhereToSave(exported)
                 if (quit) finish()
             }
             if (quit) break
@@ -273,6 +281,55 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
             }
         }
     }
+
+    // ------------------------------------------------------------ export
+
+    /** What a script exports waits here: Android may close the game while the user looks for a folder. */
+    private val exportFile get() = File(cacheDir, "exportar.wav")
+
+    @Suppress("DEPRECATION")  // the player has no androidx
+    private fun askWhereToSave(name: String) {
+        if (name.isEmpty()) return exportEnded(false)
+        val ask = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("audio/x-wav")
+            .putExtra(Intent.EXTRA_TITLE, name)
+        try {
+            startActivityForResult(ask, EXPORT)
+        } catch (e: ActivityNotFoundException) {
+            exportEnded(false)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != EXPORT) return
+        val place = data?.data
+        if (resultCode != RESULT_OK || place == null) {
+            exportFile.delete()
+            return
+        }
+        // It may be going to the cloud.
+        Thread {
+            val saved = export(place)
+            runOnUiThread { exportEnded(saved) }
+        }.start()
+    }
+
+    private fun export(place: Uri): Boolean = try {
+        contentResolver.openOutputStream(place, "wt")!!.use { out -> exportFile.inputStream().use { it.copyTo(out) } }
+        exportFile.delete()
+        true
+    } catch (e: IOException) {
+        false
+    } catch (e: RuntimeException) {  // whatever the other app throws
+        false
+    }
+
+    private fun exportEnded(saved: Boolean) =
+        Toast.makeText(this, if (saved) R.string.export_saved else R.string.export_failed, Toast.LENGTH_LONG).show()
 
     /** SPEC 15.1: config.orientation picks the screen orientation. */
     private fun applyOrientation(wantsVertical: Boolean) {
@@ -302,5 +359,6 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
 
     private companion object {
         const val TAG = "mindstone"
+        const val EXPORT = 1
     }
 }

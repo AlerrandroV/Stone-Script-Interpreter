@@ -37,6 +37,7 @@ browser.
 ## Making games
 
 - [Drawing and colors](desenho.md)
+- [Images](imagens.md)
 - [Keyboard and gamepad](teclado.md)
 - [Mouse and touch](mouse-e-toque.md)
 - [Interface components](interface.md)

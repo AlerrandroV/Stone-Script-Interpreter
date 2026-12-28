@@ -1,25 +1,37 @@
 // Games of examples/ played with fingers, as on a phone.
+#include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <vector>
 
 #include "check.hpp"
 #include "stone/runtime.hpp"
 
 using namespace stone;
+namespace fs = std::filesystem;
 
 namespace {
+
+struct TempDir {
+    const fs::path path = make_temp_dir("mindstone-examples");
+    ~TempDir() { fs::remove_all(path); }
+};
 
 struct Game {
     std::unique_ptr<Runtime> rt;
 
-    explicit Game(const std::string& name) {
+    explicit Game(const std::string& name, const std::string& storage = "", bool mobile = false) {
         const std::string path = std::string(MINDSTONE_SOURCE_DIR) + "/examples/" + name + ".ss";
         std::ifstream in(path, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)), {});
         Runtime::Options o;
         o.seed = 3;
+        o.storage_dir = storage;
+        o.storage_base = std::string(MINDSTONE_SOURCE_DIR) + "/examples";
+        o.mobile = mobile;
         rt = std::make_unique<Runtime>(o);
         rt->set_clipboard(true);
         Diagnostics d(name);
@@ -33,12 +45,43 @@ struct Game {
     void down(int slot, int x, int y) { rt->touch_event(Runtime::kTouchDown, slot, x, y); step(); }
     void move(int slot, int x, int y) { rt->touch_event(Runtime::kTouchMove, slot, x, y); step(); }
     void up(int slot, int x, int y) { rt->touch_event(Runtime::kTouchUp, slot, x, y); step(); }
-    std::string text(const std::string& name) {
+    std::string text(const std::string& name) {  // of a variable, or of "variable.member"
+        const std::size_t dot = name.find('.');
         Value v;
-        rt->main().get_member(rt->interpreter(), name, v, SourceLoc{});
+        rt->main().get_member(rt->interpreter(), name.substr(0, dot), v, SourceLoc{});
+        if (dot != std::string::npos) {
+            if (!v.is_object()) return "null";
+            const Value of = v;
+            of.as_object()->get_member(rt->interpreter(), name.substr(dot + 1), v, SourceLoc{});
+        }
         return rt->interpreter().to_text(v);
     }
     double num(const std::string& name) { return std::stod(text(name)); }
+    void tap(int x, int y) { down(0, x, y); up(0, x, y); step(); }
+    // Touches the first place of the screen that says so.
+    void press(const std::string& label) {
+        step();
+        const std::u32string want = utf8_decode(label);
+        const Screen& s = rt->screen();
+        for (int y = 0; y < s.height(); ++y) {
+            for (int x = 0; x + static_cast<int>(want.size()) <= s.width(); ++x) {
+                std::size_t n = 0;
+                while (n < want.size() && s.at(x + static_cast<int>(n), y).ch == want[n]) ++n;
+                if (n == want.size()) return tap(x, y);
+            }
+        }
+        CHECK_EQ("nothing says " + label, s.text());
+    }
+    bool shows(const std::string& what) {
+        step();
+        const bool found = rt->screen().text().find(what) != std::string::npos;
+        if (!found) std::cerr << "no " << what << " in\n" << rt->screen().text() << "\n";
+        return found;
+    }
+    void type(const std::string& s) {
+        rt->text_event(s);
+        step();
+    }
     void key(const std::string& name, int frames) {  // held for that long
         rt->key_event(name, true);
         step(frames);
@@ -111,9 +154,27 @@ std::string ran(const std::string& source, const std::string& name) {
     return rt.interpreter().to_text(v);
 }
 
+// Records the notes of one key each, of `frames`, up to the question of the name.
+void record(Game& g, const std::vector<std::string>& keys, int frames = 23) {
+    g.key("space", 1);
+    CHECK_EQ(g.text("gravando"), "true");
+    for (const std::string& k : keys) g.key(k, frames);
+    g.key("space", 1);
+    CHECK_EQ(g.text("gravando"), "false");
+}
+
+// The name in the field, all of it.
+void rename_to(Game& g, const std::string& name) {
+    if (g.text("campo.focused") != "true") g.tap(g.rt->screen().width() / 2, 4);
+    g.key("end", 1);
+    for (int i = 0; i < 45; ++i) g.key("backspace", 1);
+    if (!name.empty()) g.type(name);
+}
+
 // A tap shorter than a frame is a note all the same.
 void test_piano_hears_quick_taps() {
-    Game g("piano");
+    const TempDir dir;
+    Game g("piano", dir.path.string());
     std::string code;
     g.key("space", 1);
     g.rt->key_event("z", true);
@@ -123,13 +184,15 @@ void test_piano_hears_quick_taps() {
     g.rt->touch_event(Runtime::kTouchUp, 0, 11, 20);
     g.step(19);
     g.key("space", 1);
+    g.press("SALVAR");
     g.key("p", 1);
     CHECK(g.rt->take_copied(code));
     CHECK(code.find("[\"C4\", 0, 0, \"E4\"]") != std::string::npos);
 }
 
 void test_piano_records_and_copies_code() {
-    Game g("piano");
+    const TempDir dir;
+    Game g("piano", dir.path.string());
     std::string code;
     g.key("p", 1);  // nothing yet
     CHECK(!g.rt->take_copied(code));
@@ -146,42 +209,198 @@ void test_piano_records_and_copies_code() {
     g.rt->touch_event(Runtime::kTouchUp, 1, 19, 20);
     g.step();
     g.key("space", 1);
+    CHECK(g.shows("Salvar gravação") && g.shows("musica-1"));
+    g.key("enter", 1);
+    CHECK_EQ(g.text("arquivo"), "musica-1.wav");
+    CHECK_EQ(g.text("ouvindo"), "-1");  // the Enter that saved does not play it too
     g.key("p", 1);
     CHECK(g.rt->take_copied(code));
     CHECK_EQ(code, "// Feita no Piano do mindstone\nvar musica = audio.Notes([\"C4\", \"-\", 0, [\"E4\", \"G4\"]], 0.2, \"chip\")\n"
                    "?loc.begin\n  musica.Play()\n");
-
-    // What is copied runs, and is what the piano plays.
     CHECK_EQ(ran(code + "var pontos = musica.Samples()\n", "pontos"),
              ran("var pontos = audio.Notes([\"C4\", \"-\", 0, [\"E4\", \"G4\"]], 0.2).Samples()\n", "pontos"));
+
+    // OUVIR plays the recording as it was played, lighting its keys.
     g.key("enter", 1);
     CHECK(g.num("ouvindo") > 0);
-    g.step(70);
+    CHECK(g.text("acesas").find("true") != std::string::npos);
+    g.step(26);
+    CHECK(g.text("acesas").find("true") == std::string::npos);  // the rest
+    g.step(60);
     CHECK_EQ(g.text("ouvindo"), "-1");
 
-    // Another timbre and rhythm change the code, not the recording.
+    // The rhythm changes the code. The timbre is for the next recording.
+    g.key("down", 1);
     g.key("up", 1);
     g.key("p", 1);
-    CHECK(g.rt->take_copied(code) && code.find("0.2, \"lead\")") != std::string::npos);
-    g.key("down", 1);  // 0.15 s
-    g.key("p", 1);
-    CHECK(g.rt->take_copied(code) && code.find("\"C4\"") != std::string::npos);
+    CHECK(g.rt->take_copied(code) && code.find("0.15, \"chip\")") != std::string::npos);
+}
 
-    // A long recording breaks its line and stops by itself after a minute.
+// A long recording breaks its line of code and stops by itself after a minute,
+// even with a key held.
+void test_piano_records_a_minute() {
+    const TempDir dir;
+    Game g("piano", dir.path.string());
+    std::string code;
     g.key("space", 1);
-    for (int i = 0; i < 150; ++i) g.key(i % 3 ? "s" : "i", 9 + i % 7);
-    for (int i = 0; i < 1900; ++i) g.step();
+    for (int i = 0; i < 260; ++i) g.key(i % 3 ? "s" : "i", 9 + i % 7);
+    CHECK_EQ(g.text("gravando"), "true");
+    g.rt->key_event("x", true);
+    g.step(300);
     CHECK_EQ(g.text("gravando"), "false");
+    CHECK(g.shows("Salvar gravação"));
+    // The held key sounds for two seconds; the silence after it is left out.
+    CHECK(g.num("musica.length") > 58 && g.num("musica.length") < 60.1);
+    g.rt->key_event("x", false);
+    g.step();
+    g.press("SALVAR");
     g.key("p", 1);
     CHECK(g.rt->take_copied(code));
     CHECK(code.find("\n^ ") != std::string::npos && code.find("C#4") != std::string::npos && code.find("C6") != std::string::npos);
     CHECK(std::stod(ran(code + "var tamanho = musica.length\n", "tamanho")) <= 60);
-    g.key("enter", 1);
-    g.step(60);
+}
 
-    g.key("l", 1);
+// Naming: typing plays nothing, a bad name is refused, and an old one is
+// only replaced when asked twice.
+void test_piano_asks_the_name() {
+    const TempDir dir;
+    Game g("piano", dir.path.string());
+    const auto files = [&] {
+        std::string all;
+        if (!fs::exists(dir.path / "audio")) return all;
+        std::vector<std::string> names;
+        for (const auto& f : fs::directory_iterator(dir.path / "audio")) names.push_back(f.path().filename().u8string());
+        std::sort(names.begin(), names.end());
+        for (const std::string& n : names) all += n + ";";
+        return all;
+    };
+    const auto content = [&] {
+        std::ifstream in(dir.path / "audio" / fs::u8path("Canção do João.wav"), std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), {});
+    };
+    g.key("space", 1);  // nothing played: nothing to save
+    g.key("space", 1);
+    CHECK_EQ(g.text("janela"), "null");
+
+    record(g, {"z", "c"});
+    rename_to(g, "");
+    g.rt->key_event("z", true);
+    g.type("z");
+    CHECK(g.text("agora").find("true") == std::string::npos);
+    g.rt->key_event("z", false);
+    g.step();
+    for (const std::string bad : {"", "   ", ".x", "a/b", "a\\b", "a:b", ".wav"}) {
+        rename_to(g, bad);
+        g.press("SALVAR");
+        CHECK(g.shows("Escreva um nome"));
+        CHECK_EQ(files(), "");
+    }
+    rename_to(g, " Canção do João.WAV ");
+    g.press("SALVAR");
+    CHECK_EQ(files(), "Canção do João.wav;");
+    CHECK(g.shows("Salva em MÚSICAS"));
+
+    record(g, {"q"});
+    rename_to(g, "Canção do João");
+    g.press("SALVAR");
+    CHECK(g.shows("já existe"));
+    const std::string before = content();
+    rename_to(g, "outra");  // another name forgets the question
+    rename_to(g, "Canção do João");
+    g.press("SALVAR");
+    CHECK(content() == before);
+    g.press("SALVAR");
+    CHECK(content() != before);
+
+    record(g, {"z"});
+    g.press("DESCARTAR");
+    CHECK(g.text("janela") != "null");
+    g.press("DESCARTAR");
+    CHECK_EQ(g.text("janela"), "null");
+    CHECK_EQ(files(), "Canção do João.wav;");
     g.key("p", 1);
+    std::string code;
     CHECK(!g.rt->take_copied(code));
+}
+
+// The songs survive leaving, and the manager plays, renames, copies, exports
+// and deletes them.
+void test_piano_manages_songs() {
+    const TempDir dir;
+    const fs::path songs = dir.path / "audio";
+    {
+        Game g("piano", dir.path.string());
+        record(g, {"z", "c"});
+        g.press("SALVAR");
+        g.key("up", 1);  // lead
+        record(g, {"q"});
+        CHECK(g.shows("musica-2"));
+        g.press("SALVAR");
+    }
+    fs::copy_file(songs / "musica-1.wav", songs / "sem notas.wav");
+    Game g("piano", dir.path.string());
+    std::string code, name, bytes;
+    g.press("MÚSICAS");
+    CHECK(g.shows("Minhas músicas") && g.shows("musica-1.wav") && g.shows("musica-2.wav") && g.shows("sem notas.wav") && g.shows("0:01  lead"));
+    g.press("musica-2.wav");
+    CHECK_EQ(g.text("arquivo"), "musica-2.wav");
+    g.press("CÓDIGO");
+    CHECK(g.rt->take_copied(code) && code.find("\"C5\"") != std::string::npos && code.find("\"lead\"") != std::string::npos);
+    g.press("OUVIR");
+    CHECK(g.num("ouvindo") > 0);
+    g.press("EXPORTAR");  // no host here to choose where
+    CHECK(g.shows("Aqui não há"));
+    g.rt->set_export(true);
+    g.press("EXPORTAR");
+    CHECK(g.rt->take_export(name, bytes));
+    CHECK_EQ(name, "musica-2.wav");
+    std::ifstream saved(songs / "musica-2.wav", std::ios::binary);
+    CHECK(bytes == std::string((std::istreambuf_iterator<char>(saved)), {}));
+    saved.close();
+
+    g.press("RENOMEAR");
+    CHECK(g.shows("Mudar o nome"));
+    rename_to(g, "musica-1");
+    g.press("SALVAR");
+    CHECK(g.shows("Já existe"));
+    rename_to(g, "tema");
+    g.press("SALVAR");
+    CHECK(g.shows("Minhas músicas") && g.shows("tema.wav"));
+    CHECK(fs::exists(songs / "tema.wav") && !fs::exists(songs / "musica-2.wav"));
+    g.press("CÓDIGO");
+    CHECK(g.rt->take_copied(code) && code.find("\"C5\"") != std::string::npos);
+
+    // A WAV that came without its notes plays, but has no code.
+    g.press("sem notas.wav");
+    g.press("CÓDIGO");
+    CHECK(!g.rt->take_copied(code) && g.shows("não tem as notas"));
+    g.press("OUVIR");
+    CHECK(g.num("ouvindo") > 0);
+
+    g.press("APAGAR");
+    CHECK(fs::exists(songs / "sem notas.wav") && g.shows("Toque de novo"));
+    g.press("musica-1.wav");  // another song forgets the question
+    g.press("APAGAR");
+    CHECK(fs::exists(songs / "musica-1.wav"));
+    g.press("APAGAR");
+    CHECK(!fs::exists(songs / "musica-1.wav") && fs::exists(songs / "sem notas.wav") && fs::exists(songs / "tema.wav"));
+    for (int i = 0; i < 4; ++i) g.press("APAGAR");
+    CHECK(g.shows("Nenhuma música") && fs::is_empty(songs));
+    g.press("X");
+    CHECK_EQ(g.text("janela"), "null");
+    g.key("z", 3);
+    CHECK(g.shows("GRAVAR"));
+}
+
+// The keyboard of a phone covers half of the game: it waits for a tap.
+void test_piano_on_a_phone() {
+    const TempDir dir;
+    Game g("piano", dir.path.string(), true);
+    record(g, {"z"});
+    CHECK_EQ(g.text("campo.focused"), "false");
+    Game pc("piano", dir.path.string());
+    record(pc, {"z"});
+    CHECK_EQ(pc.text("campo.focused"), "true");
 }
 
 // Sliding a finger plays the keys it passes, and letting go stops the note.
@@ -215,6 +434,10 @@ void test_piano_slides() {
 int main() {
     test_piano_hears_quick_taps();
     test_piano_records_and_copies_code();
+    test_piano_records_a_minute();
+    test_piano_asks_the_name();
+    test_piano_manages_songs();
+    test_piano_on_a_phone();
     test_piano_slides();
     test_cripta_aims_with_the_fire_button();
     if (g_failures == 0) std::cout << "examples: all tests passed\n";

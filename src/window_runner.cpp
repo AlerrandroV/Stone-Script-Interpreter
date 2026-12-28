@@ -273,7 +273,8 @@ bool Window::open(std::string& error, bool hidden) {
 
 // Every glyph drawn white on transparent, 64 per row; each draw tints it.
 void Window::make_atlas() {
-    const int rows = (kFontGlyphs + 1 + kAtlasCols - 1) / kAtlasCols;  // + the "missing" box
+    // + the "missing" box and the characters of pictures
+    const int rows = (kFontGlyphs + 1 + 256 + kAtlasCols - 1) / kAtlasCols;
     const int w = kAtlasCols * kCellW, h = rows * kCellH;
     std::vector<Uint32> px(static_cast<std::size_t>(w) * h, 0);
     auto plot = [&](int g, int x, int y) {
@@ -291,6 +292,14 @@ void Window::make_atlas() {
     for (int y = 3; y < 13; ++y) {
         for (int x = 1; x < 7; ++x) {
             if (y == 3 || y == 12 || x == 1 || x == 6) plot(kFontGlyphs, x, y);
+        }
+    }
+    // The dots of pictures are squares that fill the character.
+    for (int b = 0; b < 256; ++b) {
+        for (int y = 0; y < kCellH; ++y) {
+            for (int x = 0; x < kCellW; ++x) {
+                if (block_dot(kBlocks + static_cast<char32_t>(b), x / 4, y / 4)) plot(kFontGlyphs + 1 + b, x, y);
+            }
         }
     }
     atlas_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -355,7 +364,7 @@ void Window::draw() {
 
     auto glyph = [&](int col, int row, char32_t ch, Rgb fg) {
         if (ch == U' ' || ch < 0x20) return;
-        int g = glyph_index(ch);
+        int g = is_block(ch) ? kFontGlyphs + 1 + static_cast<int>(ch - kBlocks) : glyph_index(ch);
         if (g < 0) g = kFontGlyphs;
         const SDL_FRect src{static_cast<float>((g % kAtlasCols) * kCellW), static_cast<float>((g / kAtlasCols) * kCellH),
                             kCellW, kCellH};
@@ -651,6 +660,20 @@ bool Window::save_bmp(const std::string& path) {
     return ok;
 }
 
+// The system's window to choose where a file goes (sound.Export). The answer
+// comes later, maybe in another thread.
+void save_file_as(SDL_Window* window, const std::string& name, std::string bytes) {
+    const SDL_DialogFileCallback done = [](void* data, const char* const* files, int) {
+        const std::unique_ptr<std::string> bytes(static_cast<std::string*>(data));
+        if (files && (!files[0] || !files[0][0])) return;  // the user gave up
+        if (!files || !SDL_SaveFile(files[0], bytes->data(), bytes->size())) {
+            std::cerr << "mindstone: não foi possível salvar o arquivo: " << SDL_GetError() << "\n";
+        }
+    };
+    static const SDL_DialogFileFilter kinds[] = {{"WAV", "wav"}};  // read after this returns
+    SDL_ShowSaveFileDialog(done, new std::string(std::move(bytes)), window, kinds, 1, name.c_str());
+}
+
 int Window::run(const WindowOptions& opts) {
     rt_.keys().set_precise(true);  // every key, button and finger reports its release
     using clock = std::chrono::steady_clock;
@@ -675,6 +698,7 @@ int Window::run(const WindowOptions& opts) {
         rt_.step();
         audio.update();
         if (std::string copied; rt_.take_copied(copied)) SDL_SetClipboardText(copied.c_str());
+        if (std::string name, bytes; rt_.take_export(name, bytes)) save_file_as(window_, name, std::move(bytes));
 
         const RuntimeConfig& cfg = rt_.config();
         if (!cfg.title.empty() && cfg.title != title_) {
@@ -714,6 +738,7 @@ bool window_runtime_built() {
 
 int run_in_window(Runtime& rt, const WindowOptions& opts, std::string& error) {
     rt.set_clipboard(true);
+    rt.set_export(true);
     int result;
     {
         Window w(rt);

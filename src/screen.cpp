@@ -50,7 +50,7 @@ std::string Screen::text() const {
     std::vector<std::string> rows;
     for (int y = 0; y < h_; ++y) {
         std::string row;
-        for (int x = 0; x < w_; ++x) utf8_append(row, at(x, y).ch);
+        for (int x = 0; x < w_; ++x) utf8_append(row, shown_as_text(at(x, y).ch));
         while (!row.empty() && row.back() == ' ') row.pop_back();
         rows.push_back(row);
     }

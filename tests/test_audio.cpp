@@ -550,6 +550,109 @@ void save_folders() {
 #endif
 }
 
+// audio.Mix: what the mixer would play, as one sound.
+void mixing() {
+    const auto part = [](std::shared_ptr<const Sound> s, double start, double seconds = -1, Mixer::Settings how = {}) {
+        return MixPart{std::move(s), how, start, seconds};
+    };
+    const auto at = [](const Sound& s, double seconds, int side = 0) {
+        return static_cast<double>(s.data.at(static_cast<std::size_t>(seconds * s.rate) * static_cast<std::size_t>(s.channels) + static_cast<std::size_t>(side)));
+    };
+    const Sound tone = make_frequencies(Wave::Sine, {440}, 0.5);
+    const Sound alone = mix_sounds({part(std::make_shared<Sound>(tone), 0)});
+    CHECK_EQ(alone.channels, 1);
+    CHECK_EQ(alone.rate, 44100);
+    CHECK_EQ(alone.bits, 16);
+    CHECK(alone.frames() >= tone.frames() && alone.frames() < tone.frames() + 200);
+    double worst = 0;
+    for (std::size_t i = 0; i < tone.frames(); ++i) worst = std::max(worst, static_cast<double>(std::fabs(alone.data[i] - tone.data[i])));
+    CHECK(worst < 0.0002);
+
+    // In any order; a length cuts it, and one that is too long does not.
+    const auto low = flat(0.25f, 44100), high = flat(0.5f, 44100);
+    const Sound two = mix_sounds({part(high, 1.5, 0.25), part(low, 0.5, 9)});
+    CHECK_EQ(two.channels, 1);
+    CHECK_EQ(at(two, 0.4), 0);
+    CHECK(std::fabs(at(two, 1.0) - 0.25) < 0.001);
+    CHECK(std::fabs(at(two, 1.6) - 0.5) < 0.001);
+    CHECK(two.seconds() > 1.74 && two.seconds() < 1.77);
+    CHECK(std::fabs(at(mix_sounds({part(high, 0), part(low, 0.5)}), 0.7) - 0.75) < 0.001);
+
+    // Volume, side and speed are the sound's; a loop lasts as long as asked.
+    Mixer::Settings how;
+    how.volume = 0.5f;
+    how.pan = -1;
+    how.loop = true;
+    const Sound left = mix_sounds({part(high, 0, 3, how)});
+    CHECK_EQ(left.channels, 2);
+    CHECK(std::fabs(at(left, 2.5, 0) - 0.25) < 0.001);
+    CHECK_EQ(at(left, 2.5, 1), 0);
+    CHECK(left.seconds() > 2.99 && left.seconds() < 3.02);
+
+    Game g;
+    const std::string s = "var s = audio.Tone(\"saw\", 200, 0.5)\n";
+    CHECK_EQ(g.run(s + "var v = math.RoundToInt(audio.Mix([[s, 0], [s, 1, 0.25]]).length * 100)\n>`0,0,@v@"), "");
+    CHECK(g.rt->screen().text().find("125") != std::string::npos);
+    CHECK_EQ(g.run("var s = audio.Tone(\"saw\", 200, 0.5)\nvar m = lua.Eval(\"stone.audio.Mix({{stone.s, 0}}).length\")\n"), "");
+    for (const std::string bad : {"[]", "[s]", "[[s]]", "[[s, 0, 1, 2]]", "[[1, 0]]", "[[audio, 0]]", "[[s, -1]]", "[[s, 0, -1]]", "[[s, 200]]", "[[s, 0], [s, 179.9]]", "[[s, \"a\"]]"}) {
+        const std::string error = g.run(s + "audio.Mix(" + bad + ")");
+        if (error.find("audio.Mix") == std::string::npos) CHECK_EQ(bad, "refused, but got: " + error);
+    }
+    CHECK(g.run(s + "s.loop = true\naudio.Mix([[s, 0]])").find("loop") != std::string::npos);
+    CHECK_EQ(g.run(s + "s.loop = true\naudio.Mix([[s, 0, 2]])"), "");
+}
+
+// The sounds that a game saved, and taking one out of it.
+void saved_sounds() {
+    Game g;
+    const std::string make = "audio.FromSamples([5, 6], 8000, 8).Save(\"";
+    CHECK_EQ(g.show("audio.Files()"), g.show("[]"));
+    CHECK_EQ(g.run(make + "b.wav\")\n" + make + "S\u00e3o Jo\u00e3o.WAV\")\n" + make + "a.wav\")"), "");
+    std::ofstream(g.saves / "audio" / "outro.txt") << "x";
+    fs::create_directories(g.saves / "audio" / "pasta.wav");
+    CHECK_EQ(g.show("audio.Files()"), g.show("[\"S\u00e3o Jo\u00e3o.WAV\", \"a.wav\", \"b.wav\"]"));
+    CHECK_EQ(g.show("audio.Rename(\"a.wav\", \"b.wav\")"), "false");  // never over another
+    CHECK_EQ(g.show("audio.Rename(\"falta.wav\", \"c.wav\")"), "false");
+    CHECK_EQ(g.show("audio.Rename(\"a.wav\", \"a.wav\")"), "false");
+    CHECK_EQ(g.show("audio.Rename(\"a.wav\", \"c.wav\")"), "true");
+    CHECK_EQ(g.show("audio.Load(\"c.wav\").Samples()"), g.show("[5, 6]"));
+    // A script holding the sound does not keep its old name alive.
+    CHECK_EQ(g.run("var x = audio.Load(\"c.wav\")\naudio.Rename(\"c.wav\", \"d.wav\")\naudio.FromSamples([9], 8000, 8).Save(\"c.wav\")\n"
+                   "var v = audio.Load(\"c.wav\").Samples()\n>`0,0,@v@"), "");
+    CHECK_EQ(g.rt->screen().text(), g.show("[9]") + "\n");
+    CHECK_EQ(g.show("audio.Delete(\"d.wav\")"), "true");
+    CHECK_EQ(g.show("audio.Delete(\"d.wav\")"), "false");
+    CHECK_EQ(g.show("audio.Delete(\"pasta.wav\")"), "false");
+    CHECK_EQ(g.show("audio.Files()"), g.show("[\"S\u00e3o Jo\u00e3o.WAV\", \"b.wav\", \"c.wav\"]"));
+    for (const std::string call : {"audio.Delete(\"../b.wav\")", "audio.Rename(\"b.wav\", \"x/y.wav\")", "audio.Rename(\"../b.wav\", \"y.wav\")", "audio.Rename(\"b.wav\", \"y.ss\")"}) {
+        CHECK(g.refuses(call, "plain name"));
+    }
+    CHECK_EQ(g.run("var n = audio.Files().Count()\n?audio.Delete(\"b.wav\")\n  n = 9\n>`0,0,@n@", 1, false), "");  // no folder
+    CHECK_EQ(g.rt->screen().text(), "0\n");
+
+    // The host opens its own screen to choose where the file goes.
+    const std::string give = "var ok = audio.FromSamples([5, 6], 8000, 8).Export(\"m\u00fasica.wav\")\n>`0,0,@ok@";
+    std::string name, bytes;
+    CHECK_EQ(g.run(give), "");
+    CHECK_EQ(g.rt->screen().text(), "false\n");
+    CHECK(!g.rt->take_export(name, bytes));
+    g.rt->set_export(true);
+    g.rt->step();
+    CHECK_EQ(g.rt->screen().text(), "false\n");  // a var keeps its first value
+    Runtime::Options o;
+    Runtime rt(o);
+    rt.set_export(true);
+    Diagnostics d("x");
+    CHECK(rt.load_text("x.ss", give, d));
+    rt.step();
+    CHECK_EQ(rt.screen().text(), "true\n");
+    CHECK(rt.take_export(name, bytes));
+    CHECK_EQ(name, "m\u00fasica.wav");
+    CHECK(bytes == write_wav(from_samples({5, 6}, 8000, 8)));
+    CHECK(!rt.take_export(name, bytes));
+    CHECK(g.run("audio.Tone(\"saw\", 200, 0.1).Export(\"a/b.wav\")").find("sound.Export expects a plain name") != std::string::npos);
+}
+
 void too_long() {
     std::string wav = write_wav(from_samples({1, 2}, 8000, 8));
     const std::uint32_t size = static_cast<std::uint32_t>(Sound::kMaxSamples) + 1;
@@ -576,6 +679,8 @@ int main() {
     library();
     files();
     save_folders();
+    mixing();
+    saved_sounds();
     too_long();
     return finish("audio");
 }

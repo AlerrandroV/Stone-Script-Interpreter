@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(mindstone VERSION 0.2.0 LANGUAGES CXX)
+project(mindstone VERSION 0.3.0 LANGUAGES CXX)
 
 # A new number here, on main, publishes a Release (.github/workflows/release.yml).
 # The Android app reads it from this file; these two carry their own copy.
@@ -63,6 +63,7 @@ add_library(stone_core STATIC
   src/color.cpp
   src/crypto.cpp
   src/diagnostic.cpp
+  src/image.cpp
   src/interpreter.cpp
   src/lexer.cpp
   src/lua_bridge.cpp
@@ -97,7 +98,7 @@ if(NOT MSVC)
 endif()
 # Four copies go in each APK: what does not run every frame is made small.
 if(ANDROID)
-  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
+  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/image.cpp src/image_convert.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
@@ -127,6 +128,7 @@ endif()
 add_library(stone_build STATIC
   src/apk.cpp
   src/bundle.cpp
+  src/image_convert.cpp
 )
 target_link_libraries(stone_build PUBLIC stone_core)
 target_compile_options(stone_build PRIVATE ${MINDSTONE_WARNINGS})
@@ -300,8 +302,19 @@ foreach(t markdown docs examples)
   target_link_libraries(test_${t} PRIVATE stone_core)
   target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
   target_compile_definitions(test_${t} PRIVATE MINDSTONE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  if(MSVC)  # file names in UTF-8, as in mindstone.exe
+    target_sources(test_${t} PRIVATE windows/mindstone.manifest)
+  endif()
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
+add_executable(test_image tests/test_image.cpp)
+target_link_libraries(test_image PRIVATE stone_build)
+target_compile_options(test_image PRIVATE ${MINDSTONE_WARNINGS})
+target_compile_definitions(test_image PRIVATE MINDSTONE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME image COMMAND test_image)
+add_test(NAME image_command
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/image
+                 -DWORK=${CMAKE_BINARY_DIR}/image_command -P ${CMAKE_SOURCE_DIR}/tests/image/comando.cmake)
 # The site, on a wide screen and on a phone, and its animations.
 foreach(l pt en es ru)
   add_test(NAME site_wide_${l} COMMAND test_docs 160 ${l})
@@ -399,6 +412,18 @@ if(MINDSTONE_WINDOW)
            COMMAND mindstone --window --no-storage --seed 3 --frames 30 --screenshot ${CMAKE_BINARY_DIR}/window_cripta.bmp
                    ${CMAKE_SOURCE_DIR}/examples/cripta.ss)
   set_tests_properties(window_cripta PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_shot)
+  add_test(NAME window_image
+           COMMAND mindstone --window --no-storage --frames 3 --screenshot ${CMAKE_BINARY_DIR}/window_image.bmp
+                   ${CMAKE_SOURCE_DIR}/tests/image/quadrados.ss)
+  set_tests_properties(window_image PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_image)
+  add_test(NAME window_image_dots COMMAND test_image --screenshot ${CMAKE_BINARY_DIR}/window_image.bmp)
+  set_tests_properties(window_image_dots PROPERTIES FIXTURES_REQUIRED window_image)
   add_test(NAME window_screenshot COMMAND ${CMAKE_COMMAND} -E sha256sum ${CMAKE_BINARY_DIR}/window_cripta.bmp)
   set_tests_properties(window_screenshot PROPERTIES FIXTURES_REQUIRED window_shot)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")  # where the dialog is a program, and so can be another
+    add_test(NAME window_export
+             COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/audio
+                     -DWORK=${CMAKE_BINARY_DIR}/window_export -P ${CMAKE_SOURCE_DIR}/tests/audio/export.cmake)
+    set_tests_properties(window_export PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0;SDL_FILE_DIALOG_DRIVER=zenity")
+  endif()
 endif()

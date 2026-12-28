@@ -22,6 +22,7 @@ std::size_t find_eocd(const std::string& z);
 bool read_zip(const std::string& z, std::vector<ZipEntry>& out, std::string& error);
 // DEFLATE (RFC 1951) data to `size` bytes whose CRC-32 must be `crc`.
 bool inflate(const std::string& in, std::uint32_t size, std::uint32_t crc, std::string& out);
+bool inflate(const std::string& in, std::uint32_t size, std::string& out);  // the same, unchecked
 // The entry's content, uncompressed and checked.
 bool extract(const ZipEntry& e, std::string& out, std::string& error);
 

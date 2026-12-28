@@ -8,6 +8,7 @@
 
 #include "jni_engine.hpp"
 #include "stone/bundle.hpp"
+#include "stone/image_convert.hpp"
 #include "stone/lua_bridge.hpp"
 #include "stone/packages.hpp"
 #include "stone/parser.hpp"
@@ -152,6 +153,49 @@ JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeTools_
     const std::string parts[3] = {std::to_string(code), err.str(), problems};
     for (int i = 0; i < 3; ++i) env->SetObjectArrayElement(all, i, to_jstring(env, parts[i]));
     return all;
+}
+
+// `mindstone image`, from pixels that Android read. Returns {script, error}.
+JNIEXPORT jobjectArray JNICALL Java_io_github_alerrandrov_mindstone_NativeTools_convertImages(
+    JNIEnv* env, jclass, jobjectArray frames, jint width, jint height, jstring name, jint chars) {
+    std::string script, error;
+    try {
+        std::vector<stone::Pixels> all(static_cast<std::size_t>(env->GetArrayLength(frames)));
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            auto pixels = static_cast<jintArray>(env->GetObjectArrayElement(frames, static_cast<jsize>(i)));
+            const jsize n = env->GetArrayLength(pixels);
+            if (n != width * height) return nullptr;
+            all[i].w = width;
+            all[i].h = height;
+            all[i].argb.resize(static_cast<std::size_t>(n));
+            env->GetIntArrayRegion(pixels, 0, n, reinterpret_cast<jint*>(all[i].argb.data()));
+            env->DeleteLocalRef(pixels);
+        }
+        stone::ImageOptions o;
+        o.name = to_utf8(env, name);
+        o.width = chars;
+        stone::convert_images(all, o, script, error);
+    } catch (const std::exception& ex) {
+        error = ex.what();
+    }
+    jobjectArray result = env->NewObjectArray(2, env->FindClass("java/lang/String"), nullptr);
+    env->SetObjectArrayElement(result, 0, to_jstring(env, error.empty() ? script : ""));
+    env->SetObjectArrayElement(result, 1, to_jstring(env, error));
+    return result;
+}
+
+// What a script made from a picture shows: {width, height, then a pixel for
+// each dot}, or null if it has no picture.
+JNIEXPORT jintArray JNICALL Java_io_github_alerrandrov_mindstone_NativeTools_previewImage(JNIEnv* env, jclass,
+                                                                                           jstring script) {
+    stone::Pixels p;
+    std::string error;
+    if (!stone::preview_image(to_utf8(env, script), p, error)) return nullptr;
+    const jint size[2] = {p.w, p.h};
+    jintArray out = env->NewIntArray(static_cast<jsize>(2 + p.argb.size()));
+    env->SetIntArrayRegion(out, 0, 2, size);
+    env->SetIntArrayRegion(out, 2, static_cast<jsize>(p.argb.size()), reinterpret_cast<const jint*>(p.argb.data()));
+    return out;
 }
 
 // Syntax check of a Lua module for the editor, in the same format as check().

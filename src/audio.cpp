@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 
 #include "stone/value.hpp"
 
@@ -327,6 +328,11 @@ float Mixer::volume() const {
     return volume_;
 }
 
+bool Mixer::idle() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return voices_.empty();
+}
+
 bool Mixer::used() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return used_;
@@ -379,6 +385,49 @@ void Mixer::mix(std::int16_t* out, std::size_t frames, int rate) {
         out += 2 * n;
         frames -= n;
     }
+}
+
+Sound mix_sounds(const std::vector<MixPart>& parts) {
+    // What starts or stops, soonest first, by pieces of 2 ms, so that all fades
+    // are whole. In one number: the piece, whether it starts (what stops at the
+    // same time gives its place) and the index of the part.
+    std::vector<std::uint64_t> events;
+    const auto add = [&](double seconds, std::uint64_t least, bool start, std::size_t part) {
+        const std::uint64_t piece = std::max<std::uint64_t>(least, (frame_at(seconds) + kRamp / 2) / kRamp);
+        events.push_back(piece << 40 | std::uint64_t{start} << 39 | part);
+        std::push_heap(events.begin(), events.end(), std::greater<>());
+        return piece;
+    };
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        const MixPart& p = parts[i];
+        const std::uint64_t start = add(p.start, 0, true, i);
+        const bool ends_before = !p.settings.loop && p.sound->seconds() <= p.seconds * static_cast<double>(p.settings.pitch);
+        if (p.seconds >= 0 && !ends_before) add(p.start + p.seconds, start + 1, false, i);
+    }
+    Mixer mixer;
+    std::vector<std::int16_t> out;
+    const std::size_t most = Sound::kMaxSamples / (2 * kRamp);
+    for (std::size_t piece = 0; piece < most; ++piece) {
+        while (!events.empty() && events.front() >> 40 <= piece) {
+            const std::uint64_t e = events.front();
+            std::pop_heap(events.begin(), events.end(), std::greater<>());
+            events.pop_back();
+            const std::size_t part = e & 0xffffffff;
+            if (e >> 39 & 1) mixer.play(static_cast<int>(part), parts[part].sound, parts[part].settings);
+            else mixer.stop(static_cast<int>(part));
+        }
+        if (events.empty() && mixer.idle()) break;
+        out.resize(out.size() + 2 * kRamp);
+        mixer.mix(&out[out.size() - 2 * kRamp], kRamp);
+    }
+    bool same = true;
+    for (std::size_t i = 0; same && i < out.size(); i += 2) same = out[i] == out[i + 1];
+    Sound s;
+    s.channels = same ? 1 : 2;
+    const std::size_t step = same ? 2 : 1;
+    s.data.reserve(out.size() / step);
+    for (std::size_t i = 0; i < out.size(); i += step) s.data.push_back(static_cast<float>(out[i]) / 32768);
+    return s;
 }
 
 } // namespace stone

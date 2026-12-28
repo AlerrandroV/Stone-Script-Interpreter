@@ -98,14 +98,29 @@ bool ArrayObject::call_method(Interpreter& in, const std::string& name, std::vec
         items.erase(items.begin() + i);
     } else if (name == "Sort") {
         need_args(in, args, 0, "Sort", loc);
-        std::stable_sort(items.begin(), items.end(), [&](const Value& a, const Value& b) {
+        const auto less = [](const Value& a, const Value& b) {
             int ra = sort_rank(a), rb = sort_rank(b);
             if (ra != rb) return ra < rb;
             if (a.is_number()) return a.as_double() < b.as_double();
             if (a.is_string()) return a.as_string() < b.as_string();
             if (a.is_bool()) return !a.as_bool() && b.as_bool();
             return false;
-        });
+        };
+        // Merges runs of 1, 2, 4... items, equal ones in their order: a tenth
+        // of the code of std::stable_sort, which every game would carry.
+        const std::size_t n = items.size();
+        std::vector<Value> from(n);
+        for (std::size_t run = 1; run < n; run *= 2) {
+            from.swap(items);
+            for (std::size_t to = 0; to < n;) {
+                std::size_t a = to, b = std::min(n, to + run);
+                const std::size_t a_end = b, b_end = std::min(n, b + run);
+                while (to < b_end) {
+                    const bool second = a == a_end || (b < b_end && less(from[b], from[a]));
+                    items[to++] = std::move(from[second ? b++ : a++]);
+                }
+            }
+        }
     } else {
         return false;
     }

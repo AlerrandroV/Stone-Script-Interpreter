@@ -59,6 +59,7 @@ struct LoadedSound {
 };
 
 struct Library {
+    Runtime* rt = nullptr;  // owns the interpreter, and so this
     std::shared_ptr<Mixer> mixer;
     int next_source = 1;
     std::vector<NamedSynth> synths;
@@ -278,11 +279,22 @@ Value load(const Call& c) {
 }
 
 // Only a plain name, in the game's own folder: a game writes nowhere else.
-void save(const Call& c, const Sound& sound) {
-    const std::string name = arg_text(c.in, c.a[0]);
+std::string plain_name(const Call& c, std::size_t i) {
+    const std::string name = arg_text(c.in, c.a[i]);
     bool good = name.size() > 4 && name.size() <= 100 && name[0] != '.' && to_lower_ascii(name.substr(name.size() - 4)) == ".wav";
     for (char ch : name) good = good && ch != '/' && ch != '\\' && ch != ':' && static_cast<unsigned char>(ch) >= 32;
     if (!good) c.fail(" expects a plain name ending in .wav, got '%s'", name.c_str());
+    return name;
+}
+
+void forget(const Call& c, const std::string& file) {
+    for (LoadedSound& l : c.lib->loaded) {
+        if (l.file == file) l.sound.reset();
+    }
+}
+
+void save(const Call& c, const Sound& sound) {
+    const std::string name = plain_name(c, 0);
     const std::string dir = save_folder(c.in), path = dir + "/" + name, aside = path + ".tmp";
     if (dir.empty()) c.fail(": this game has no folder for its data");
     std::error_code ec;
@@ -296,10 +308,52 @@ void save(const Call& c, const Sound& sound) {
         fs::remove(aside, ec);
         c.fail(": could not write '%s'", name.c_str());
     }
-    const std::string file = audio_file_in(dir, name);
-    for (LoadedSound& l : c.lib->loaded) {
-        if (l.file == file) l.sound.reset();
+    forget(c, audio_file_in(dir, name));
+}
+
+// The file of a saved sound; "" if there is none.
+std::string saved_file(const Call& c, const std::string& name) {
+    const std::string dir = save_folder(c.in);
+    return dir.empty() ? "" : audio_file_in(dir, name);
+}
+
+Value saved_names(const Call& c) {
+    std::vector<std::string> names;
+    const std::string dir = save_folder(c.in);
+    std::error_code ec;
+    if (!dir.empty()) {
+        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+            const std::string name = it->path().filename().string();
+            std::error_code no_file;
+            if (name.size() > 4 && name[0] != '.' && to_lower_ascii(name.substr(name.size() - 4)) == ".wav" && it->is_regular_file(no_file)) {
+                names.push_back(name);
+            }
+        }
     }
+    std::sort(names.begin(), names.end());
+    auto array = std::make_shared<ArrayObject>();
+    for (std::string& name : names) array->items.push_back(Value::string(std::move(name)));
+    return Value::object(array);
+}
+
+Value rename_saved(const Call& c) {
+    const std::string from = plain_name(c, 0), to = plain_name(c, 1), file = saved_file(c, from);
+    if (file.empty() || from == to) return Value::boolean(false);
+    std::error_code ec;
+    const std::string target = save_folder(c.in) + "/" + to;
+    // Where capitals do not matter, "a.wav" may become "A.wav".
+    if (fs::exists(fs::symlink_status(target, ec)) && !fs::equivalent(file, target, ec)) return Value::boolean(false);
+    fs::rename(file, target, ec);
+    if (!ec) forget(c, file);
+    return Value::boolean(!ec);
+}
+
+Value delete_saved(const Call& c) {
+    const std::string file = saved_file(c, plain_name(c, 0));
+    std::error_code ec;
+    if (file.empty() || !fs::remove(file, ec) || ec) return Value::boolean(false);
+    forget(c, file);
+    return Value::boolean(true);
 }
 
 // -------------------------------------------------------------- one sound
@@ -367,6 +421,10 @@ const Method kSoundMethods[] = {
         save(c, *self(c).sound);
         return Value::null();
     }},
+    {"sound.Export", 1, 1, [](const Call& c) {
+        const std::string name = plain_name(c, 0);
+        return Value::boolean(c.lib->rt->export_file(name, write_wav(*self(c).sound)));
+    }},
     {nullptr, 0, 0, nullptr},
 };
 
@@ -379,6 +437,25 @@ Value Call::sound(std::shared_ptr<const Sound> s) const {
 Value Call::sound(Sound s) const { return sound(std::make_shared<const Sound>(std::move(s))); }
 
 // ----------------------------------------------------------------- audio
+
+Value mix(const Call& c) {
+    std::vector<MixPart> parts;
+    for (const Value& item : c.items(c.a[0])) {
+        const Value p = c.in.primitive_of(item);
+        const auto* list = p.is_object() ? dynamic_cast<const ArrayObject*>(p.as_object().get()) : nullptr;
+        const std::size_t n = list ? list->items.size() : 0;
+        const auto* sound = n > 0 && list->items[0].is_object() ? dynamic_cast<const SoundObject*>(list->items[0].as_object().get()) : nullptr;
+        if (!sound || n < 2 || n > 3) c.fail(" expects items like [sound, start] or [sound, start, seconds]");
+        MixPart part{sound->sound, sound->settings, c.number(list->items[1], 0, kLongestMix), -1};
+        if (n == 3) part.seconds = c.number(list->items[2], 0, kLongestMix);
+        else if (part.settings.loop) c.fail(" needs to know how long a sound in a loop plays");
+        const double whole = part.sound->seconds() / static_cast<double>(part.settings.pitch);
+        const double length = part.seconds < 0 ? whole : part.settings.loop ? part.seconds : std::min(whole, part.seconds);
+        if (part.start + length > kLongestMix) c.fail(" makes sounds of up to %g seconds, got %g", kLongestMix, part.start + length);
+        parts.push_back(std::move(part));
+    }
+    return c.sound(mix_sounds(parts));
+}
 
 const Method kAudioMethods[] = {
     {"audio.Tone", 3, 3, [](const Call& c) {
@@ -444,6 +521,10 @@ const Method kAudioMethods[] = {
         return Value::null();
     }},
     {"audio.Load", 1, 1, load},
+    {"audio.Mix", 1, 1, mix},
+    {"audio.Files", 0, 0, saved_names},
+    {"audio.Rename", 2, 2, rename_saved},
+    {"audio.Delete", 1, 1, delete_saved},
     {"audio.Stop", 0, 0, [](const Call& c) {
         c.lib->mixer->stop_all();
         return Value::null();
@@ -473,6 +554,7 @@ struct AudioObject : TableObject {
 
 void register_audio(Runtime& rt, const std::shared_ptr<Mixer>& mixer) {
     auto lib = std::make_shared<Library>();
+    lib->rt = &rt;
     lib->mixer = mixer;
     rt.interpreter().set_global("audio", Value::object(std::make_shared<AudioObject>(rt, lib)));
 }

@@ -19,7 +19,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../.. mindstone_core EXCLU
 set(CORE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../src)
 set_source_files_properties(
   ${CORE}/source.cpp ${CORE}/lexer.cpp ${CORE}/parser.cpp ${CORE}/bundle_format.cpp ${CORE}/crypto.cpp
-  ${CORE}/audio_library.cpp ${CORE}/ui.cpp
+  ${CORE}/audio_library.cpp ${CORE}/image.cpp ${CORE}/storage.cpp ${CORE}/ui.cpp
   TARGET_DIRECTORY stone_core PROPERTIES COMPILE_OPTIONS -Oz)
 
 set(PLAYER ${CMAKE_CURRENT_SOURCE_DIR}/../../../../player/cpp)

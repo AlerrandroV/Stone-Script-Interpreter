@@ -114,6 +114,7 @@ têm efeito (valem `false` ou `0`). O mesmo vale para `player.name`,
 ## Outros objetos
 
 - `draw`: [Desenho e cores](desenho.md)
+- `image`: [Imagens](imagens.md)
 - `key`, `keyboard`, `gamepad`: [Teclado e controle](teclado.md)
 - `mouse`, `touch`, `input`: [Mouse e toque](mouse-e-toque.md)
 - `ui`: [Referência da ui](referencia-ui.md)

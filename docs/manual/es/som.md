@@ -71,7 +71,7 @@ var tema = audio.Notes(["C4", "-", "E4", "G4", "-", "-", 0, "C5"], 0.15, "pluck"
 ### Componer tocando
 
 El [Piano](exemplos.md#piano) escribe este código por ti: toca la melodía, grábala
-y **COPIAR** te da el `audio.Notes([…])` listo para pegar en el juego.
+y lleva a tu juego el archivo WAV o el `audio.Notes([…])` listo para pegar.
 
 ### Timbres
 
@@ -103,6 +103,41 @@ bits, mono o estéreo. El archivo se busca en las
 [`mindstone build`](distribuir.md) lleva solo los WAV escritos en
 `audio.Load("…")`, y avisa cuando la ruta se calcula o falta el archivo.
 
+### Guardar sonidos
+
+`sonido.Save("tema.wav")` escribe un WAV en la carpeta de datos del juego, y
+`audio.Load` lo encuentra allí. El nombre termina en `.wav` y no lleva carpetas.
+
+| Uso | Resultado |
+|---|---|
+| `sonido.Save(nombre)` | lo escribe; un archivo con el mismo nombre se reemplaza |
+| `audio.Files()` | los nombres de los sonidos guardados, en orden |
+| `audio.Rename(de, a)` | cambia el nombre; `false` si `de` no existe o `a` ya existe |
+| `audio.Delete(nombre)` | lo borra; `false` si no existe |
+| `sonido.Export(nombre)` | abre la pantalla de guardar del sistema, para que el jugador elija dónde poner el WAV |
+
+`Export` devuelve `true` si existe esa pantalla: en Android, en la ventana del
+ordenador y en el navegador, que descarga el archivo. En la terminal devuelve
+`false`. El juego no llega a saber dónde quedó el archivo, ni si el jugador
+desistió.
+
+## Juntar sonidos
+
+`audio.Mix(lista)` hace un solo sonido de varios. Cada elemento es
+`[sonido, inicio]` o `[sonido, inicio, duración]`, en segundos:
+
+```stonescript
+var bombo = audio.Frequencies([160, 90, 50], 0.04, "sine")
+var plato = audio.Tone("noise", 9000, 0.05)
+var ritmo = audio.Mix([[bombo, 0], [plato, 0.25], [bombo, 0.5], [plato, 0.75, 0.02]])
+?loc.begin
+  ritmo.Play()
+```
+
+El resultado es lo que se oiría tocando cada uno a su hora, con el `volume`, el
+`pan` y el `pitch` de cada sonido. Un sonido en `loop` necesita la duración. El
+máximo es de 3 minutos.
+
 ## Controlar un sonido
 
 | Miembro | Significado |
@@ -133,7 +168,6 @@ Para el juego entero:
 | `audio.FromSamples(lista, tasa, bits)` | los números son la propia onda |
 | `sonido.Samples()` | los números de un sonido |
 | `sonido.Convert(bits, [tasa])` | un sonido nuevo de 8, 16 o 32 bits |
-| `sonido.Save(nombre)` | escribe un WAV en la carpeta de datos del juego; `audio.Load` también busca allí |
 
 Con 8 bits los números van de 0 a 255; con 16, de -32768 a 32767; con 32,
 de -1 a 1. La tasa va de 1000 a 192000 muestras por segundo.
@@ -150,7 +184,8 @@ Convertir a 8 bits deja el sonido más áspero, como en las consolas antiguas.
 ## Límites
 
 - Frecuencias de 0 a 22050 Hz.
-- Hasta 60 segundos por sonido generado, y unos 3 minutos en estéreo por archivo.
+- Hasta 60 segundos por sonido generado, 3 minutos en `audio.Mix` y unos 3
+  minutos en estéreo por archivo.
 - 32 sonidos al mismo tiempo. Con todos ocupados, sale el más antiguo que no esté
   en `loop`.
 

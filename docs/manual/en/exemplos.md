@@ -71,9 +71,23 @@ mindstone --window examples/piano.ss
 
 1. **GRAVAR** (record) starts recording, which counts from the first note.
    Again, it stops. The limit is one minute.
-2. **OUVIR** (listen) plays what was recorded.
-3. **COPIAR** (copy) puts the code of the music on the clipboard. Paste it into
-   your script:
+2. A window asks for the name of the song. **OUVIR** (listen) plays what was
+   recorded, **DESCARTAR** (discard) throws it away and **SALVAR** (save) keeps
+   it in a WAV file.
+3. **MÚSICAS** (songs) opens all the ones you saved, to listen, rename, copy the
+   code, export or delete.
+
+### Taking the music to your game
+
+| | WAV | Code |
+|---|---|---|
+| What it is | the exact sound of what you played | an `audio.Notes([…])` |
+| How it gets out | **EXPORTAR** (export) opens the system's save screen; in the browser, it downloads the file | **CÓDIGO** (code) copies it; paste it into your script |
+| In the game | put the file in the project and use `audio.Load("theme.wav")` | nothing else |
+| Size | about 5 MB a minute | a few lines |
+
+In the Android app, open the project of the game and bring the file with
+**Importar** (import), in the ☰ menu. The code looks like this:
 
 ```stonescript
 // Made with the mindstone Piano
@@ -82,19 +96,21 @@ var musica = audio.Notes(["C4", "-", 0, ["E4", "G4"]], 0.2, "chip")
   musica.Play()
 ```
 
+### Keys
+
 | Action | Keyboard |
 |---|---|
 | Lower octave | Z S X D C V G B H N J M |
 | Upper octave | Q 2 W 3 E R 5 T 6 Y 7 U I |
 | Record, listen | Space, Enter |
-| Copy, clear | P, L |
+| Songs, copy the code | L, P |
 | Change the octave | ← → |
 | Change the timbre, the rhythm | ↑, ↓ |
 
-The **rhythm** is the precision of the recording: with 0.05 s it follows better
-what you played, and with 0.25 s the code is shorter. You can change it and the
-timbre after recording. The code holds a single melody: when a note starts, the
-earlier ones stop, unless they start together, as a chord.
+The **rhythm** is the precision of the code: with 0.05 s it follows better what
+you played, and with 0.25 s it is shorter. You can change it after recording,
+and it does not change the WAV. The code holds a single melody: when a note
+starts, the earlier ones stop, unless they start together, as a chord.
 
 [Code of the piano](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
 

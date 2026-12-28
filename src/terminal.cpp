@@ -250,7 +250,7 @@ std::string Renderer::render(const Screen& screen, const Layout& layout, const s
                 have_bg = true;
             }
             std::string glyph;
-            utf8_append(glyph, c.ch < 0x20 ? U' ' : c.ch);
+            utf8_append(glyph, c.ch < 0x20 ? U' ' : shown_as_text(c.ch));
             out += glyph;
             cursor_x = col + 1;
             cursor_y = row;

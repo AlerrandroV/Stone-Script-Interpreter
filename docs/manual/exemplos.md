@@ -70,9 +70,22 @@ mindstone --window examples/piano.ss
 
 1. **GRAVAR** começa a gravação, que conta a partir da primeira nota. De novo,
    termina. O máximo é um minuto.
-2. **OUVIR** toca o que foi gravado.
-3. **COPIAR** põe na área de transferência o código da música. Cole no seu
-   script:
+2. Uma janela pergunta o nome da música. **OUVIR** toca o que foi gravado,
+   **DESCARTAR** joga fora e **SALVAR** guarda num arquivo WAV.
+3. **MÚSICAS** abre todas as que você salvou, para ouvir, renomear, copiar o
+   código, exportar ou apagar.
+
+### Levar a música para o seu jogo
+
+| | WAV | Código |
+|---|---|---|
+| O que é | o som exato do que você tocou | um `audio.Notes([…])` |
+| Como sai | **EXPORTAR** abre a tela de salvar do sistema; no navegador, baixa o arquivo | **CÓDIGO** copia; cole no seu script |
+| No jogo | ponha o arquivo no projeto e use `audio.Load("tema.wav")` | nada mais |
+| Tamanho | uns 5 MB por minuto | poucas linhas |
+
+No app do Android, abra o projeto do jogo e traga o arquivo com **Importar**, no
+menu ☰. O código fica assim:
 
 ```stonescript
 // Feita no Piano do mindstone
@@ -81,18 +94,20 @@ var musica = audio.Notes(["C4", "-", 0, ["E4", "G4"]], 0.2, "chip")
   musica.Play()
 ```
 
+### Teclas
+
 | Ação | Teclado |
 |---|---|
 | Oitava de baixo | Z S X D C V G B H N J M |
 | Oitava de cima | Q 2 W 3 E R 5 T 6 Y 7 U I |
 | Gravar, ouvir | Espaço, Enter |
-| Copiar, limpar | P, L |
+| Músicas, copiar o código | L, P |
 | Mudar a oitava | ← → |
 | Mudar o timbre, o ritmo | ↑, ↓ |
 
-O **ritmo** é a precisão da gravação: com 0.05 s ela segue melhor o que você
-tocou, e com 0.25 s sai um código mais curto. Ele e o timbre podem ser trocados
-depois de gravar. O código guarda uma melodia só: quando uma nota começa, as
+O **ritmo** é a precisão do código: com 0.05 s ele segue melhor o que você
+tocou, e com 0.25 s fica mais curto. Pode ser trocado depois de gravar, e não
+muda o WAV. O código guarda uma melodia só: quando uma nota começa, as
 anteriores param, a não ser que comecem juntas, como um acorde.
 
 [Código do piano](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)

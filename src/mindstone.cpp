@@ -13,6 +13,7 @@
 #include "stone/bundle.hpp"
 #include "stone/console.hpp"
 #include "stone/fetch.hpp"
+#include "stone/image_convert.hpp"
 #include "stone/lexer.hpp"
 #include "stone/packages.hpp"
 #include "stone/parser.hpp"
@@ -32,6 +33,8 @@ int usage(std::ostream& os, int code) {
           "  mindstone jogo.ss        roda o script no terminal (Esc sai)\n"
           "  mindstone build jogo.ss  gera um executável com o jogo dentro\n"
           "                           (veja mindstone build --help)\n"
+          "  mindstone image foto.png transforma uma imagem em código (veja\n"
+          "                           mindstone image --help)\n"
           "  mindstone pkg COMANDO    instala pacotes (veja mindstone pkg help)\n"
           "\n"
           "opções:\n"
@@ -83,6 +86,25 @@ int build_usage(std::ostream& os, int code) {
           "  --icon ARQUIVO           ícone do app: um PNG quadrado, de 432x432 por exemplo\n"
           "\n"
           "Os mindstone de cada sistema estão nos Releases do projeto no GitHub.\n";
+    return code;
+}
+
+int image_usage(std::ostream& os, int code) {
+    os << "uso: mindstone image [opções] imagem.png [mais.png ...]\n"
+          "\n"
+          "Transforma uma imagem em um script que a desenha com caracteres: cada um\n"
+          "mostra 2x4 pontos em duas cores. Várias imagens do mesmo tamanho são os\n"
+          "quadros de uma animação, na ordem em que aparecem.\n"
+          "\n"
+          "opções:\n"
+          "  -o ARQUIVO               onde salvar (padrão: o nome da imagem, com .ss)\n"
+          "  --width N                largura em caracteres, até 500 (padrão: um ponto para\n"
+          "                           cada pixel)\n"
+          "  --colors N               número de cores, de 2 a 63 (padrão: 63)\n"
+          "\n"
+          "No jogo:\n"
+          "  var heroi = import heroi\n"
+          "  heroi.Draw(10, 5)\n";
     return code;
 }
 
@@ -182,6 +204,64 @@ bool read_file(const std::string& path, std::string& out) {
     return true;
 }
 
+int image_main(int argc, char** argv) {
+    ImageOptions o;
+    std::string output, bytes, error;
+    std::vector<std::string> files;
+    const auto fail = [](const std::string& why) {
+        std::cerr << "mindstone image: " << why << "\n";
+        return 1;
+    };
+    for (int i = 2; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--help" || a == "-h") return image_usage(std::cout, 0);
+        if (a == "-o" || a == "--width" || a == "--colors") {
+            if (i + 1 >= argc) {
+                std::cerr << "mindstone image: " << a << " precisa de " << (a == "-o" ? "um arquivo" : "um número") << "\n";
+                return 2;
+            }
+            const char* v = argv[++i];
+            if (a == "-o") {
+                output = v;
+                continue;
+            }
+            char* end = nullptr;
+            const long n = std::strtol(v, &end, 10);
+            const bool wide = a == "--width";
+            if (!*v || *end || n < (wide ? 1 : 2) || n > (wide ? 500 : 63)) {
+                std::cerr << "mindstone image: " << a << " precisa de um número de " << (wide ? "1 a 500" : "2 a 63") << "\n";
+                return 2;
+            }
+            (wide ? o.width : o.colors) = static_cast<int>(n);
+        } else if (a.size() > 1 && a[0] == '-') {
+            std::cerr << "mindstone image: opção desconhecida '" << a << "'\n";
+            return image_usage(std::cerr, 2);
+        } else {
+            files.push_back(a);
+        }
+    }
+    if (files.empty()) return image_usage(std::cerr, 2);
+    std::vector<Pixels> frames(files.size());
+    for (std::size_t i = 0; i < files.size(); ++i) {
+        if (!read_file(files[i], bytes)) return fail("não consegui ler " + files[i]);
+        if (!read_png(bytes, frames[i], error)) return fail(files[i] + ": " + error);
+    }
+    const bool chosen = !output.empty();
+    o.name = image_name(chosen ? output : files[0], !chosen && files.size() > 1);
+    if (!chosen) output = o.name + ".ss";
+    // A script of the game with the name of the picture is not lost.
+    if (!chosen && read_file(output, bytes) && bytes.substr(0, bytes.find('\n')).find(kImageMark) == std::string::npos) {
+        return fail(output + " já existe e não é uma imagem: escolha outro nome com -o");
+    }
+    std::string script;
+    if (!convert_images(frames, o, script, error)) return fail(error);
+    std::ofstream out(output, std::ios::binary);
+    if (!(out << script) || !out.flush()) return fail("não consegui gravar " + output);
+    std::cout << output << ": " << script.substr(script.find(": ") + 2, script.find(kImageMark) - script.find(": ") - 4) << ", "
+              << (script.size() + 1023) / 1024 << " KB\n";
+    return 0;
+}
+
 void print_tokens(const SourceFile& src) {
     for (const auto& line : src.lines) {
         std::cout << line.line() << ": [" << line.indent.size() << "] " << src.expand(line.text) << '\n';
@@ -270,6 +350,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!bundled && argc >= 2 && std::strcmp(argv[1], "build") == 0) return build_main(argc, argv);
+    if (!bundled && argc >= 2 && std::strcmp(argv[1], "image") == 0) return image_main(argc, argv);
     if (!bundled && argc >= 2 && std::strcmp(argv[1], "pkg") == 0) return pkg_main(argc, argv);
 
     Runtime::Options opts;

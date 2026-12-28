@@ -57,6 +57,21 @@ Genera un ejecutable con el juego dentro. Mira
 | `--version-code N` | Android: número de la versión |
 | `--version-name TEXTO` | Android: versión que ve el usuario |
 
+## mindstone image
+
+Convierte un PNG en un script que lo dibuja. Mira [Imágenes](imagens.md).
+
+```sh
+mindstone image heroe.png
+mindstone image andar1.png andar2.png -o andar.ss --width 12
+```
+
+| Opción | Hace |
+|---|---|
+| `-o ARCHIVO` | dónde guardar; sin ella, el nombre de la imagen con `.ss` |
+| `--width N` | ancho en caracteres, hasta 500; sin ella, un punto para cada píxel |
+| `--colors N` | número de colores, de 2 a 63 |
+
 ## mindstone pkg
 
 Instala [paquetes](pacotes.md).

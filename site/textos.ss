@@ -58,6 +58,8 @@ var TRECHOS = [
 ^["~Botão~", "~Button~", "~Botón~", "~Кнопка~"],
 ^["[vida, nome, vivo, itens]", "[~life~, ~name~, ~alive~, ~items~]", "[~vida~, ~nombre~, ~vivo~, ~items~]", "[~life~, ~name~, ~alive~, ~items~]"],
 ^["um arquivo .html", "one .html file", "un archivo .html", "один файл .html"],
+^["c8c8d0,pontos", "c8c8d0,dots", "c8c8d0,puntos", "c8c8d0,точки"],
+^["c8c8d0,fundo", "c8c8d0,background", "c8c8d0,fondo", "c8c8d0,фон"],
 ^["sem servidor", "no server", "sin servidor", "без сервера"],
 ^["Pontos: ", "Score: ", "Puntos: ", "Счёт: "],
 ^["Recorde: ", "Best: ", "Récord: ", "Рекорд: "],

@@ -71,9 +71,23 @@ mindstone --window examples/piano.ss
 
 1. **GRAVAR** (grabar) empieza la grabación, que cuenta desde la primera nota.
    Otra vez, para. El límite es un minuto.
-2. **OUVIR** (escuchar) reproduce lo grabado.
-3. **COPIAR** pone el código de la música en el portapapeles. Pégalo en tu
-   script:
+2. Una ventana pregunta el nombre de la música. **OUVIR** (escuchar) reproduce lo
+   grabado, **DESCARTAR** lo tira y **SALVAR** (guardar) lo guarda en un archivo
+   WAV.
+3. **MÚSICAS** abre todas las que guardaste, para escuchar, renombrar, copiar el
+   código, exportar o borrar.
+
+### Llevar la música a tu juego
+
+| | WAV | Código |
+|---|---|---|
+| Qué es | el sonido exacto de lo que tocaste | un `audio.Notes([…])` |
+| Cómo sale | **EXPORTAR** abre la pantalla de guardar del sistema; en el navegador, descarga el archivo | **CÓDIGO** lo copia; pégalo en tu script |
+| En el juego | pon el archivo en el proyecto y usa `audio.Load("tema.wav")` | nada más |
+| Tamaño | unos 5 MB por minuto | pocas líneas |
+
+En la app de Android, abre el proyecto del juego y trae el archivo con
+**Importar**, en el menú ☰. El código queda así:
 
 ```stonescript
 // Hecho con el Piano de mindstone
@@ -82,19 +96,21 @@ var musica = audio.Notes(["C4", "-", 0, ["E4", "G4"]], 0.2, "chip")
   musica.Play()
 ```
 
+### Teclas
+
 | Acción | Teclado |
 |---|---|
 | Octava de abajo | Z S X D C V G B H N J M |
 | Octava de arriba | Q 2 W 3 E R 5 T 6 Y 7 U I |
 | Grabar, escuchar | Espacio, Enter |
-| Copiar, borrar | P, L |
+| Músicas, copiar el código | L, P |
 | Cambiar la octava | ← → |
 | Cambiar el timbre, el ritmo | ↑, ↓ |
 
-El **ritmo** es la precisión de la grabación: con 0,05 s sigue mejor lo que
-tocaste, y con 0,25 s el código queda más corto. Puedes cambiarlo, igual que el
-timbre, después de grabar. El código guarda una sola melodía: cuando empieza una
-nota, las anteriores paran, salvo si empiezan juntas, como un acorde.
+El **ritmo** es la precisión del código: con 0,05 s sigue mejor lo que tocaste, y
+con 0,25 s queda más corto. Puedes cambiarlo después de grabar, y no cambia el
+WAV. El código guarda una sola melodía: cuando empieza una nota, las anteriores
+paran, salvo si empiezan juntas, como un acorde.
 
 [Código de Piano](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
 
