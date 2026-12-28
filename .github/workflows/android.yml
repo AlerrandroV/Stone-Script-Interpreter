@@ -124,9 +124,8 @@ jobs:
           [ "$cripta" -lt 1000000 ] || { echo "::error::Cripta has $cripta bytes; the limit is 999,999"; exit 1; }
           [ "$lua" -le 1200000 ] || { echo "::error::a game with Lua has $lua bytes; the limit is 1,200,000"; exit 1; }
 
-      - name: Unit tests
-        working-directory: android
-        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Lint and unit tests
+        run: tools/check.sh android
 
       - name: Check the signature and collect the APKs
         id: apk

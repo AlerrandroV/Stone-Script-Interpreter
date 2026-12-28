@@ -1,0 +1,20 @@
+# Run by tools/check.sh tidy and by the CI: any finding fails.
+#
+# Left out, and why:
+#   bugprone-easily-swappable-parameters: any (int x, int y) is one
+#   bugprone-narrowing-conversions: the language mixes 32-bit ints and doubles
+#   clang-analyzer-security.FloatLoopCounter: takes the phase of a wave for a counter
+#   performance-inefficient-string-concatenation: only messages, where size matters more
+#   performance-enum-size: nothing to gain here
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -clang-analyzer-security.FloatLoopCounter,
+  -performance-inefficient-string-concatenation,
+  -performance-enum-size
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(include/stone/[a-z_]+|/src/[a-z_]+)[.]hpp$'

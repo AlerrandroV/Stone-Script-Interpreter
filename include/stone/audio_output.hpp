@@ -10,7 +10,7 @@ namespace stone {
 class AudioOutput {
 public:
     explicit AudioOutput(Runtime& rt);
-    ~AudioOutput();
+    ~AudioOutput();  // NOLINT(performance-trivially-destructible): closes the device where there is SDL
     AudioOutput(const AudioOutput&) = delete;
     AudioOutput& operator=(const AudioOutput&) = delete;
 

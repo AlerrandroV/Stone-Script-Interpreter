@@ -393,6 +393,14 @@ O CI gera o APK a cada push na `main`. Para que cada versão nova atualize por
 cima da anterior, o APK é assinado sempre com a mesma chave; veja como criá-la
 em [`android/README.md`](android/README.md#assinatura-fixa-para-atualizar-sem-desinstalar).
 
+## Contribuir
+
+Comece por [Como contribuir](docs/manual/contribuir.md). `tools/check.sh` confere
+tudo antes de enviar. O objetivo e os limites do projeto estão em
+[`PRODUCT.md`](PRODUCT.md), o visual em [`docs/design.md`](docs/design.md) e as
+verificações em [`docs/quality.md`](docs/quality.md). Agentes de IA leem
+[`AGENTS.md`](AGENTS.md); as ferramentas estão em [`docs/setup.md`](docs/setup.md).
+
 ## Limitações conhecidas
 
 - O estado de combate do jogo (`hp`, `foe`, `item`…) não existe fora do

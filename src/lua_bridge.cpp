@@ -43,7 +43,11 @@ struct LuaContext {
 };
 using CtxPtr = std::shared_ptr<LuaContext>;
 
-LuaContext& context(lua_State* L) { return **static_cast<LuaContext**>(lua_getextraspace(L)); }
+// The macro goes through void*.
+LuaContext*& context_slot(lua_State* L) {
+    return *static_cast<LuaContext**>(lua_getextraspace(L));  // NOLINT(bugprone-casting-through-void)
+}
+LuaContext& context(lua_State* L) { return *context_slot(L); }
 
 void push(lua_State* L, const CtxPtr& ctx, const Value& v);
 Value to_value(lua_State* L, const CtxPtr& ctx, int idx, int depth = 0);
@@ -563,7 +567,7 @@ public:
         lua_State* L = luaL_newstate();
         if (!L) throw std::runtime_error("sem memória para o Lua");
         ctx->L = L;
-        *static_cast<LuaContext**>(lua_getextraspace(L)) = ctx.get();
+        context_slot(L) = ctx.get();
         luaL_openlibs(L);
 
         luaL_newmetatable(L, kObjectMeta);

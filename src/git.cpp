@@ -506,7 +506,7 @@ git_diff_options one_file(char** path) {
     git_diff_options_init(&options, GIT_DIFF_OPTIONS_VERSION);
     options.flags = GIT_DIFF_INCLUDE_UNTRACKED | GIT_DIFF_RECURSE_UNTRACKED_DIRS | GIT_DIFF_SHOW_UNTRACKED_CONTENT |
                     GIT_DIFF_DISABLE_PATHSPEC_MATCH | GIT_DIFF_IGNORE_SUBMODULES;
-    options.max_size = 1024 * 1024;
+    options.max_size = git_off_t{1024} * 1024;
     options.pathspec = {path, 1};
     return options;
 }

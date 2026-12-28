@@ -238,7 +238,7 @@ public:
 
 private:
     struct PrintOp {
-        int x, y;
+        long long x, y;  // any int, plus the center of the screen
         ColorSpec color;
         std::string text;
     };

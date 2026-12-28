@@ -705,6 +705,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
     const std::string main_rel_dir = rel_dir_of(bundle.main);
     // Texts for file.Read, from --add and project.cfg, each with where it was asked for.
     std::vector<std::pair<std::string, std::string>> wanted_texts;
+    wanted_texts.reserve(opts.add.size());
     for (const std::string& name : opts.add) wanted_texts.emplace_back("--add ", name);
     if (std::string line; config_value(root / "project.cfg", "add", line)) {
         std::istringstream items(line);

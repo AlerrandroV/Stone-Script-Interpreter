@@ -106,7 +106,7 @@ struct Image : HostObject {
     void draw(Screen& screen, long long x, long long y, int frame) const {
         frame %= p.frames;
         if (frame < 0) frame += p.frames;
-        std::size_t i = static_cast<std::size_t>(frame * p.w * p.h);
+        std::size_t i = static_cast<std::size_t>(frame) * static_cast<std::size_t>(p.w) * static_cast<std::size_t>(p.h);
         for (long long cy = y; cy < y + p.h; ++cy) {
             for (long long cx = x; cx < x + p.w; ++cx, ++i) {
                 if (cx < 0 || cy < 0 || cx >= screen.width() || cy >= screen.height()) continue;

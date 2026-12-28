@@ -33,6 +33,10 @@ architectures.
 
 A bug that is fixed gets a test that failed before the fix.
 
+Before you send a change, run `tools/check.sh`: it builds, runs the tests, looks
+for defects in the C++ with `clang-tidy` 18 and, if there is an Android SDK,
+checks the app. For a single part, use `tools/check.sh core`, `tidy` or `android`.
+
 ## The manual changes together with the code
 
 The pages are in `docs/manual/`. Every change in the code that alters what the

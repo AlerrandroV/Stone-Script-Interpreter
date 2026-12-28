@@ -1,0 +1,23 @@
+# What the code graph leaves out: other people's code, builds, data and keys.
+.git/
+.superpowers/
+build*/
+graphify-out/
+third_party/
+node_modules/
+site/packages/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/*/.cxx/
+android/local.properties
+src/font_data.inc
+*.jks
+*.keystore
+*.base64.txt
+*.pem
+*.key
+.env
+.env.*
+*.log

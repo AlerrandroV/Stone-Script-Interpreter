@@ -325,12 +325,15 @@ struct UiNode : Object {
     }
     std::vector<std::string> labels() const;
 
+    static std::size_t index(int xx, int yy, int width) {
+        return static_cast<std::size_t>(yy) * static_cast<std::size_t>(width) + static_cast<std::size_t>(xx);
+    }
     void fit_cells() {
         if (cells_w == w && cells_h == h) return;
         std::vector<CanvasCell> next(static_cast<std::size_t>(std::max(0, w)) * static_cast<std::size_t>(std::max(0, h)));
         for (int yy = 0; yy < std::min(h, cells_h); ++yy)
             for (int xx = 0; xx < std::min(w, cells_w); ++xx)
-                next[static_cast<std::size_t>(yy * w + xx)] = cells[static_cast<std::size_t>(yy * cells_w + xx)];
+                next[index(xx, yy, w)] = cells[index(xx, yy, cells_w)];
         cells = std::move(next);
         cells_w = w;
         cells_h = h;
@@ -338,7 +341,7 @@ struct UiNode : Object {
     CanvasCell* cell(int cx, int cy) {
         fit_cells();
         if (cx < 0 || cy < 0 || cx >= w || cy >= h) return nullptr;
-        return &cells[static_cast<std::size_t>(cy * w + cx)];
+        return &cells[index(cx, cy, w)];
     }
 
     void load_sprites(const std::string& sheet) {
@@ -844,6 +847,7 @@ const std::vector<UiApi::Class>& UiApi::classes() {
         const std::vector<M> panel = {
             M{"children", [](Interpreter&, UiNode& n) {
                   std::vector<Value> out;
+                  out.reserve(n.children.size());
                   for (const auto& c : n.children) out.push_back(Value::object(c));
                   return array_of(std::move(out));
               }},
@@ -1305,7 +1309,7 @@ void Ui::call(const Value& fn, Args args) {
     if (auto f = std::dynamic_pointer_cast<ScriptFunction>(fn.as_object())) {
         args.resize(std::min(args.size(), f->decl->params.size()));
     }
-    const Value keep = fn;  // the callback may replace itself
+    const Value keep = fn;  // NOLINT(performance-unnecessary-copy-initialization): the callback may replace itself
     try {
         rt_.interpreter().call_value(keep, args, SourceLoc{});
     } catch (const RuntimeError& e) {
@@ -1563,7 +1567,7 @@ void draw_box(Pen& p, int x, int y, int w, int h, const std::u32string& g, bool 
         for (int xx = 0; xx < w; ++xx) {
             const int row = yy == 0 ? 0 : yy == h - 1 ? 2 : 1, col = xx == 0 ? 0 : xx == w - 1 ? 2 : 1;
             if (row == 1 && col == 1 && !fill) continue;
-            p.put(x + xx, y + yy, g[static_cast<std::size_t>(row * 3 + col)], c);
+            p.put(x + xx, y + yy, g[UiNode::index(col, row, 3)], c);
         }
     }
 }
@@ -1729,7 +1733,7 @@ void Ui::draw_node(const std::shared_ptr<UiNode>& node, Screen& out, int px, int
                     if (on) fill_bg(inside, x, y + row, w, 1, n.sbg);
                     std::vector<std::string> unused;
                     int gx = x + 1;
-                    for (const Glyph& g : parse_rich(labels[static_cast<std::size_t>(top + row)], unused)) {
+                    for (const Glyph& g : parse_rich(labels[static_cast<std::size_t>(top) + static_cast<std::size_t>(row)], unused)) {
                         inside.put(gx++, y + row, g.ch, g.has_color ? g.color : on ? n.hcolor.spec : n.color.spec);
                     }
                 }

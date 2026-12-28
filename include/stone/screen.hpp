@@ -39,15 +39,15 @@ public:
     int width() const { return w_; }
     int height() const { return h_; }
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < w_ && y < h_; }
-    const Cell& at(int x, int y) const { return cells_[static_cast<std::size_t>(y * w_ + x)]; }
-    Cell& at(int x, int y) { return cells_[static_cast<std::size_t>(y * w_ + x)]; }
+    const Cell& at(int x, int y) const { return cells_[static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) + static_cast<std::size_t>(x)]; }
+    Cell& at(int x, int y) { return cells_[static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) + static_cast<std::size_t>(x)]; }
 
     void put(int x, int y, char32_t ch, Rgb fg);  // keeps the background
     void set_bg(int x, int y, Rgb bg);
 
     // Draws text at (x, y): '\n' and the two characters "\n" break lines,
     // '#' is transparent (SPEC 2.8, 9.3).
-    void draw_text(int x, int y, const std::string& text, const ColorSpec& color, long long frame);
+    void draw_text(long long x, long long y, const std::string& text, const ColorSpec& color, long long frame);
 
     bool operator==(const Screen& o) const { return w_ == o.w_ && h_ == o.h_ && cells_ == o.cells_; }
 

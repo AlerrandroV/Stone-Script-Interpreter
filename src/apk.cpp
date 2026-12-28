@@ -270,7 +270,7 @@ struct Manifest {
             return false;
         }
         for (std::uint32_t i = 0; i < count; ++i) {
-            std::size_t at = p + str_start + rd(bytes, p + hs + 4 * i, 4);
+            std::size_t at = p + str_start + rd(bytes, p + hs + std::size_t{4} * i, 4);
             if (at + 4 > p + size) {
                 error = "tabela de textos do manifesto corrompida";
                 return false;
@@ -294,7 +294,7 @@ struct Manifest {
                 }
                 if (at + 2ull * n > p + size) return false;
                 std::u16string u;
-                for (std::uint32_t k = 0; k < n; ++k) u += static_cast<char16_t>(rd(bytes, at + 2 * k, 2));
+                for (std::uint32_t k = 0; k < n; ++k) u += static_cast<char16_t>(rd(bytes, at + std::size_t{2} * k, 2));
                 strings.push_back(utf16_to_utf8(u));
             }
         }

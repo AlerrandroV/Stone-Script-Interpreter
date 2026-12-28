@@ -105,7 +105,7 @@ public:
         try {
             ExprPtr e = parse_expr();
             if (at_end()) return e;
-        } catch (const ParseError&) {
+        } catch (const ParseError&) {  // NOLINT(bugprone-empty-catch): it is plain text then
         }
         pos_ = save;
         const Token& start = toks_[save];

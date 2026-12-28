@@ -4,6 +4,7 @@
 #include <ctime>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <iterator>
 
 #include "stone/image.hpp"
@@ -447,15 +448,25 @@ void Runtime::gamepad_axis(int index, int axis, float value) {
 
 namespace {
 
+// A number too long for an int stops at its limit, which is off any screen.
 bool parse_int(const std::string& s, std::size_t& i, int& out) {
     while (i < s.size() && s[i] == ' ') ++i;
-    std::size_t start = i;
+    const bool negative = i < s.size() && s[i] == '-';
     if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;
-    std::size_t digits = i;
-    while (i < s.size() && s[i] >= '0' && s[i] <= '9') ++i;
+    const std::size_t digits = i;
+    long long value = 0;
+    for (; i < s.size() && s[i] >= '0' && s[i] <= '9'; ++i) {
+        value = std::min<long long>(value * 10 + (s[i] - '0'), std::numeric_limits<int>::max());
+    }
     if (i == digits) return false;
-    out = std::stoi(s.substr(start, i - start));
+    out = static_cast<int>(negative ? -value : value);
     while (i < s.size() && s[i] == ' ') ++i;
+    return true;
+}
+
+bool take_comma(const std::string& s, std::size_t& i) {
+    if (i >= s.size() || s[i] != ',') return false;
+    ++i;
     return true;
 }
 
@@ -463,7 +474,7 @@ bool parse_int(const std::string& s, std::size_t& i, int& out) {
 
 void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
     if (options_.console) {
-        (options_.console_out ? *options_.console_out : std::cout) << text << std::endl;
+        (options_.console_out ? *options_.console_out : std::cout) << text << '\n' << std::flush;
         return;
     }
     // SPEC 9.3: positional forms are ">mX,Y,[#color,]text".
@@ -473,7 +484,7 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
         if (mode == '`' || mode == 'c' || mode == 'o' || mode == 'h' || mode == 'f') {
             std::size_t i = 1;
             int x = 0, y = 0;
-            if (parse_int(text, i, x) && i < text.size() && text[i] == ',' && parse_int(text, ++i, y) &&
+            if (parse_int(text, i, x) && take_comma(text, i) && parse_int(text, i, y) &&
                 (i == text.size() || text[i] == ',')) {
                 std::string rest = i < text.size() ? text.substr(i + 1) : "";
                 ColorSpec color;
@@ -488,12 +499,13 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
                         }
                     }
                 }
+                long long px = x, py = y;
                 if (mode != '`') {
                     // No player or foe outside the game: anchor at the center.
-                    x += cfg_.width / 2;
-                    y += cfg_.height / 2;
+                    px += cfg_.width / 2;
+                    py += cfg_.height / 2;
                 }
-                prints_.push_back(PrintOp{x, y, color, rest});
+                prints_.push_back(PrintOp{px, py, color, rest});
                 return;
             }
         }
@@ -509,7 +521,7 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
 
 void Runtime::command(Interpreter&, const std::string& name, const std::string& args, SourceLoc) {
     // Equipment, abilities and sound only exist inside the game.
-    if (options_.console) (options_.console_out ? *options_.console_out : std::cout) << "\x1b[2m<" << name << (args.empty() ? "" : " " + args) << ">\x1b[0m" << std::endl;
+    if (options_.console) (options_.console_out ? *options_.console_out : std::cout) << "\x1b[2m<" << name << (args.empty() ? "" : " " + args) << ">\x1b[0m\n" << std::flush;
 }
 
 // -------------------------------------------------------------- globals

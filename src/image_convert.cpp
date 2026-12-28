@@ -57,7 +57,7 @@ bool read_png(const std::string& bytes, Pixels& out, std::string& error) {
     }
     if (header.size() != 13 || packed.size() < 2) return bad(kBroken);
     const std::uint32_t w = be32(header, 0), h = be32(header, 4);
-    const int bits = header[8], color = header[9];
+    const int bits = static_cast<unsigned char>(header[8]), color = static_cast<unsigned char>(header[9]);
     const bool interlaced = header[12] == 1;
     const int channels = color == 0 || color == 3 ? 1 : color == 2 ? 3 : color == 4 ? 2 : color == 6 ? 4 : 0;
     const bool small = bits == 1 || bits == 2 || bits == 4;
@@ -136,7 +136,8 @@ bool read_png(const std::string& bytes, Pixels& out, std::string& error) {
                 } else if (clear.size() == 2 && whole[0] == clear_at(0)) {
                     a = 0;
                 }
-                const std::size_t x = static_cast<std::size_t>(p.x + col * p.dx), y = static_cast<std::size_t>(p.y + row * p.dy);
+                const std::size_t x = static_cast<std::size_t>(p.x) + static_cast<std::size_t>(col) * static_cast<std::size_t>(p.dx),
+                                  y = static_cast<std::size_t>(p.y) + static_cast<std::size_t>(row) * static_cast<std::size_t>(p.dy);
                 out.argb[y * w + x] = static_cast<std::uint32_t>(a) << 24 | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
             }
         }
@@ -164,7 +165,7 @@ std::size_t nearest(const std::vector<Color>& palette, const Color& c) {
     return best;
 }
 
-int rounded(float v) { return std::clamp(static_cast<int>(v + 0.5f), 0, 255); }
+int rounded(float v) { return static_cast<int>(std::clamp(std::lround(v), 0L, 255L)); }
 std::uint32_t packed_color(const Color& c) {
     return static_cast<std::uint32_t>(rounded(c.v[0]) << 16 | rounded(c.v[1]) << 8 | rounded(c.v[2]));
 }
@@ -406,7 +407,7 @@ bool convert_images(const std::vector<Pixels>& frames, const ImageOptions& optio
         return bad("a imagem daria " + std::to_string(p.w) + "x" + std::to_string(p.h) + " caracteres, e o máximo é " +
                    std::to_string(Picture::kMaxSide) + "x" + std::to_string(Picture::kMaxSide) + ": escolha uma largura menor");
     }
-    const std::size_t each = static_cast<std::size_t>(p.w * p.h), total = each * frames.size();
+    const std::size_t each = static_cast<std::size_t>(p.w) * static_cast<std::size_t>(p.h), total = each * frames.size();
     if (total > Picture::kMaxBlocks) return bad("são quadros demais para esse tamanho: escolha uma largura menor");
 
     // The two colors of each block, and how many dots each color has.
@@ -531,7 +532,7 @@ bool preview_image(const std::string& script, Pixels& out, std::string& error) {
     out.argb.assign(static_cast<std::size_t>(out.w) * static_cast<std::size_t>(out.h), 0);
     for (int y = 0; y < out.h; ++y) {
         for (int x = 0; x < out.w; ++x) {
-            const Picture::Block b = p.block(static_cast<std::size_t>(y / 4 * p.w + x / 2));
+            const Picture::Block b = p.block(static_cast<std::size_t>(y / 4) * static_cast<std::size_t>(p.w) + static_cast<std::size_t>(x / 2));
             const std::uint8_t c = block_dot(kBlocks + b.dots, x % 2, y % 4) ? b.color : b.bg;
             if (c == Picture::kClear) continue;
             const Rgb rgb = p.color(c);

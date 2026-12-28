@@ -14,7 +14,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
+import androidx.appcompat.widget.AppCompatEditText
 import kotlin.math.max
 import kotlin.math.min
 
@@ -22,7 +22,7 @@ import kotlin.math.min
  * Source editor: line numbers, syntax colors, auto-indent and undo/redo.
  * Lines never wrap, so a source line is always one screen line.
  */
-class CodeEditor(context: Context) : EditText(context) {
+class CodeEditor(context: Context) : AppCompatEditText(context) {
     var errorLines: Set<Int> = emptySet()
         set(value) {
             field = value
@@ -57,7 +57,9 @@ class CodeEditor(context: Context) : EditText(context) {
                 else -> PlainHighlighter
             }
             // Each highlighter only takes back its own colors.
-            text.getSpans(0, text.length, ForegroundColorSpan::class.java).forEach { text.removeSpan(it) }
+            editableText.apply {
+                getSpans(0, length, ForegroundColorSpan::class.java).forEach { removeSpan(it) }
+            }
             highlightNow()
         }
 
@@ -73,8 +75,8 @@ class CodeEditor(context: Context) : EditText(context) {
         }
 
     /** Where the cursor is, from 1. */
-    val cursorLine get() = 1 + text.subSequence(0, max(0, selectionStart)).count { it == '\n' }
-    val cursorCol get() = max(0, selectionStart).let { it - text.lastIndexOf('\n', it - 1) }
+    val cursorLine get() = 1 + editableText.subSequence(0, max(0, selectionStart)).count { it == '\n' }
+    val cursorCol get() = max(0, selectionStart).let { it - editableText.lastIndexOf('\n', it - 1) }
     private val gutterText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
         textAlign = Paint.Align.RIGHT
@@ -179,7 +181,7 @@ class CodeEditor(context: Context) : EditText(context) {
         commitSnapshot()
         val a = max(selectionStart, 0)
         val b = max(selectionEnd, 0)
-        text.replace(min(a, b), max(a, b), value)
+        editableText.replace(min(a, b), max(a, b), value)
     }
 
     /** Moves the cursor to a diagnostic position ([byteCol] counts UTF-8 bytes). */
@@ -190,8 +192,8 @@ class CodeEditor(context: Context) : EditText(context) {
         }
         val index = (line - 1).coerceIn(0, max(0, l.lineCount - 1))
         val start = l.getLineStart(index)
-        val end = l.getLineEnd(index).let { if (it > start && text.getOrNull(it - 1) == '\n') it - 1 else it }
-        val offset = (start + byteColumnToIndex(text.subSequence(start, end), byteCol)).coerceAtMost(end)
+        val end = l.getLineEnd(index).let { if (it > start && editableText.getOrNull(it - 1) == '\n') it - 1 else it }
+        val offset = (start + byteColumnToIndex(editableText.subSequence(start, end), byteCol)).coerceAtMost(end)
         requestFocus()
         setSelection(offset)
         bringPointIntoView(offset)
@@ -209,7 +211,7 @@ class CodeEditor(context: Context) : EditText(context) {
 
     private fun commitSnapshot() {
         mainHandler.removeCallbacks(snapshotTask)
-        val current = text.toString()
+        val current = editableText.toString()
         if (historyIndex >= 0 && history[historyIndex].text == current) return
         while (history.size > historyIndex + 1) history.removeAt(history.size - 1)
         history.add(Snapshot(current, max(0, selectionStart)))
@@ -219,7 +221,7 @@ class CodeEditor(context: Context) : EditText(context) {
 
     private fun highlightNow() {
         mainHandler.removeCallbacks(highlightTask)
-        highlighter.apply(text)
+        highlighter.apply(editableText)
     }
 
     /** Indentation for a new line: the previous line's, one level deeper after ?, :, func and for. */

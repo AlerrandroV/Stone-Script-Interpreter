@@ -391,7 +391,7 @@ double slope(std::uint32_t h, const double* d, std::size_t dims) {
 // and the same on every system.
 double noise(const double* at, std::size_t dims) {
     std::uint32_t cell[3] = {0, 0, 0};
-    double part[3], fade[3];
+    double part[3] = {0, 0, 0}, fade[3] = {0, 0, 0};
     for (std::size_t i = 0; i < dims; ++i) {
         if (!std::isfinite(at[i])) return 0;
         const double v = std::fmod(at[i], 2147483648.0), whole = std::floor(v);
@@ -402,7 +402,7 @@ double noise(const double* at, std::size_t dims) {
     double sum = 0;
     for (unsigned corner = 0; corner < (1u << dims); ++corner) {
         std::uint32_t c[3] = {cell[0], cell[1], cell[2]};
-        double d[3], weight = 1;
+        double d[3] = {0, 0, 0}, weight = 1;
         for (std::size_t i = 0; i < dims; ++i) {
             const bool far = corner >> i & 1;
             c[i] += far;
@@ -417,9 +417,10 @@ double noise(const double* at, std::size_t dims) {
 void add_noise(HostObject& m) {
     add(m, "Noise", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 1, 3, "math.Noise", loc);
-        double at[3];
-        for (std::size_t i = 0; i < a.size(); ++i) at[i] = arg_number(in, a[i], "math.Noise", loc);
-        return Value::number(noise(at, a.size()));
+        const std::size_t dims = std::min<std::size_t>(a.size(), 3);
+        double at[3] = {0, 0, 0};
+        for (std::size_t i = 0; i < dims; ++i) at[i] = arg_number(in, a[i], "math.Noise", loc);
+        return Value::number(noise(at, dims));
     });
     add(m, "Fractal", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 3, 3, "math.Fractal", loc);
@@ -602,7 +603,8 @@ void add_integers(HostObject& m) {
     add(m, "Lcm", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 2, 2, "math.Lcm", loc);
         const std::int64_t x = whole(in, a[0], "math.Lcm", loc), y = whole(in, a[1], "math.Lcm", loc);
-        return number_like(x == 0 || y == 0 ? 0 : std::fabs(static_cast<double>(x / gcd(x, y) * y)), true);
+        const std::int64_t lcm = x == 0 || y == 0 ? 0 : x / gcd(x, y) * y;
+        return number_like(std::fabs(static_cast<double>(lcm)), true);
     });
     add(m, "IsPrime", [](Interpreter& in, Args& a, SourceLoc loc) {
         check_arity(in, a, 1, 1, "math.IsPrime", loc);
