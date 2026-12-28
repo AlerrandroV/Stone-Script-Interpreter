@@ -89,6 +89,7 @@ struct BuildProblem {
 // The same that is written to `out` and `err`, for a program to use.
 struct BuildResult {
     std::string output;
+    std::string network;       // where the game uses `http`, as "main.ss:3"; "" if it does not
     std::string package;       // Android only, like the versions
     std::string version_name;
     long version_code = 0;

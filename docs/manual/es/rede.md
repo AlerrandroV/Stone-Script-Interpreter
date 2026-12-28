@@ -1,5 +1,7 @@
 # Red
 
+<!-- arte: rede 7 -->
+
 `http` pide páginas y envía datos por internet: récords en línea, novedades y
 niveles descargados. El juego no se detiene mientras espera la respuesta.
 
@@ -74,7 +76,7 @@ archivo anterior.
 | Dónde | Cómo |
 |---|---|
 | Windows, macOS, Linux y Termux | usa el programa `curl` del sistema, que Windows 10 y macOS ya traen |
-| Android | en la IDE y en los juegos generados |
+| Android | en el IDE y en los juegos generados. Solo los juegos que usan `http` piden el permiso de internet |
 | Navegador | solo con sitios que permiten el acceso de otras páginas (CORS); si no, `error` avisa |
 
 ## Cuidado con las claves

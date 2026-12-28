@@ -28,7 +28,8 @@ sed -n '/E: activity-alias/,$p' "$work/manifest" > "$work/alias"
     fail "the launcher does not open MainActivity, so icons of installed games would disappear"
 grep -q "minSdkVersion:'24'" "$work/badging" || fail "minSdk is not 24"
 grep -q "targetSdkVersion:'36'" "$work/badging" || fail "targetSdk is not 36"
-! grep -q "uses-permission" "$work/badging" || fail "it asks for permissions"
+[ "$(grep "uses-permission" "$work/badging")" = "uses-permission: name='android.permission.INTERNET'" ] ||
+    fail "it asks for more or less than the internet"
 grep -q "extractNativeLibs(0x[0-9a-f]*)=true" "$work/manifest" || fail "extractNativeLibs is not true"
 grep -q '"mindstone.game_icon"' "$work/manifest" || fail "no place for the game's icon"
 

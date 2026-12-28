@@ -24,6 +24,7 @@ without a game, it asks for `.ss` scripts from your disk and runs them.
 | [storage](dados.md) | kept in IndexedDB; it is gone if the user clears the site's data |
 | [sound](som.md) | starts after the first click, touch or key |
 | `loc.Leave()` | shows "Fim de jogo" (game over) and a button to start again |
+| [network](rede.md) | only with sites that allow access from other pages |
 | `sys.os` | `"Web"` |
 | phone keyboard | opens when a [text field](interface.md#lists-tabs-and-fields) is touched |
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(mindstone VERSION 0.3.0 LANGUAGES CXX)
+project(mindstone VERSION 0.4.0 LANGUAGES CXX)
 
 # A new number here, on main, publishes a Release (.github/workflows/release.yml).
 # The Android app reads it from this file; these two carry their own copy.

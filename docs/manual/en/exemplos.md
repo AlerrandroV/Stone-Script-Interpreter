@@ -141,6 +141,18 @@ starts, the earlier ones stop, unless they start together, as a chord.
 
 [Code of the piano](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
 
+## News
+
+Shows the latest versions of MindStone, fetched from GitHub with [http](rede.md)
+and read with [JSON](json.md). Tap or press Enter to refresh. It needs the
+internet, so run it on your computer, in the Android app or in a page you build:
+
+```sh
+mindstone --window examples/noticias.ss
+```
+
+[Code of the news](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/noticias.ss)
+
 ## Hello
 
 The smallest example: text, colors and a key.

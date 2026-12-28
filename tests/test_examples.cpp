@@ -540,7 +540,33 @@ void test_blocos_clears_lines() {
 
 }  // namespace
 
+void test_noticias_asks_shows_and_tries_again() {
+    Game g("noticias");
+    g.step();
+    CHECK(g.rt->screen().text().find("não há rede aqui") != std::string::npos);
+    g.rt->set_network(true);
+    const auto answer = [&](int status, const std::string& body, const std::string& error) {
+        g.tap(5, 5);
+        HttpRequest q;
+        CHECK(g.rt->http()->take(q));
+        CHECK(q.url.find("https://api.github.com/") == 0);
+        g.rt->http()->finish(q.id, {status, {}, body, error});
+        g.step();
+        return g.rt->screen().text();
+    };
+    CHECK(answer(403, "{}", "").find("o site respondeu 403") != std::string::npos);
+    CHECK(answer(200, "<html>", "").find("não é JSON") != std::string::npos);
+    const std::string page = R"([{"tag_name":"v0.3.0","published_at":"2026-12-28T14:54:00Z","assets":[1,2]},{"tag_name":"v0.2.0"}])";
+    std::string seen = answer(200, page, "");
+    CHECK(seen.find("v0.3.0     2026-12-28   2 arquivos") != std::string::npos);
+    CHECK(seen.find("v0.2.0") != std::string::npos);
+    // Offline, what it had stays there.
+    seen = answer(0, "", "endereço não encontrado: confira a internet e o nome do site");
+    CHECK(seen.find("v0.3.0") != std::string::npos && seen.find("endereço não encontrado") != std::string::npos);
+}
+
 int main() {
+    test_noticias_asks_shows_and_tries_again();
     test_blocos_with_fingers();
     test_blocos_clears_lines();
     test_piano_hears_quick_taps();

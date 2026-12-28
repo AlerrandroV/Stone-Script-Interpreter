@@ -24,6 +24,7 @@ ele pede scripts `.ss` do disco e os roda.
 | [storage](dados.md) | fica no IndexedDB; some se o usuário limpar os dados do site |
 | [som](som.md) | começa depois do primeiro clique, toque ou tecla |
 | `loc.Leave()` | mostra "Fim de jogo" e um botão para recomeçar |
+| [rede](rede.md) | só com sites que permitem o acesso de outras páginas |
 | `sys.os` | `"Web"` |
 | teclado do celular | abre ao tocar num [campo de texto](interface.md#listas-abas-e-campos) |
 

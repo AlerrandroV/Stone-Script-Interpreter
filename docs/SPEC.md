@@ -1262,7 +1262,10 @@ scripts, com o caminho relativo à pasta do script principal.
     projeto: `arm64` (`arm64-v8a`), `arm` (`armeabi-v7a`) ou os dois, separados
     por vírgula. Sem a linha, todos os do runtime.
   - `assets/mindstone-engine.txt`: `lua = ARQUIVO:LINHA`, onde a Lua é usada
-    primeiro (vazio se não for), e `processors = arm64, arm`.
+    primeiro (vazio se não for), `processors = arm64, arm` e, num jogo que usa
+    `http`, `network = ARQUIVO:LINHA`.
+  - A permissão `INTERNET` só fica nos jogos que usam `http` em algum script, em
+    StoneScript ou em Lua, fora de comentários e de textos.
   - `AndroidManifest.xml` (XML binário) com textos novos no fim da tabela de
     textos: o `package` (padrão `io.github.mindstone.game.NOME`, o nome em
     minúsculas, sem acentos, com `_` no lugar do resto), o `android:label` do

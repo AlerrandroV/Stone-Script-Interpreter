@@ -1,5 +1,7 @@
 # Network
 
+<!-- arte: rede 7 -->
+
 `http` asks for pages and sends data over the internet: online high scores, news
 and downloaded levels. The game does not stop while it waits for the answer.
 
@@ -74,7 +76,7 @@ file.
 | Where | How |
 |---|---|
 | Windows, macOS, Linux and Termux | uses the system's `curl` program, which Windows 10 and macOS already have |
-| Android | in the IDE and in the games built |
+| Android | in the IDE and in the games built. Only games that use `http` ask for the internet permission |
 | Browser | only with sites that allow access from other pages (CORS); if not, `error` tells |
 
 ## Careful with keys

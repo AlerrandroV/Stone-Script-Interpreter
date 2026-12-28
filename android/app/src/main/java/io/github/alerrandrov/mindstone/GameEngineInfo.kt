@@ -8,9 +8,10 @@ import java.util.zip.ZipFile
 /**
  * What `mindstone build` put in a game (see src/apk.cpp). [luaAt] is the
  * script and the line where Lua is first used, or null in a game without
- * it; [processors] are named as in project.cfg.
+ * it; [processors] are named as in project.cfg. A game with [network] uses
+ * `http`, and so has the permission for the internet.
  */
-data class GameEngineInfo(val luaAt: Pair<String, Int>?, val processors: List<String>) {
+data class GameEngineInfo(val luaAt: Pair<String, Int>?, val processors: List<String>, val network: Boolean = false) {
     /** Whether a phone runs it. [abis] are Build.SUPPORTED_ABIS. */
     fun runsOn(abis: List<String>) = processors.any { ABIS[it] in abis }
 
@@ -22,7 +23,7 @@ data class GameEngineInfo(val luaAt: Pair<String, Int>?, val processors: List<St
             "arm" !in processors -> R.string.engine_only_64
             else -> R.string.engine_all
         }
-        return lua + " " + context.getString(phones)
+        return lua + " " + context.getString(phones) + if (network) " " + context.getString(R.string.engine_network) else ""
     }
 
     companion object {
@@ -43,6 +44,7 @@ data class GameEngineInfo(val luaAt: Pair<String, Int>?, val processors: List<St
             return GameEngineInfo(
                 lua.takeIf { it.isNotEmpty() }?.let { it.substringBeforeLast(':') to (it.substringAfterLast(':').toIntOrNull() ?: 0) },
                 values["processors"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() },
+                values["network"].orEmpty().isNotEmpty(),
             )
         }
     }

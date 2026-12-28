@@ -141,6 +141,18 @@ paran, salvo si empiezan juntas, como un acorde.
 
 [Código de Piano](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
 
+## Novedades
+
+Muestra las últimas versiones de MindStone, pedidas a GitHub con [http](rede.md) y
+leídas con [JSON](json.md). Toca o pulsa Enter para actualizar. Necesita internet,
+así que ejecútalo en tu ordenador, en la app de Android o en una página generada:
+
+```sh
+mindstone --window examples/noticias.ss
+```
+
+[Código de las novedades](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/noticias.ss)
+
 ## Hola
 
 El ejemplo más pequeño: texto, colores y una tecla.

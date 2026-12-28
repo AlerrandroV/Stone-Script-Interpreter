@@ -141,6 +141,19 @@ var musica = audio.Notes(["C4", "-", 0, ["E4", "G4"]], 0.2, "chip")
 
 [Код пианино](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
 
+## Новости
+
+Показывает последние версии MindStone: они берутся с GitHub через [http](rede.md) и
+читаются как [JSON](json.md). Коснитесь экрана или нажмите Enter, чтобы обновить.
+Нужен интернет, поэтому запускайте на компьютере, в приложении для Android или на
+собранной странице:
+
+```sh
+mindstone --window examples/noticias.ss
+```
+
+[Код новостей](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/noticias.ss)
+
 ## Привет
 
 Самый маленький пример: текст, цвета и одна клавиша.

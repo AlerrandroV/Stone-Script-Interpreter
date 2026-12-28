@@ -118,9 +118,14 @@ Android's shell, open in the project's folder, with these extra commands:
 | `git commit -m "TEXT"` | saves a version with everything that changed |
 | `git restore FILE` | undoes the changes to a file |
 | `git push`, `git pull`, `git clone LINK` | sends, receives and downloads from GitHub |
+| `wget LINK` | downloads a file to the current folder; `-O NAME` chooses the name |
+| `curl LINK` | shows the answer of a site; `-o FILE` saves it, and `-X`, `-H`, `-d` and `-I` work as on a computer |
 
 They belong to the app, not to the shell: they do not work with `|`, `>` or
 `&&`.
+
+`wget` and `curl` take only `https://` links, and save only inside the project of
+the current folder. The `^C` button cancels.
 
 When a game opened by the IDE ends, the console shows its errors and the delay of
 the sound: how long it waits in the queue, how long until it is heard, if Android

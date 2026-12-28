@@ -17,6 +17,7 @@ import javax.net.ssl.SSLException
  */
 class HttpExchange(
     private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    private val seconds: Int = 30,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     /** [headers] are names and values in turns. */
@@ -24,6 +25,7 @@ class HttpExchange(
 
     private class Problem(message: String) : Exception(message)
 
+    private val late = "o site demorou mais de $seconds segundos"
     @Volatile private var current: HttpURLConnection? = null
     @Volatile private var cancelled = false
 
@@ -47,14 +49,14 @@ class HttpExchange(
         is Problem -> e.message!!
         is UnknownHostException -> "endereço não encontrado: confira a internet e o nome do site"
         is ConnectException, is NoRouteToHostException -> "sem conexão com o site"
-        is SocketTimeoutException -> LATE
+        is SocketTimeoutException -> late
         is SSLException -> "a conexão segura com o site falhou"
         is SecurityException -> "este app não tem permissão para usar a internet"
         else -> "a conexão caiu"
     }
 
     private fun talk(asked: String, address: String, headers: Array<String>, asBody: ByteArray): Answer {
-        val end = clock() + SECONDS * 1000
+        val end = clock() + seconds * 1000L
         var method = asked
         var body = asBody
         var url = URL(address)
@@ -107,7 +109,7 @@ class HttpExchange(
     /** What is left of the time, for one step of the conversation. */
     private fun left(end: Long): Int {
         val left = end - clock()
-        if (left <= 0) throw Problem(LATE)
+        if (left <= 0) throw Problem(late)
         return left.toInt()
     }
 
@@ -138,10 +140,8 @@ class HttpExchange(
     }
 
     private companion object {
-        const val SECONDS = 30
         const val REDIRECTS = 5
         const val MAX_BODY = 16 shl 20
-        const val LATE = "o site demorou mais de 30 segundos"
         const val CANCELLED = "cancelado"
         val MOVED = intArrayOf(301, 302, 303, 307, 308)
     }

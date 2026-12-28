@@ -2,6 +2,9 @@
 <!-- What a game made with `mindstone build` is, before it gets its script,
      name, package and icon (see src/apk.cpp). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- `mindstone build` takes it out of games that do not use `http`. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

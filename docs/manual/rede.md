@@ -1,5 +1,7 @@
 # Rede
 
+<!-- arte: rede 7 -->
+
 `http` pede páginas e envia dados pela internet: recordes online, novidades e
 fases baixadas. O jogo não para enquanto espera a resposta.
 
@@ -73,7 +75,7 @@ nome, vale o do jogo. Uma resposta de erro não apaga o arquivo antigo.
 | Onde | Como |
 |---|---|
 | Windows, macOS, Linux e Termux | usa o programa `curl` do sistema, que o Windows 10 e o macOS já trazem |
-| Android | na IDE e nos jogos gerados |
+| Android | na IDE e nos jogos gerados. Só os jogos que usam `http` pedem a permissão de internet |
 | Navegador | só com sites que permitem o acesso de outras páginas (CORS); senão, `error` avisa |
 
 ## Cuidado com chaves

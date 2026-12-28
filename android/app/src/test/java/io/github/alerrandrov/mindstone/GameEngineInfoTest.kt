@@ -30,6 +30,8 @@ class GameEngineInfoTest {
         val info = GameEngineInfo.read(game("lua = fase: 1/mapa.ss:3\nprocessors = arm64, arm\n"))!!
         assertEquals("fase: 1/mapa.ss" to 3, info.luaAt)
         assertEquals(listOf("arm64", "arm"), info.processors)
+        assertFalse(info.network)
+        assertTrue(GameEngineInfo.read(game("lua =\nprocessors = arm64\nnetwork = main.ss:3\n"))!!.network)
     }
 
     @Test

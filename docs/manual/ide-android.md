@@ -115,8 +115,13 @@ do Android, aberto na pasta do projeto, com estes comandos a mais:
 | `git commit -m "TEXTO"` | salva uma versão com tudo que mudou |
 | `git restore ARQUIVO` | desfaz as mudanças de um arquivo |
 | `git push`, `git pull`, `git clone LINK` | envia, recebe e baixa do GitHub |
+| `wget LINK` | baixa um arquivo para a pasta atual; `-O NOME` escolhe o nome |
+| `curl LINK` | mostra a resposta de um site; `-o ARQUIVO` guarda, e `-X`, `-H`, `-d` e `-I` funcionam como no PC |
 
 Eles são do app, não do shell: não funcionam com `|`, `>` nem `&&`.
+
+O `wget` e o `curl` só aceitam links `https://`, e guardam só dentro do projeto da
+pasta atual. O botão `^C` cancela.
 
 Quando um jogo aberto pela IDE termina, o console mostra os erros dele e o atraso
 do som: quanto espera na fila, quanto leva até ser ouvido, se o Android souber

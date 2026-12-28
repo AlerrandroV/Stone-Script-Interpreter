@@ -114,6 +114,7 @@
     <string name="engine_all">Para celulares de 64 e 32 bits.</string>
     <string name="engine_only_64">Só para celulares de 64 bits.</string>
     <string name="engine_only_32">Só para celulares de 32 bits.</string>
+    <string name="engine_network">Usa a internet.</string>
     <string name="action_install">Instalar</string>
     <string name="problem_place">%1$s, linha %2$d</string>
     <string name="problem_error">%1$s: %2$s</string>

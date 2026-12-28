@@ -44,6 +44,7 @@ struct ApkRequest {
     std::string version_name;  // "": keep the runtime's
     std::string icon;          // a square PNG's bytes; "": keep the runtime's icon
     std::string lua;           // where the game uses Lua ("mapa.ss:3"); "": it does not
+    std::string network;       // where it uses `http`, in the same way: without it, no permission for the internet
     std::vector<std::string> abis;  // processors, by Android's names; none: all that the runtime has
     crypto::SigningKey key;
 };

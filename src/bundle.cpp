@@ -109,6 +109,82 @@ int lua_line(const std::string& text) {
     return 0;
 }
 
+// The code of a script: the same size and lines, with spaces in place of
+// comments and, without `texts`, of what is in texts, prints and drawings.
+std::string only_code(const std::string& text, bool lua, bool texts) {
+    std::string out = text;
+    const auto blank = [&](std::size_t from, std::size_t to) {
+        for (std::size_t i = from; i < std::min(to, out.size()); ++i) {
+            if (out[i] != '\n') out[i] = ' ';
+        }
+        return std::min(to, out.size());
+    };
+    const auto blank_text = [&](std::size_t from, std::size_t to) { return texts ? std::min(to, out.size()) : blank(from, to); };
+    const auto after = [&](const char* what, std::size_t from) {
+        const std::size_t at = text.find(what, from);
+        return at == std::string::npos ? text.size() : at + std::strlen(what);
+    };
+    const auto line_end = [&](std::size_t from) { return std::min(text.find('\n', from), text.size()); };
+    bool starts = true;  // only spaces so far in this line
+    for (std::size_t i = 0; i < text.size();) {
+        const char c = text[i];
+        if (text.compare(i, lua ? 4 : 2, lua ? "--[[" : "/*") == 0) {
+            i = blank(i, after(lua ? "]]" : "*/", i + 2));
+        } else if (text.compare(i, 2, lua ? "--" : "//") == 0) {
+            i = blank(i, line_end(i));
+        } else if (lua && text.compare(i, 2, "[[") == 0) {
+            i = blank_text(i, after("]]", i));
+        } else if (c == '"' || (lua && c == '\'')) {
+            std::size_t end = i + 1;
+            while (end < text.size() && text[end] != c && text[end] != '\n') end += lua && text[end] == '\\' ? 2 : 1;
+            i = blank_text(i, end + 1);
+            starts = false;
+        } else if (!lua && c == '>' && starts) {
+            const std::size_t end = line_end(i);  // only what is between two @ is code
+            while (i < end) {
+                const std::size_t open = std::min(text.find('@', i), end), close = std::min(text.find('@', open + 1), end);
+                blank_text(i, close == end ? end : open + 1);
+                i = close == end ? end : close + 1;
+            }
+        } else if (!lua && text.compare(i, 5, "ascii") == 0 && line_end(i) == i + 5) {
+            i = blank_text(i, after("asciiend", i));
+            starts = false;
+        } else {
+            starts = c == '\n' || (starts && (c == ' ' || c == '\t'));
+            ++i;
+        }
+    }
+    return out;
+}
+
+// The line that uses `http`, or 0: one of its functions, or itself given to
+// something else. Names do not care about capitals.
+int http_line(const std::string& text, bool lua) {
+    const std::string all = to_lower_ascii(text), code = only_code(all, lua, false), said = only_code(all, lua, true);
+    const auto in_name = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    const auto line_of = [&](std::size_t at) { return 1 + static_cast<int>(std::count(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(at), '\n')); };
+    for (std::size_t at = code.find("http"); at != std::string::npos; at = code.find("http", at + 1)) {
+        if ((at > 0 && in_name(code[at - 1])) || (at + 4 < code.size() && in_name(code[at + 4]))) continue;
+        std::size_t i = std::min(code.find_first_not_of(" \t", at + 4), code.size());
+        if (i < code.size() && (code[i] == '.' || code[i] == ':')) {
+            i = std::min(code.find_first_not_of(" \t", i + 1), code.size());
+            for (const char* name : {"get", "post", "request", "download", "encode", "available"}) {
+                if (code.compare(i, std::strlen(name), name) == 0) return line_of(at);
+            }
+            continue;
+        }
+        const std::size_t before = at == 0 ? std::string::npos : code.find_last_not_of(" \t", at - 1);
+        const bool given = before != std::string::npos && (std::strchr("=(,[.", code[before]) || code.compare(before < 5 ? 0 : before - 5, 6, "return") == 0);
+        if (given && (i == code.size() || std::strchr("\r\n),];", code[i]))) return line_of(at);
+    }
+    // Lua code in a text, and names worked out in Lua.
+    for (const char* where : {"stone.http", "['http']", "[\"http\"]"}) {
+        const std::size_t at = said.find(where);
+        if (at != std::string::npos) return line_of(at);
+    }
+    return 0;
+}
+
 struct FileUse {
     std::string path;  // empty: worked out by the script, or the function kept to be called later
     int line;
@@ -444,6 +520,7 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     req.version_code = opts.version_code;
     req.version_name = opts.version_name;
     req.lua = lua;
+    req.network = result.network;
     std::string error, processors;
     if (config_value(config, "processors", processors) && !processors_to_abis(processors, req.abis, error)) {
         err << "mindstone build: project.cfg: processors: " << error << "\n";
@@ -492,6 +569,7 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
     else if (lua.empty()) out << "sem Lua";
     else out << "com Lua (" << lua << ")";
     out << "; " << abis_to_processors(apk.abis) << "\n";
+    if (!result.network.empty()) out << "  internet: pede permissão, por causa de " << result.network << "\n";
     for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
     out << "  assinado com " << key_path << "\n";
     return 0;
@@ -651,6 +729,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
             {root / "packages", "packages"},
         };
         for (const auto& p : opts.search_paths) dirs.emplace_back(fs::absolute(p, ec), "");
+        if (const int line = result.network.empty() ? http_line(text, cur.lua) : 0) result.network = cur.rel + ":" + std::to_string(line);
         if (!cur.lua) {
             if (const int line = lua.empty() ? lua_line(text) : 0) lua = cur.rel + ":" + std::to_string(line);
             Diagnostics d(cur.disk.string());
