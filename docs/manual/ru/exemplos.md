@@ -40,6 +40,33 @@ mindstone --window examples/cripta.ss
 
 [Код склепа](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 
+## Блоки
+
+Укладывайте падающие фигуры и заполняйте ряды. Всё на экране нарисовано точками
+[Брайля](imagens.md): в каждом блоке 8x8 точек, фигура скользит точка за точкой, а
+заполненный ряд рассыпается в пыль. На компьютере нужно 84 столбца и 42 строки; на
+телефоне играют, держа его вертикально.
+
+```sh
+mindstone --window examples/blocos.ss
+```
+
+| Действие | Клавиатура | Касание | Геймпад |
+|---|---|---|---|
+| Двигать | ← → | ведите палец в стороны | крестовина |
+| Опускать | ↓ | ведите палец вниз | ↓ |
+| Поворачивать | ↑, Z в обратную сторону | одно касание | A, B в обратную сторону |
+| Сбросить | Пробел | резко проведите вниз | ↑ |
+| Отложить фигуру | C | коснитесь GUARDA (запас) | L1 |
+| Пауза | P | коснитесь PONTOS (очки) | Start/Options |
+| Музыка | M | во время паузы, внизу | Select/Share |
+
+Пунктирный контур показывает, куда упадёт фигура. Каждые десять рядов уровень
+растёт, и фигуры падают быстрее. Изображения скрипт создаёт сам, с помощью
+[`image.New`](imagens.md#текст-изображения).
+
+[Код блоков](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/blocos.ss)
+
 ## Остров
 
 Бесконечная карта, сделанная с помощью [шума](matematica.md#шум-рельеф-и-облака).
@@ -113,6 +140,19 @@ var musica = audio.Notes(["C4", "-", 0, ["E4", "G4"]], 0.2, "chip")
 вместе, как аккорд.
 
 [Код пианино](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
+
+## Новости
+
+Показывает последние версии MindStone: они берутся с GitHub через [http](rede.md) и
+читаются как [JSON](json.md). Коснитесь экрана или нажмите Enter, чтобы обновить.
+Нужен интернет, поэтому запускайте на компьютере, в приложении для Android или на
+собранной странице:
+
+```sh
+mindstone --window examples/noticias.ss
+```
+
+[Код новостей](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/noticias.ss)
 
 ## Привет
 

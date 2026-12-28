@@ -1,4 +1,5 @@
 // mindstone: runs StoneScript files in the terminal, or opens a console.
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -8,11 +9,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "stone/bundle.hpp"
 #include "stone/console.hpp"
 #include "stone/fetch.hpp"
+#include "stone/http_curl.hpp"
 #include "stone/image_convert.hpp"
 #include "stone/lexer.hpp"
 #include "stone/packages.hpp"
@@ -289,6 +292,13 @@ int play(Runtime& rt, bool window, long frames, const std::vector<Runtime::Press
         std::cerr << "mindstone: --audio precisa de --frames, sem --window\n";
         return 2;
     }
+    CurlTransport network(rt.http());
+    rt.set_network(true);
+    rt.serve_http = [&] {
+        network.serve();
+        // --frames does not wait between frames, but the answers take time.
+        if (frames >= 0 && network.busy()) std::this_thread::sleep_for(std::chrono::milliseconds(1000 / rt.config().fps));
+    };
     if (window) {
         WindowOptions wo;
         wo.frames = frames;

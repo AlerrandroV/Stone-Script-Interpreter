@@ -207,8 +207,7 @@ struct Game {
     }
 };
 
-Game make_game(const std::string& icon, const std::string& runtime, const std::string& lua = "",
-               const std::vector<std::string>& abis = {}) {
+ApkRequest request(const std::string& runtime) {
     static const stone::crypto::SigningKey key = [] {
         stone::crypto::SigningKey k;
         std::string error;
@@ -221,9 +220,10 @@ Game make_game(const std::string& icon, const std::string& runtime, const std::s
     req.label = "Teste";
     req.package = "com.exemplo.teste";
     req.key = key;
-    req.icon = icon;
-    req.lua = lua;
-    req.abis = abis;
+    return req;
+}
+
+Game made(const ApkRequest& req) {
     ApkResult out;
     Game g;
     g.made = make_apk(req, out, g.error);
@@ -238,6 +238,15 @@ Game make_game(const std::string& icon, const std::string& runtime, const std::s
     }
     g.manifest = attributes(g.files["AndroidManifest.xml"]);
     return g;
+}
+
+Game make_game(const std::string& icon, const std::string& runtime, const std::string& lua = "",
+               const std::vector<std::string>& abis = {}) {
+    ApkRequest req = request(runtime);
+    req.icon = icon;
+    req.lua = lua;
+    req.abis = abis;
+    return made(req);
 }
 
 const char kIconFile[] = "res/drawable-nodpi-v4/game_icon.webp";
@@ -395,6 +404,48 @@ void test_uses_lua() {
     CHECK_EQ(engine_of({{"main.ss", ">@lua.x@\n"}}), "lua = main.ss:1" + both);
     CHECK_EQ(engine_of({{"main.ss", "// usa lua\n  // lua.Import(\"m\")\nvar lualine = 1\nvar x_lua = 1\n>luar\n"}}), none);
     CHECK_EQ(engine_of({{"main.ss", ">oi\n"}}), none);
+}
+
+// Where a game uses the network, "" if it does not; from one script, or one Lua file it imports.
+std::string network_of(const std::string& text, bool in_lua = false) {
+    const std::string info = in_lua ? engine_of({{"main.ss", "var m = lua.Import(\"m\")\n"}, {"m.lua", text}}) : engine_of({{"main.ss", text}});
+    const std::size_t at = info.find("\nnetwork = ");
+    return at == std::string::npos ? "" : info.substr(at + 11, info.find('\n', at + 11) - at - 11);
+}
+
+void test_uses_network() {
+    for (const char* text : {"http.Get(\"https://a.example\")\n", "var r = HTTP . post(\"https://a.example\", 1)\n", ">@http.available@\n",
+                             ">`0,0,oi @http.available@\n", "var h = http\n", "Pede(1, http)\n", "var s = \"//\" + http.Encode(\"a\")\n",
+                             "var a = lua.Eval(\"stone.http.Get('https://a.example')\")\n",
+                             "var a = lua.Run(ascii\nlocal h = stone.http\nasciiend)\n"}) {
+        if (network_of(text).rfind("main.ss:", 0) != 0) std::cerr << "not found: " << text;
+        CHECK_EQ(network_of(text).substr(0, 8), "main.ss:");
+    }
+    CHECK_EQ(network_of("/* http.Get */\n>oi\nvar r = http.Get(\"https://a.example\")\n"), "main.ss:3");
+    for (const char* text : {"// http.Get(1)\n", "var a = 1 // http.Get(1)\n", "/*\nhttp.Get(1)\n*/\n", "var s = \"http.Get(1)\"\n", ">veja http.Get\n",
+                             ">`0,0,http.available\n", "var http2 = 1\nvar meuhttp = http2\n", "var s = \"http\"\n",
+                             "var t = ascii\nhttp.Get()\nasciiend\n", "web.Open(\"http://a.example\")\n", ">oi\n"}) {
+        CHECK_EQ(network_of(text), "");
+    }
+    CHECK_EQ(network_of("local a = 1\nreturn stone.http.Get('https://a.example')\n", true), "m.lua:2");
+    CHECK_EQ(network_of("local s = stone\nreturn s.http:Get('https://a.example')\n", true), "m.lua:2");
+    CHECK_EQ(network_of("return stone['http']\n", true), "m.lua:1");
+    for (const char* text : {"-- stone.http.Get()\nreturn 1\n", "--[[\nstone.http.Get()\n]]\nreturn 1\n", "return 'http.Get'\n", "return [[http.Get]]\n",
+                             "local http = 1\nreturn 1\n"}) {
+        CHECK_EQ(network_of(text, true), "");
+    }
+
+    const std::string runtime = read(MINDSTONE_TEST_RUNTIME_APK);
+    const auto asks = [&](const std::string& where) {
+        ApkRequest req = request(runtime);
+        req.network = where;
+        const Game g = made(req);
+        CHECK(g.made);
+        CHECK(!g.has("uses-permission", "android.permission.REQUEST_INSTALL_PACKAGES"));
+        return g.has("uses-permission", "android.permission.INTERNET");
+    };
+    CHECK(asks("main.ss:1"));
+    CHECK(!asks(""));
 }
 
 void test_processors() {
@@ -568,6 +619,7 @@ int main() {
     test_game_base();
     test_a_game_is_not_a_runtime();
     test_uses_lua();
+    test_uses_network();
     test_processors();
     using namespace stone::crypto;
     {  // SHA-256 test vectors (FIPS 180-2)

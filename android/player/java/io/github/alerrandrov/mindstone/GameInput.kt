@@ -12,6 +12,10 @@ import kotlin.math.max
  *
  * Tested with a DualShock 4: on Android its D-pad arrives as the HAT axes
  * and L2/R2 as trigger axes, so both come through [onMotion] as well.
+ *
+ * One event may be several calls to the engine (a key and its text, a button
+ * and its action). The frames run through [step], so that none of them falls
+ * between two of those calls and sees half an event.
  */
 class GameInput(private val engine: () -> Long) {
     // Gamepad slots: the device id in each slot, or -1.
@@ -27,12 +31,18 @@ class GameInput(private val engine: () -> Long) {
 
     fun isGamepad(event: KeyEvent) = isGamepadSource(event.source)
 
+    /** Runs a frame of the game; from any thread. */
+    @Synchronized
+    fun step() = NativeEngine.step(engine())
+
     /** Registers a gamepad that is already connected or was just plugged in. */
+    @Synchronized
     fun deviceAdded(device: InputDevice?) {
         if (device == null || device.isVirtual || !isGamepadSource(device.sources)) return
         slotFor(device.id, device.name)
     }
 
+    @Synchronized
     fun deviceRemoved(deviceId: Int) {
         val index = padIds.indexOf(deviceId)
         if (index < 0) return
@@ -42,6 +52,7 @@ class GameInput(private val engine: () -> Long) {
     }
 
     /** Returns true if the event was used. */
+    @Synchronized
     fun onKey(event: KeyEvent, down: Boolean): Boolean {
         val handle = engine()
         if (handle == 0L) return false
@@ -78,6 +89,7 @@ class GameInput(private val engine: () -> Long) {
     }
 
     /** Sticks, triggers and the HAT D-pad. Returns true if the event was used. */
+    @Synchronized
     fun onMotion(event: MotionEvent): Boolean {
         if (!isGamepadSource(event.source) || event.actionMasked != MotionEvent.ACTION_MOVE) return false
         val handle = engine()
@@ -142,6 +154,7 @@ class GameInput(private val engine: () -> Long) {
     }
 
     /** Lets go of everything, e.g. when the game loses focus. */
+    @Synchronized
     fun releaseAll() {
         val handle = engine()
         if (handle == 0L) return

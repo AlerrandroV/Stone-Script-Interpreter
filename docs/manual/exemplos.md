@@ -39,6 +39,33 @@ ela gira pela metade, com mais precisão. Os botões aparecem no primeiro toque.
 
 [Código da Cripta](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 
+## Blocos
+
+Encaixe as peças que caem e complete linhas. Tudo na tela é desenhado com
+pontos [braille](imagens.md): cada bloco tem 8x8 pontos, a peça desliza ponto a
+ponto e a linha completa vira poeira. Pede 84 colunas e 42 linhas no computador;
+no celular, joga-se em pé.
+
+```sh
+mindstone --window examples/blocos.ss
+```
+
+| Ação | Teclado | Toque | Controle |
+|---|---|---|---|
+| Mover | ← → | arraste para os lados | direcional |
+| Descer | ↓ | arraste para baixo | ↓ |
+| Girar | ↑, Z ao contrário | um toque | A, B ao contrário |
+| Derrubar | Espaço | jogue o dedo para baixo | ↑ |
+| Guardar a peça | C | toque em GUARDA | L1 |
+| Pausa | P | toque em PONTOS | Start/Options |
+| Música | M | na pausa, embaixo | Select/Share |
+
+O contorno pontilhado mostra onde a peça vai cair. A cada dez linhas o nível
+sobe e as peças caem mais depressa. As imagens são montadas pelo próprio script,
+com [`image.New`](imagens.md#o-texto-da-imagem).
+
+[Código dos blocos](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/blocos.ss)
+
 ## Ilha
 
 Um mapa sem fim feito com [ruído](matematica.md#ruído-terrenos-e-nuvens). Setas,
@@ -111,6 +138,18 @@ muda o WAV. O código guarda uma melodia só: quando uma nota começa, as
 anteriores param, a não ser que comecem juntas, como um acorde.
 
 [Código do piano](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
+
+## Novidades
+
+Mostra as últimas versões do MindStone, buscadas no GitHub com [http](rede.md) e
+lidas com [JSON](json.md). Toque ou aperte Enter para atualizar. Precisa de
+internet, então rode no seu computador, no app Android ou numa página gerada:
+
+```sh
+mindstone --window examples/noticias.ss
+```
+
+[Código das novidades](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/noticias.ss)
 
 ## Olá
 

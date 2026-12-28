@@ -78,6 +78,24 @@ bin\mindstone.exe share\mindstone\examples\cripta.ss
 The app has an editor, a console, a terminal and the example games. A new version
 installs over the old one and keeps your projects. See [Android](android.md).
 
+## Termux
+
+[Termux](https://termux.dev) is a terminal for Android. There the installer
+builds mindstone on the device itself, because the Linux binaries do not run on
+Android:
+
+```sh
+pkg install cmake clang make git readline
+curl -fsSL https://raw.githubusercontent.com/AlerrandroV/Stone-Script-Interpreter/main/install.sh | bash
+```
+
+Everything goes to Termux's own folder, which is already in the `PATH`: just type
+`mindstone`. The tests do not run, to make the installation faster; `--tests`
+turns them on.
+
+In Termux the games run in the terminal, with no window, sound or touch. For
+those, use the app above.
+
 ## Browser
 
 There is nothing to install: download

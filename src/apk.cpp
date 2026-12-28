@@ -234,10 +234,8 @@ bool contains(const std::vector<std::string>& list, const std::string& item) {
 }
 
 // Up to 0.1.0.59 the IDE itself became the game, and these are its parts to
-// leave out. What only the IDE does: a game does not download or install anything.
-bool is_ide_permission(const std::string& name) {
-    return name == "android.permission.INTERNET" || name == "android.permission.REQUEST_INSTALL_PACKAGES";
-}
+// leave out. What only the IDE does: a game does not install anything.
+bool is_ide_permission(const std::string& name) { return name == "android.permission.REQUEST_INSTALL_PACKAGES"; }
 
 bool is_ide_file(const std::string& name) {
     static const std::string git = "/libmindstone_git.so";  // the history of projects, in every lib/ABI
@@ -463,7 +461,8 @@ bool patch_manifest(const std::string& in, const ApkRequest& req, std::string& o
                             error = "o runtime pede uma versão de testes do Android (minSdk " + raw_text + ")";
                             return false;
                         }
-                    } else if (element == "uses-permission" && id == kAttrName && is_ide_permission(raw_text)) {
+                    } else if (element == "uses-permission" && id == kAttrName &&
+                               (is_ide_permission(raw_text) || (req.network.empty() && raw_text == "android.permission.INTERNET"))) {
                         removing_at = depth;
                         removed.emplace_back(at, at + size);
                     } else if (element == "application" && (id == kAttrIcon || id == kAttrRoundIcon)) {
@@ -764,7 +763,8 @@ bool make_apk(const ApkRequest& req, ApkResult& out, std::string& error) {
     kept.push_back(stored_entry("assets/game.msb", req.game));
     if (out.chosen) {
         const std::string info = "lua =" + (req.lua.empty() ? "" : " " + req.lua) + "\nprocessors = " +
-                                 abis_to_processors(abis) + "\n";
+                                 abis_to_processors(abis) + "\n" +
+                                 (req.network.empty() ? "" : "network = " + req.network + "\n");
         kept.push_back(stored_entry(kEngineInfo, info));
     }
 

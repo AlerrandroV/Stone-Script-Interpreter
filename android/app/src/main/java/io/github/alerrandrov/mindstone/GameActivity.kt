@@ -24,7 +24,8 @@ class GameActivity : GameScreen() {
 
     override fun ended(handle: Long) {
         val load = parseDiagnostics(NativeEngine.loadErrors(handle)).joinToString("\n") { "linha ${it.line}: ${it.message}" }
-        runName?.let { ConsoleSession.gameEnded(it, load, NativeEngine.errors(handle)) }
+        val heard = sound?.run { soundReport(rate, ahead, total, breaks, fast) }.orEmpty()
+        runName?.let { ConsoleSession.gameEnded(it, load, NativeEngine.errors(handle), heard) }
     }
 
     companion object {

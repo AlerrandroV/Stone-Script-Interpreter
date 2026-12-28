@@ -95,7 +95,7 @@ object ConsoleSession {
     }
 
     /** A game started from the IDE ended. */
-    fun gameEnded(name: String, loadErrors: String, errors: String) {
+    fun gameEnded(name: String, loadErrors: String, errors: String, sound: String = "") {
         val text = StringBuilder(Transcript.dim("── $name terminou"))
         when {
             loadErrors.isNotBlank() -> text.append(Transcript.dim(":") + "\n" + Transcript.red(loadErrors.trimEnd()) + "\n")
@@ -106,6 +106,7 @@ object ConsoleSession {
             }
             else -> text.append(Transcript.dim(" sem erros") + "\n")
         }
+        if (sound.isNotEmpty()) text.append(Transcript.dim("  $sound") + "\n")
         transcript.append(text)
     }
 }
@@ -124,7 +125,7 @@ object ShellSession {
     var busy = false
         private set
     private var toolBusy = false  // a `mindstone pkg` is downloading
-    private var gitWork: GitProgress? = null
+    private var cancelWork: (() -> Unit)? = null  // of a git or a download
 
     /** A `git pull` is changing files that an editor may have open. */
     var receiving = false
@@ -292,6 +293,7 @@ object ShellSession {
             "help" -> { transcript.append(HELP); return }
             "mindstone" -> { mindstone(activity, words.drop(1)); return }
             "git" -> { git(activity, words.drop(1)); return }
+            "wget", "curl" -> { download(activity, words); return }
         }
         lineOpen = true
         busy = true
@@ -326,9 +328,9 @@ object ShellSession {
 
     /** Stops what is running. Without a terminal there is no Ctrl+C to send, so the shell starts over. */
     fun interrupt(activity: Activity) {
-        gitWork?.let { now ->
+        cancelWork?.let { cancel ->
             transcript.append("^C\n")
-            thread(name = "mindstone-cancel") { now.cancel() }
+            thread(name = "mindstone-cancel") { cancel() }
             return
         }
         if (!busy) return
@@ -443,26 +445,49 @@ object ShellSession {
         val dir = cwd ?: folder(app)
         val remotes = Remotes(store, GitHub.of(app))
         val progress = GitProgress()
-        if (command is GitCommand.Clone) return git(progress) { command.download(remotes, progress) + "\n" }
+        if (command is GitCommand.Clone) return work(progress::cancel) { command.download(remotes, progress) + "\n" }
         val project = store.projectOf(dir) ?: return problem("entre na pasta de um projeto (cd NOME)")
         val versions = Versions(store, project)
         if (!versions.started) return problem("este projeto ainda não guarda versões; comece em Versões, no menu do projeto")
-        git(progress, changesFiles = command is GitCommand.Pull) {
-            command.run(versions, remotes, progress) { path ->
-                // Only the folder is followed: a link may be in the place of the file.
-                val file = resolve(path).normalize()
-                project.relative(file.parentFile ?: file)?.let { if (it.isEmpty()) file.name else "$it/${file.name}" }
-                    ?: throw ProjectException("não é um arquivo deste projeto: $path")
+        work(progress::cancel, changesFiles = command is GitCommand.Pull) {
+            command.run(versions, remotes, progress) { path -> relative(project, path) }
+        }
+    }
+
+    /** A path typed here, as one of the project. */
+    private fun relative(project: Project, path: String): String {
+        // Only the folder is followed: a link may be in the place of the file.
+        val file = resolve(path).normalize()
+        return project.relative(file.parentFile ?: file)?.let { if (it.isEmpty()) file.name else "$it/${file.name}" }
+            ?: throw ProjectException("não é um arquivo deste projeto: $path")
+    }
+
+    /** `wget` and `curl`, which save only inside the project of the shell's folder. */
+    private fun download(activity: Activity, words: List<String>) {
+        val command = try {
+            DownloadCommand.parse(words[0], words.drop(1))
+        } catch (e: ProjectException) {
+            transcript.append(Transcript.red(e.message.orEmpty()) + "\n")
+            return
+        }
+        val app = activity.applicationContext
+        val project = ProjectStore.open(app).projectOf(cwd ?: folder(app))
+        val exchange = HttpExchange(seconds = 300)
+        work(exchange::cancel) {
+            command.run(exchange) { path ->
+                if (project == null) throw ProjectException("para guardar um arquivo, entre na pasta de um projeto (cd NOME)")
+                project.dir.resolve(relative(project, path))
             }
         }
     }
 
-    private fun git(progress: GitProgress, changesFiles: Boolean = false, work: () -> String) {
+    /** Runs [work] off the main thread and shows what it returns. ^C calls [cancel]. */
+    private fun work(cancel: () -> Unit, changesFiles: Boolean = false, work: () -> String) {
         toolBusy = true
-        gitWork = progress
+        cancelWork = cancel
         receiving = changesFiles
         onPromptChanged?.invoke()
-        thread(name = "mindstone-git", isDaemon = true) {
+        thread(name = "mindstone-work", isDaemon = true) {
             var error: String? = null
             val text = try {
                 work()
@@ -472,7 +497,7 @@ object ShellSession {
             }
             main.post {
                 toolBusy = false
-                gitWork = null
+                cancelWork = null
                 receiving = false
                 transcript.append(text)
                 error?.let { transcript.append(Transcript.red(it.trimEnd()) + "\n") }
@@ -538,6 +563,8 @@ object ShellSession {
         |  mindstone version         mostra a versão
         |Versões do projeto da pasta atual:
         |${GitCommand.HELP.trimEnd().replace("\n", "\n        |")}
+        |Da internet:
+        |${DownloadCommand.HELP.trimEnd().replace("\n", "\n        |")}
         |Do terminal:
         |  clear      limpa a tela
         |  exit       reinicia o shell
@@ -546,4 +573,11 @@ object ShellSession {
         |Os projetos ficam em ~/projects; ${'$'}MINDSTONE_PROJECT é a pasta do projeto atual.
         |Nomes com espaço vão entre aspas: mindstone run "Meu jogo/main.ss"
         |""".trimMargin()
+}
+
+/** How late the sound of a game was, for the console; empty if it played none. */
+fun soundReport(rate: Int, ahead: Int, total: Int, breaks: Int, fast: Boolean): String {
+    if (rate == 0) return ""
+    val heard = if (total > 0) ", $total ms até ouvir" else ""
+    return "som: $ahead ms na fila$heard, $breaks falha(s), $rate Hz, modo ${if (fast) "rápido" else "comum"}"
 }

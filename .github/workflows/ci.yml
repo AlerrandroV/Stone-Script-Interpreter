@@ -70,6 +70,31 @@ jobs:
           name: mindstone-${{ matrix.name }}
           path: mindstone-${{ matrix.name }}.tar.gz
 
+  # install.sh on Termux, which is Android: another C library, and a PREFIX
+  # variable that CMake reads.
+  termux:
+    name: termux (Android)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install and test in Termux
+        run: |
+          cat > termux.sh <<'EOF'
+          set -e
+          # pkg draws a mirror among those that answer, and one that answers may
+          # still lack the package list: draw again.
+          for attempt in 1 2 3 4 5; do
+            if yes | pkg --check-mirror update -y; then break; fi
+          done
+          pkg install -y cmake clang make git readline
+          bash /src/install.sh --tests --build-dir ~/build
+          mindstone --version
+          mindstone "$PREFIX/share/mindstone/examples/blocos.ss" --frames 60 --no-storage > /dev/null
+          EOF
+          chmod -R a+rX .
+          docker run --rm -v "$PWD:/src:ro" termux/termux-docker:x86_64 bash /src/termux.sh
+
   # Windows with MSVC. The C++ runtime is linked statically, so the zip holds
   # a single mindstone.exe that runs without installing anything else.
   windows:
@@ -214,6 +239,8 @@ jobs:
           node export.mjs ../../export.html
           ../../build-host/mindstone build ../image/quadrados.ss --name Imagem --runtime ../../mindstone-web.html -o ../../image.html
           node image.mjs ../../image.html
+          ../../build-host/mindstone build ../http/web.ss --name Rede --runtime ../../mindstone-web.html -o ../../http.html
+          node http.mjs ../../http.html
 
       - uses: actions/upload-artifact@v6
         with:

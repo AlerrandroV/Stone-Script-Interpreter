@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <memory>
+#include <utility>
 
 #include "stone/audio.hpp"
 #include "stone/interpreter.hpp"
@@ -64,6 +65,7 @@ struct Library {
     int next_source = 1;
     std::vector<NamedSynth> synths;
     std::vector<LoadedSound> loaded;
+    int downloads = 0;  // of the runtime, when `loaded` was last right
 };
 
 struct TableObject;
@@ -215,20 +217,7 @@ Value shown(float v) { return Value::number(std::round(static_cast<double>(v) * 
 
 // ----------------------------------------------------------------- files
 
-// Loose scripts share one storage folder, so each folder of scripts has its
-// own sounds there; a project or a packaged game has a storage folder of its own.
-std::string save_folder(const Interpreter& in) {
-    const auto& o = in.options();
-    if (o.storage_dir.empty()) return "";
-    std::string dir = o.storage_dir + "/audio";
-    if (o.files || !o.storage_base.empty()) return dir;
-    // The folder's whole path as a number (FNV-1a): it may be long or have accents.
-    std::uint64_t h = 14695981039346656037u;
-    for (char c : in.main_dir()) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211u;
-    char name[24];
-    std::snprintf(name, sizeof(name), "/_%016llx", static_cast<unsigned long long>(h));
-    return dir + name;
-}
+std::string save_folder(const Interpreter& in) { return data_folder(in, "audio"); }
 
 Value load(const Call& c) {
     const std::string path = arg_text(c.in, c.a[0]);
@@ -246,12 +235,15 @@ Value load(const Call& c) {
         if (!file.empty()) break;
     }
     if (file.empty()) {
-        const std::string saved = save_folder(c.in);
-        if (!saved.empty()) file = audio_file_in(saved, path);
+        for (const char* kind : {"audio", "downloads"}) {
+            const std::string saved = data_folder(c.in, kind);
+            if (file.empty() && !saved.empty()) file = audio_file_in(saved, path);
+        }
     }
     if (file.empty()) c.fail(": '%s' not found", path.c_str());
 
     auto& loaded = c.lib->loaded;
+    if (std::exchange(c.lib->downloads, c.lib->rt->downloads) != c.lib->rt->downloads) loaded.clear();
     for (std::size_t i = loaded.size(); i-- > 0;) {
         if (auto sound = loaded[i].sound.lock()) {
             if (loaded[i].file == file) return c.sound(std::move(sound));
@@ -281,9 +273,7 @@ Value load(const Call& c) {
 // Only a plain name, in the game's own folder: a game writes nowhere else.
 std::string plain_name(const Call& c, std::size_t i) {
     const std::string name = arg_text(c.in, c.a[i]);
-    bool good = name.size() > 4 && name.size() <= 100 && name[0] != '.' && to_lower_ascii(name.substr(name.size() - 4)) == ".wav";
-    for (char ch : name) good = good && ch != '/' && ch != '\\' && ch != ':' && static_cast<unsigned char>(ch) >= 32;
-    if (!good) c.fail(" expects a plain name ending in .wav, got '%s'", name.c_str());
+    if (!is_data_name(name) || name.size() < 5 || to_lower_ascii(name.substr(name.size() - 4)) != ".wav") c.fail(" expects a plain name ending in .wav, got '%s'", name.c_str());
     return name;
 }
 
@@ -295,19 +285,9 @@ void forget(const Call& c, const std::string& file) {
 
 void save(const Call& c, const Sound& sound) {
     const std::string name = plain_name(c, 0);
-    const std::string dir = save_folder(c.in), path = dir + "/" + name, aside = path + ".tmp";
+    const std::string dir = save_folder(c.in);
     if (dir.empty()) c.fail(": this game has no folder for its data");
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    const std::string bytes = write_wav(sound);
-    std::FILE* f = std::fopen(aside.c_str(), "wb");
-    bool ok = f && std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
-    if (f && std::fclose(f) != 0) ok = false;
-    if (ok) fs::rename(aside, path, ec);
-    if (!ok || ec) {
-        fs::remove(aside, ec);
-        c.fail(": could not write '%s'", name.c_str());
-    }
+    if (!write_data_file(dir, name, write_wav(sound))) c.fail(": could not write '%s'", name.c_str());
     forget(c, audio_file_in(dir, name));
 }
 

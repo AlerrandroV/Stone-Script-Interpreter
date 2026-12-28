@@ -88,9 +88,19 @@ Quando a versão no `CMakeLists.txt` muda na `main` e todos os testes passam, o
 workflow `release.yml` publica um Release com os binários, o APK assinado, a
 página web e um `SHA256SUMS`. É de lá que o `install.sh` baixa.
 
+### Termux (Android)
+
+No [Termux](https://termux.dev) o `install.sh` compila no próprio aparelho e
+instala na pasta do Termux. Os jogos rodam no terminal, sem janela nem som:
+
+```sh
+pkg install cmake clang make git readline
+curl -fsSL https://raw.githubusercontent.com/AlerrandroV/Stone-Script-Interpreter/main/install.sh | bash
+```
+
 ### Windows
 
-O `install.sh` é só para Linux e macOS. No Windows, baixe o
+O `install.sh` é só para Linux, macOS e Termux. No Windows, baixe o
 `mindstone-windows-x86_64.zip` (ou `-arm64`) do último Release
 e extraia onde quiser. O `mindstone.exe` fica em `bin\` e
 não precisa de mais nada instalado. Rode no Windows Terminal ou no console
@@ -127,6 +137,8 @@ ctest --test-dir build
 ./build/mindstone examples/snake.ss   # roda um jogo no terminal (Esc sai)
 ./build/mindstone examples/cripta.ss  # tiro em primeira pessoa, com som (terminal 120x37)
 ./build/mindstone --window examples/cripta.ss  # o mesmo jogo numa janela
+./build/mindstone --window examples/blocos.ss  # peças que caem, desenhadas ponto a ponto em braille
+./build/mindstone --window examples/noticias.ss  # as últimas versões, buscadas no GitHub (http e json)
 ./build/mindstone examples/ilha.ss    # mapa sem fim, com as funções de math da SPEC 14.2
 ./build/mindstone examples/sons.ss    # efeitos e música feitos de números (audio, SPEC 14.3)
 ./build/mindstone image foto.png --width 60  # uma imagem vira um script que a desenha (SPEC 14.4)

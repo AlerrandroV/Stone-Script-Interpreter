@@ -45,6 +45,8 @@ var TRECHOS = [
 ^["commits: ", "commits: ", "commits: ", "коммиты: "],
 ^["#ffd75f,recorde", "#ffd75f,best", "#ffd75f,récord", "#ffd75f,рекорд"],
 ^["#c8c8d0,jogo", "#c8c8d0,game", "#c8c8d0,juego", "#c8c8d0,игра"],
+^["#a8e08a,jogo", "#a8e08a,game", "#a8e08a,juego", "#a8e08a,игра"],
+^["um site", "a site", "un sitio", " сайт"],
 ^["(jogo fechado)", "(game closed)", "(juego cerrado)", "(игра закрыта)"],
 ^["  vida?  ", "  life?  ", "  vida?  ", " жизнь?  "],
 ^["?  joga", "?  plays", "?  juega", "?  играет"],

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(mindstone VERSION 0.3.0 LANGUAGES CXX)
+project(mindstone VERSION 0.4.0 LANGUAGES CXX)
 
 # A new number here, on main, publishes a Release (.github/workflows/release.yml).
 # The Android app reads it from this file; these two carry their own copy.
@@ -64,7 +64,10 @@ add_library(stone_core STATIC
   src/crypto.cpp
   src/diagnostic.cpp
   src/image.cpp
+  src/http.cpp
+  src/http_library.cpp
   src/interpreter.cpp
+  src/json_library.cpp
   src/lexer.cpp
   src/lua_bridge.cpp
   src/natives.cpp
@@ -98,7 +101,7 @@ if(NOT MSVC)
 endif()
 # Four copies go in each APK: what does not run every frame is made small.
 if(ANDROID)
-  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/image.cpp src/image_convert.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
+  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/http.cpp src/http_library.cpp src/image.cpp src/image_convert.cpp src/json_library.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
@@ -155,6 +158,7 @@ endif()
 add_library(stone_cli STATIC
   src/console.cpp
   src/fetch.cpp
+  src/http_curl.cpp
   src/terminal.cpp
   src/terminal_posix.cpp
   src/terminal_windows.cpp
@@ -162,13 +166,19 @@ add_library(stone_cli STATIC
   src/window_runner.cpp
   src/audio_sdl.cpp
 )
-target_link_libraries(stone_cli PUBLIC stone_build stone_core)
+find_package(Threads REQUIRED)
+target_link_libraries(stone_cli PUBLIC stone_build stone_core Threads::Threads)
 target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
 
 # The window runtime: SDL3, built from source and linked statically, so the
 # binary stays a single file. SDL opens X11/Wayland, the GPU and gamepads
 # only when a window is asked for, so terminal use needs none of them.
-option(MINDSTONE_WINDOW "Build the window runtime (downloads and builds SDL3)" ON)
+# SDL3 on Android needs the Java part of an app, which Termux does not have.
+set(MINDSTONE_WINDOW_DEFAULT ON)
+if(ANDROID)
+  set(MINDSTONE_WINDOW_DEFAULT OFF)
+endif()
+option(MINDSTONE_WINDOW "Build the window runtime (downloads and builds SDL3)" ${MINDSTONE_WINDOW_DEFAULT})
 if(MINDSTONE_WINDOW)
   include(FetchContent)
   if(POLICY CMP0135)
@@ -307,6 +317,31 @@ foreach(t markdown docs examples)
   endif()
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
+add_executable(test_http tests/test_http.cpp)
+target_link_libraries(test_http PRIVATE stone_core)
+target_compile_options(test_http PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME http COMMAND test_http)
+add_executable(fake_curl tests/http/fake_curl.cpp)
+add_executable(test_http_curl tests/test_http_curl.cpp)
+target_link_libraries(test_http_curl PRIVATE stone_cli)
+target_compile_options(test_http_curl PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME http_curl COMMAND test_http_curl $<TARGET_FILE:fake_curl>)
+# It counts what is left in the temporary folder: one of its own.
+set(HTTP_CURL_TMP ${CMAKE_CURRENT_BINARY_DIR}/http_curl_tmp)
+file(MAKE_DIRECTORY ${HTTP_CURL_TMP})
+set_tests_properties(http_curl PROPERTIES ENVIRONMENT "TMPDIR=${HTTP_CURL_TMP};TMP=${HTTP_CURL_TMP};TEMP=${HTTP_CURL_TMP}")
+# With the real one. Windows' curl trusts only the system's certificates.
+find_program(PYTHON3 python3)
+find_program(OPENSSL openssl)
+find_program(CURL curl)
+if(PYTHON3 AND OPENSSL AND CURL AND UNIX AND NOT APPLE)
+  add_test(NAME http_site COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DDIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/http
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/http_site -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/http/run.cmake)
+endif()
+add_executable(test_json tests/test_json.cpp)
+target_link_libraries(test_json PRIVATE stone_core)
+target_compile_options(test_json PRIVATE ${MINDSTONE_WARNINGS})
+add_test(NAME json COMMAND test_json)
 add_executable(test_image tests/test_image.cpp)
 target_link_libraries(test_image PRIVATE stone_build)
 target_compile_options(test_image PRIVATE ${MINDSTONE_WARNINGS})
@@ -341,7 +376,7 @@ foreach(script ${SAMPLE_SCRIPTS})
 endforeach()
 
 # The examples must run without runtime errors.
-foreach(example hello snake cripta ilha sons piano)
+foreach(example hello snake cripta ilha sons piano blocos)
   add_test(NAME example_${example}
            COMMAND mindstone --no-storage --seed 3 --frames 300 --press 20:down --press 60:left --press 100:primary
                    ${CMAKE_SOURCE_DIR}/examples/${example}.ss)

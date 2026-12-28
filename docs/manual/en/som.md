@@ -188,6 +188,9 @@ Converting to 8 bits makes the sound rougher, as in old consoles.
   minutes in stereo per file.
 - 32 sounds at the same time. With all of them busy, the oldest one that is not
   in `loop` goes.
+- Bluetooth headphones and speakers delay the sound of any app, some more than
+  others, and the game cannot remove that delay. To play in time, use wired
+  headphones or the speaker.
 
 ## Where there is sound
 

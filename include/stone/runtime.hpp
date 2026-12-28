@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <ostream>
 #include <unordered_map>
@@ -9,6 +10,7 @@
 
 #include "stone/audio.hpp"
 #include "stone/color.hpp"
+#include "stone/http.hpp"
 #include "stone/interpreter.hpp"
 #include "stone/screen.hpp"
 #include "stone/ui.hpp"
@@ -190,6 +192,14 @@ public:
     void record_audio() { recording_ = true; }
     const std::vector<std::int16_t>& recorded_audio() const { return recorded_; }
 
+    // The network (SPEC 14.6). A host that has one says so before the script is
+    // loaded, and serves http() after each frame.
+    void set_network(bool available) { network_ = available; }
+    bool network() const { return network_; }
+    std::function<void()> serve_http;  // called after each frame, if set
+    int downloads = 0;  // files http.Download has written: audio.Load reads again
+    const std::shared_ptr<HttpClient>& http() const { return http_; }
+
     // Input state of the current frame, for the ui.
     const Options& options() const { return options_; }
     const ButtonSet& keyboard() const { return keyboard_; }
@@ -240,6 +250,9 @@ private:
     bool recording_ = false, audio_started_ = false;
     std::vector<std::int16_t> recorded_;
     double audio_owed_ = 0;  // part of a sample left from the last step
+    std::shared_ptr<HttpClient> http_ = std::make_shared<HttpClient>();
+    std::shared_ptr<HttpLibrary> http_library_;
+    bool network_ = false;
     std::unique_ptr<Interpreter> interp_;
     std::shared_ptr<ScriptInstance> main_;
     Screen base_, final_;

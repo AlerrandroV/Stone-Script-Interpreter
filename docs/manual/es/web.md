@@ -24,6 +24,7 @@ un juego, pide scripts `.ss` de tu disco y los ejecuta.
 | [storage](dados.md) | se guarda en IndexedDB; desaparece si el usuario borra los datos del sitio |
 | [sonido](som.md) | empieza después del primer clic, toque o tecla |
 | `loc.Leave()` | muestra "Fim de jogo" (fin del juego) y un botón para empezar de nuevo |
+| [red](rede.md) | solo con sitios que permiten el acceso de otras páginas |
 | `sys.os` | `"Web"` |
 | teclado del móvil | se abre al tocar un [campo de texto](interface.md#listas-pestañas-y-campos) |
 

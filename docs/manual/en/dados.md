@@ -29,16 +29,11 @@ space: an imported file does not see the keys of the other.
 
 ## Keeping lists and objects
 
-Join the items in a text, or use the `json` package:
-
-```sh
-mindstone pkg install json
-```
+Put the items into a text with [JSON](json.md):
 
 ```stonescript trecho
-var json = lua.Import("json")
-storage.Set("map", json.encode([1, 2, 3]))
-var map = json.decode(storage.Get("map", "[]"))
+storage.Set("map", json.Text([1, 2, 3]))
+var map = json.Parse(storage.Get("map", "[]"))
 ```
 
 ## Where it is kept

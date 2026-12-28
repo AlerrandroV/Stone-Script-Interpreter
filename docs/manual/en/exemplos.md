@@ -40,6 +40,33 @@ first touch.
 
 [Code of Crypt](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 
+## Blocks
+
+Fit the falling pieces together and complete lines. Everything on the screen is
+drawn with [braille](imagens.md) dots: each block has 8x8 dots, the piece slides
+dot by dot and a complete line turns into dust. It asks for 84 columns and 42
+rows on a computer; on a phone, it is played upright.
+
+```sh
+mindstone --window examples/blocos.ss
+```
+
+| Action | Keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Move | ← → | drag sideways | d-pad |
+| Go down | ↓ | drag down | ↓ |
+| Rotate | ↑, Z the other way | a tap | A, B the other way |
+| Drop | Space | flick down | ↑ |
+| Hold the piece | C | tap GUARDA (hold) | L1 |
+| Pause | P | tap PONTOS (score) | Start/Options |
+| Music | M | while paused, at the bottom | Select/Share |
+
+The dotted outline shows where the piece will land. Every ten lines the level
+goes up and the pieces fall faster. The script builds its own images, with
+[`image.New`](imagens.md#the-text-of-the-image).
+
+[Code of the blocks](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/blocos.ss)
+
 ## Isle
 
 An endless map made with [noise](matematica.md#noise-terrain-and-clouds).
@@ -113,6 +140,18 @@ and it does not change the WAV. The code holds a single melody: when a note
 starts, the earlier ones stop, unless they start together, as a chord.
 
 [Code of the piano](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/piano.ss)
+
+## News
+
+Shows the latest versions of MindStone, fetched from GitHub with [http](rede.md)
+and read with [JSON](json.md). Tap or press Enter to refresh. It needs the
+internet, so run it on your computer, in the Android app or in a page you build:
+
+```sh
+mindstone --window examples/noticias.ss
+```
+
+[Code of the news](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/noticias.ss)
 
 ## Hello
 

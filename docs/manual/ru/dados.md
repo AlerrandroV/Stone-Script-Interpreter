@@ -29,16 +29,11 @@ var visits = 0
 
 ## Хранение списков и объектов
 
-Соедините элементы в строку или используйте пакет `json`:
-
-```sh
-mindstone pkg install json
-```
+Соберите их в текст с помощью [JSON](json.md):
 
 ```stonescript trecho
-var json = lua.Import("json")
-storage.Set("map", json.encode([1, 2, 3]))
-var map = json.decode(storage.Get("map", "[]"))
+storage.Set("map", json.Text([1, 2, 3]))
+var map = json.Parse(storage.Get("map", "[]"))
 ```
 
 ## Где это лежит
