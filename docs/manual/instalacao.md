@@ -76,6 +76,24 @@ O app traz editor, console, terminal e os jogos de exemplo. Uma versão nova
 instala por cima da anterior e mantém os projetos. Veja
 [Android](android.md).
 
+## Termux
+
+O [Termux](https://termux.dev) é um terminal para Android. Nele o instalador
+compila o mindstone no próprio aparelho, porque os binários de Linux não rodam
+no Android:
+
+```sh
+pkg install cmake clang make git readline
+curl -fsSL https://raw.githubusercontent.com/AlerrandroV/Stone-Script-Interpreter/main/install.sh | bash
+```
+
+Tudo vai para a pasta do Termux, que já está no `PATH`: basta escrever
+`mindstone`. Os testes não rodam, para a instalação ser mais rápida; `--tests`
+os liga.
+
+No Termux os jogos rodam no terminal, sem janela, som nem toque. Para isso, use
+o app acima.
+
 ## Navegador
 
 Não há o que instalar: baixe o

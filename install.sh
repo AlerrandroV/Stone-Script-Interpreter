@@ -35,9 +35,13 @@ if [[ -n "$script_path" && -f "$script_path" ]]; then
 fi
 
 BUILD_DIR=""
-PREFIX=""
+# No Termux, PREFIX é a pasta do sistema, e o CMake a lê do ambiente: por isso
+# a pasta de instalação tem outro nome aqui.
+DEST=""
 VERSION=""
-RUN_TESTS=1
+RUN_TESTS=""
+TERMUX=0
+if [[ -n "${TERMUX_VERSION:-}" || "${PREFIX:-}" == */com.termux/files/usr ]]; then TERMUX=1; fi
 UNINSTALL=0
 FROM_SOURCE=0
 BINARY_ONLY=0
@@ -47,7 +51,8 @@ usage() {
     cat <<'EOF'
 uso: ./install.sh [opções]
 
-  --prefix PASTA   onde instalar (padrão: ~/.local; como root: /usr/local)
+  --prefix PASTA   onde instalar (padrão: ~/.local; como root: /usr/local;
+                   no Termux: a pasta dele, que já está no PATH)
   --version TAG    versão do Release a usar, como v0.1.0 (padrão: a última)
   --from-source    compila sem tentar o binário pronto
   --binary-only    só o binário pronto; falha em vez de compilar
@@ -55,6 +60,7 @@ uso: ./install.sh [opções]
                    pasta de compilação (padrão: build-release, no código-fonte)
   --jobs N         compilações em paralelo (padrão: número de processadores)
   --no-tests       não roda os testes antes de instalar (só ao compilar)
+  --tests          roda os testes também no Termux, onde o padrão é não rodar
   --uninstall      remove o mindstone instalado nesse prefixo
   -h, --help       esta ajuda
 
@@ -71,8 +77,8 @@ need_value() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --prefix) need_value "$@"; PREFIX="$2"; shift 2 ;;
-        --prefix=*) PREFIX="${1#*=}"; shift ;;
+        --prefix) need_value "$@"; DEST="$2"; shift 2 ;;
+        --prefix=*) DEST="${1#*=}"; shift ;;
         --version) need_value "$@"; VERSION="$2"; shift 2 ;;
         --version=*) VERSION="${1#*=}"; shift ;;
         --build-dir) need_value "$@"; BUILD_DIR="$2"; shift 2 ;;
@@ -82,6 +88,7 @@ while [[ $# -gt 0 ]]; do
         --from-source) FROM_SOURCE=1; shift ;;
         --binary-only) BINARY_ONLY=1; shift ;;
         --no-tests) RUN_TESTS=0; shift ;;
+        --tests) RUN_TESTS=1; shift ;;
         --uninstall) UNINSTALL=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "install.sh: opção desconhecida: $1" >&2; usage >&2; exit 2 ;;
@@ -93,16 +100,23 @@ if [[ "$FROM_SOURCE" -eq 1 && "$BINARY_ONLY" -eq 1 ]]; then
     exit 2
 fi
 
-if [[ -z "$PREFIX" ]]; then
-    if [[ "$(id -u)" -eq 0 ]]; then PREFIX="/usr/local"; else PREFIX="$HOME/.local"; fi
+if [[ -z "$DEST" ]]; then
+    if [[ "$TERMUX" -eq 1 && -n "${PREFIX:-}" ]]; then DEST="$PREFIX"
+    elif [[ "$(id -u)" -eq 0 ]]; then DEST="/usr/local"
+    else DEST="$HOME/.local"; fi
 fi
 # Caminho absoluto, mesmo que a pasta ainda não exista.
-case "$PREFIX" in
+case "$DEST" in
     /*) ;;
-    *) PREFIX="$PWD/$PREFIX" ;;
+    *) DEST="$PWD/$DEST" ;;
 esac
 if [[ -z "$JOBS" ]]; then
     JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+    # O Android encerra programas que abrem processos demais ou enchem a memória.
+    if [[ "$TERMUX" -eq 1 && "$JOBS" -gt 4 ]]; then JOBS=4; fi
+fi
+if [[ -z "$RUN_TESTS" ]]; then
+    if [[ "$TERMUX" -eq 1 ]]; then RUN_TESTS=0; else RUN_TESTS=1; fi
 fi
 
 # ----------------------------------------------------------------- saída
@@ -127,27 +141,27 @@ need_sudo_for() {
     # Sobe até a primeira pasta que já existe.
     while [[ ! -e "$dir" ]]; do dir="$(dirname "$dir")"; done
     if [[ ! -w "$dir" && -z "$SUDO" ]]; then
-        command -v sudo >/dev/null 2>&1 || die "sem permissão para escrever em $PREFIX e o sudo não está disponível. Use --prefix com uma pasta sua, como ~/.local."
+        command -v sudo >/dev/null 2>&1 || die "sem permissão para escrever em $DEST e o sudo não está disponível. Use --prefix com uma pasta sua, como ~/.local."
         SUDO="sudo"
-        step "$PREFIX precisa de permissão de administrador; o sudo vai pedir sua senha."
+        step "$DEST precisa de permissão de administrador; o sudo vai pedir sua senha."
     fi
 }
 
 # ------------------------------------------------------------- desinstalar
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
-    need_sudo_for "$PREFIX"
+    need_sudo_for "$DEST"
     removed=0
-    if [[ -e "$PREFIX/bin/mindstone" ]]; then
-        $SUDO rm -f "$PREFIX/bin/mindstone"
-        echo "removido: $PREFIX/bin/mindstone"
+    if [[ -e "$DEST/bin/mindstone" ]]; then
+        $SUDO rm -f "$DEST/bin/mindstone"
+        echo "removido: $DEST/bin/mindstone"
         removed=1
     fi
-    for dir in "$PREFIX/share/mindstone" "$PREFIX/share/doc/mindstone"; do
+    for dir in "$DEST/share/mindstone" "$DEST/share/doc/mindstone"; do
         if [[ -d "$dir" ]]; then $SUDO rm -rf "$dir"; echo "removido: $dir"; removed=1; fi
     done
     if [[ "$removed" -eq 0 ]]; then
-        echo "nada para remover em $PREFIX"
+        echo "nada para remover em $DEST"
     else
         echo "${GREEN}mindstone removido.${RESET}"
     fi
@@ -220,6 +234,10 @@ INSTALLED_FROM=""
 # Retorna 0 se instalou o binário pronto; 1 (com o motivo) se não deu.
 try_binary() {
     local platform asset base expected actual version_out
+    if [[ "$TERMUX" -eq 1 ]]; then
+        note "o Termux roda no Android; os binários prontos são para Linux."
+        return 1
+    fi
     if ! platform="$(platform_name)"; then
         note "não há binário pronto para $(uname -s) $(uname -m)."
         return 1
@@ -278,12 +296,12 @@ try_binary() {
         note "o binário pronto falhou no teste rápido."
         return 1
     fi
-    need_sudo_for "$PREFIX"
+    need_sudo_for "$DEST"
     step "Instalando $version_out (binário pronto, $platform)"
     # O set -e não vale dentro de uma função chamada como condição, então
     # cada passo importante é conferido.
-    if ! $SUDO mkdir -p "$PREFIX" || ! $SUDO cp -R "$WORK/pkg/." "$PREFIX/"; then
-        note "não foi possível copiar os arquivos para $PREFIX."
+    if ! $SUDO mkdir -p "$DEST" || ! $SUDO cp -R "$WORK/pkg/." "$DEST/"; then
+        note "não foi possível copiar os arquivos para $DEST."
         return 1
     fi
     INSTALLED_FROM="binário pronto para $platform"
@@ -295,7 +313,9 @@ try_binary() {
 # Sugere o comando de instalação de pacotes da distribuição.
 package_hint() {
     local what="$1"  # build | readline
-    if command -v apt-get >/dev/null 2>&1; then
+    if [[ "$TERMUX" -eq 1 ]]; then
+        [[ "$what" == build ]] && echo "pkg install cmake clang make git" || echo "pkg install readline"
+    elif command -v apt-get >/dev/null 2>&1; then
         [[ "$what" == build ]] && echo "sudo apt-get install cmake g++ make" || echo "sudo apt-get install libreadline-dev"
     elif command -v dnf >/dev/null 2>&1; then
         [[ "$what" == build ]] && echo "sudo dnf install cmake gcc-c++ make" || echo "sudo dnf install readline-devel"
@@ -342,7 +362,7 @@ build_from_source() {
 
     # A readline é opcional: sem ela o console funciona, mas sem histórico.
     local have_readline=0 dir
-    for dir in /usr/include /usr/local/include /opt/homebrew/include /opt/homebrew/opt/readline/include; do
+    for dir in /usr/include /usr/local/include /opt/homebrew/include /opt/homebrew/opt/readline/include "${PREFIX:-/usr}/include"; do
         [[ -f "$dir/readline/readline.h" ]] && have_readline=1
     done
     if [[ "$have_readline" -eq 0 ]]; then
@@ -360,11 +380,15 @@ build_from_source() {
     fi
     [[ -n "$BUILD_DIR" ]] || BUILD_DIR="$SOURCE_DIR/build-release"
 
-    step "Configurando (prefixo: $PREFIX)"
-    cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" >/dev/null
+    step "Configurando (prefixo: $DEST)"
+    cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$DEST" >/dev/null
 
     step "Compilando com $JOBS processo(s)"
-    cmake --build "$BUILD_DIR" -j "$JOBS"
+    if [[ "$RUN_TESTS" -eq 1 ]]; then
+        cmake --build "$BUILD_DIR" -j "$JOBS"
+    else
+        cmake --build "$BUILD_DIR" -j "$JOBS" --target mindstone
+    fi
 
     if [[ "$RUN_TESTS" -eq 1 ]]; then
         step "Rodando os testes"
@@ -373,10 +397,10 @@ build_from_source() {
         fi
     fi
 
-    need_sudo_for "$PREFIX"
+    need_sudo_for "$DEST"
     step "Instalando"
-    $SUDO cmake --install "$BUILD_DIR"
-    INSTALLED_FROM="compilado neste computador"
+    $SUDO cmake --install "$BUILD_DIR" >/dev/null
+    INSTALLED_FROM="compilado neste aparelho"
 }
 
 # -------------------------------------------------------------- principal
@@ -391,25 +415,25 @@ else
     build_from_source
 fi
 
-installed="$PREFIX/bin/mindstone"
+installed="$DEST/bin/mindstone"
 "$installed" --version >/dev/null 2>&1 || die "o mindstone foi copiado, mas não executou: $installed"
 
 echo
 echo "${GREEN}Pronto!${RESET} $("$installed" --version) instalado em $installed ($INSTALLED_FROM)"
-echo "Exemplos em $PREFIX/share/mindstone/examples"
+echo "Exemplos em $DEST/share/mindstone/examples"
 echo
 
 case ":$PATH:" in
-    *":$PREFIX/bin:"*)
+    *":$DEST/bin:"*)
         echo "Experimente:"
         echo "  mindstone                                          # console"
-        echo "  mindstone $PREFIX/share/mindstone/examples/snake.ss   # jogo"
+        echo "  mindstone $DEST/share/mindstone/examples/snake.ss   # jogo"
         ;;
     *)
-        warn "$PREFIX/bin não está no seu PATH."
+        warn "$DEST/bin não está no seu PATH."
         echo "Para usar só 'mindstone', adicione esta linha ao seu ~/.bashrc (ou ~/.zshrc):"
         echo
-        echo "  export PATH=\"$PREFIX/bin:\$PATH\""
+        echo "  export PATH=\"$DEST/bin:\$PATH\""
         echo
         echo "Depois abra um novo terminal. Enquanto isso, use o caminho completo:"
         echo "  $installed"

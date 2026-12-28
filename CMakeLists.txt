@@ -168,7 +168,12 @@ target_compile_options(stone_cli PRIVATE ${MINDSTONE_WARNINGS})
 # The window runtime: SDL3, built from source and linked statically, so the
 # binary stays a single file. SDL opens X11/Wayland, the GPU and gamepads
 # only when a window is asked for, so terminal use needs none of them.
-option(MINDSTONE_WINDOW "Build the window runtime (downloads and builds SDL3)" ON)
+# SDL3 on Android needs the Java part of an app, which Termux does not have.
+set(MINDSTONE_WINDOW_DEFAULT ON)
+if(ANDROID)
+  set(MINDSTONE_WINDOW_DEFAULT OFF)
+endif()
+option(MINDSTONE_WINDOW "Build the window runtime (downloads and builds SDL3)" ${MINDSTONE_WINDOW_DEFAULT})
 if(MINDSTONE_WINDOW)
   include(FetchContent)
   if(POLICY CMP0135)

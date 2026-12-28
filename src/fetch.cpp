@@ -10,10 +10,12 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
-#include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifndef __ANDROID__
+#include <spawn.h>
 extern char** environ;
+#endif
 #endif
 
 namespace fs = std::filesystem;
@@ -53,11 +55,21 @@ int run(const std::vector<std::string>& args) {
     for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
     argv.push_back(nullptr);
     pid_t pid;
+#ifdef __ANDROID__  // posix_spawnp needs Android 9, and Termux builds for Android 7
+    pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+#else
     if (posix_spawnp(&pid, argv[0], nullptr, nullptr, argv.data(), environ) != 0) return -1;
+#endif
     int status = 0;
     while (waitpid(pid, &status, 0) < 0) {
     }
-    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+    if (!WIFEXITED(status)) return 1;
+    return WEXITSTATUS(status) == 127 ? -1 : WEXITSTATUS(status);  // 127: not found
 #endif
 }
 
