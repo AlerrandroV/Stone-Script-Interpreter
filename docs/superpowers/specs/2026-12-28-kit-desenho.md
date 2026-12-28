@@ -41,7 +41,7 @@ não pode virar obrigação de quem contribui.
 | `ctest` | 64 de 64 |
 | Testes de unidade do app | passam |
 | `:app:lintDebug` | **falha**: 1 erro, 33 avisos. Não roda no CI |
-| `clang-tidy` em 12 arquivos centrais | 18 avisos, nenhum do `clang-analyzer` |
+| `clang-tidy` nos 40 arquivos do motor | 54 avisos, 4 deles do `clang-analyzer` |
 
 Erro do lint: `CodeEditor` estende `EditText`, e o Material pede
 `AppCompatEditText`.
