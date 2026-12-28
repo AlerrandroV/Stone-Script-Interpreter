@@ -342,6 +342,18 @@ void Runtime::key_event(const std::string& name, bool down) {
     else keyboard_.release(key);
 }
 
+bool Runtime::export_file(std::string name, std::string bytes) {
+    if (export_) exported_ = {std::move(name), std::move(bytes)};
+    return export_;
+}
+
+bool Runtime::take_export(std::string& name, std::string& bytes) {
+    if (exported_.first.empty()) return false;
+    name = std::exchange(exported_.first, {});
+    bytes = std::exchange(exported_.second, {});
+    return true;
+}
+
 bool Runtime::take_copied(std::string& text) {
     bool found = false;
     for (auto it = requests_.begin(); it != requests_.end();) {

@@ -327,6 +327,11 @@ float Mixer::volume() const {
     return volume_;
 }
 
+bool Mixer::idle() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return voices_.empty();
+}
+
 bool Mixer::used() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return used_;
@@ -379,6 +384,51 @@ void Mixer::mix(std::int16_t* out, std::size_t frames, int rate) {
         out += 2 * n;
         frames -= n;
     }
+}
+
+Sound mix_sounds(const std::vector<MixPart>& parts) {
+    // What each piece of the mixer starts with: 2 ms, so that all fades are whole.
+    struct Event {
+        std::size_t piece;
+        int part;
+        bool stop;
+    };
+    std::vector<Event> events;
+    const auto piece_at = [](double seconds) { return (frame_at(seconds) + kRamp / 2) / kRamp; };
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        const MixPart& p = parts[i];
+        const std::size_t start = piece_at(p.start);
+        events.push_back({start, static_cast<int>(i), false});
+        const bool ends_before = !p.settings.loop && p.sound->seconds() <= p.seconds * static_cast<double>(p.settings.pitch);
+        if (p.seconds >= 0 && !ends_before) events.push_back({std::max(start + 1, piece_at(p.start + p.seconds)), static_cast<int>(i), true});
+    }
+    // At the same time, what ends gives its place to what starts.
+    std::stable_sort(events.begin(), events.end(), [](const Event& a, const Event& b) {
+        return a.piece != b.piece ? a.piece < b.piece : a.stop && !b.stop;
+    });
+    Mixer mixer;
+    std::vector<std::int16_t> out;
+    std::size_t next = 0;
+    const std::size_t most = Sound::kMaxSamples / (2 * kRamp);
+    for (std::size_t piece = 0; piece < most; ++piece) {
+        for (; next < events.size() && events[next].piece <= piece; ++next) {
+            const Event& e = events[next];
+            const MixPart& p = parts[static_cast<std::size_t>(e.part)];
+            if (e.stop) mixer.stop(e.part);
+            else mixer.play(e.part, p.sound, p.settings);
+        }
+        if (next == events.size() && mixer.idle()) break;
+        out.resize(out.size() + 2 * kRamp);
+        mixer.mix(&out[out.size() - 2 * kRamp], kRamp);
+    }
+    bool same = true;
+    for (std::size_t i = 0; same && i < out.size(); i += 2) same = out[i] == out[i + 1];
+    Sound s;
+    s.channels = same ? 1 : 2;
+    const std::size_t step = same ? 2 : 1;
+    s.data.reserve(out.size() / step);
+    for (std::size_t i = 0; i < out.size(); i += step) s.data.push_back(static_cast<float>(out[i]) / 32768);
+    return s;
 }
 
 } // namespace stone

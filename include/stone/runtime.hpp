@@ -214,6 +214,11 @@ public:
     // The host can put text in the clipboard: it asks for it after each step.
     void set_clipboard(bool available) { clipboard_ = available; }
     bool take_copied(std::string& text);  // false if sys.Copy was not called
+    // The host lets the user choose where to save a file: it asks for it
+    // after each step (sound.Export).
+    void set_export(bool available) { export_ = available; }
+    bool export_file(std::string name, std::string bytes);  // false if the host cannot
+    bool take_export(std::string& name, std::string& bytes);
     std::vector<std::pair<std::string, std::string>> take_requests() { return std::exchange(requests_, {}); }
 
     void print(Interpreter&, const std::string& text, SourceLoc loc) override;
@@ -256,6 +261,8 @@ private:
     std::string web_language_;
     std::vector<std::pair<std::string, std::string>> requests_;
     bool clipboard_ = false;
+    bool export_ = false;
+    std::pair<std::string, std::string> exported_;  // name and bytes; no name: nothing
 
     void register_globals();
     void drop_audio();

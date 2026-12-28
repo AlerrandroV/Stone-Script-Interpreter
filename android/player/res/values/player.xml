@@ -2,6 +2,8 @@
 <resources>
     <string name="status_error">Linha %1$d: %2$s</string>
     <string name="cannot_run">Não foi possível rodar</string>
+    <string name="export_saved">Arquivo salvo</string>
+    <string name="export_failed">Não foi possível salvar o arquivo</string>
 
     <!-- The game screen looks the same in light and dark. -->
     <color name="game_background">#000000</color>

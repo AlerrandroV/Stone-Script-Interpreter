@@ -83,6 +83,7 @@ public:
     void stop_all();
     bool playing(int source) const;
     int voices() const;
+    bool idle() const;  // nothing playing, not even fading out
     void set_volume(float volume);
     float volume() const;
     bool used() const;  // something has played, so the system's output is worth opening
@@ -109,5 +110,16 @@ private:
     int count() const;
     void release(std::vector<Voice>& from, std::size_t index);
 };
+
+// One of the sounds of audio.Mix: when it starts and, unless negative, how
+// long it plays, in seconds.
+struct MixPart {
+    std::shared_ptr<const Sound> sound;
+    Mixer::Settings settings;
+    double start = 0, seconds = -1;
+};
+constexpr double kLongestMix = 180;  // seconds
+// All of them as the mixer plays them, in 16 bits; mono if both sides are the same.
+Sound mix_sounds(const std::vector<MixPart>& parts);
 
 } // namespace stone

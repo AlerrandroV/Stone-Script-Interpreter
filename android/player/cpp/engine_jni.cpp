@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -40,6 +41,7 @@ void prepare(stone::Runtime& rt) {
     rt.set_audio_output(stone::Runtime::AudioOutput::Waiting);
     rt.keys().set_precise(true);  // touch and gamepads report releases
     rt.set_clipboard(true);
+    rt.set_export(true);
 }
 
 // Indexes for configInt (keep in sync with NativeEngine.kt).
@@ -283,6 +285,22 @@ JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_copi
     std::lock_guard<std::mutex> lock(e->mutex);
     std::string text;
     return e->rt && e->rt->take_copied(text) ? to_jstring(env, text) : nullptr;
+}
+
+// Writes the file to `path`, where the app takes it from once the user says
+// where it goes, and returns its name.
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_exported(JNIEnv* env, jclass, jlong handle,
+                                                                                     jstring path) {
+    Engine* e = engine(handle);
+    std::string name, bytes;
+    {
+        std::lock_guard<std::mutex> lock(e->mutex);
+        if (!e->rt || !e->rt->take_export(name, bytes)) return nullptr;
+    }
+    std::FILE* f = std::fopen(to_utf8(env, path).c_str(), "wb");
+    bool ok = f && std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    if (f && std::fclose(f) != 0) ok = false;
+    return to_jstring(env, ok ? name : "");
 }
 
 JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_typing(JNIEnv*, jclass, jlong handle) {

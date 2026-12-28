@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stands for the program that shows the system's window to save a file: the
+# user takes the name it offers, in $EXPORT_DIR. No $EXPORT_DIR: they give up.
+case $1 in --version) echo 3.44.0; exit ;; esac
+[ -n "$EXPORT_DIR" ] || exit 1
+while [ $# -gt 0 ]; do
+    case $1 in
+        --filename=*) echo "$EXPORT_DIR/$(basename "${1#--filename=}")" ;;
+        --filename) echo "$EXPORT_DIR/$(basename "$2")" ;;
+    esac
+    shift
+done

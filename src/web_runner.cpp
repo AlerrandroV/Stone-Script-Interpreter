@@ -96,6 +96,7 @@ public:
             rt = std::make_unique<Runtime>(o);
             rt->keys().set_precise(true);
             rt->set_audio_output(Runtime::AudioOutput::Waiting);
+            rt->set_export(true);
             rt->set_web_path(web_path);
             rt->set_web_language(web_language);
             if (view_w > 0) set_view(view_w, view_h);
@@ -383,6 +384,19 @@ EMSCRIPTEN_KEEPALIVE const char* ms_requests() {
     for (const auto& [kind, text] : game.rt->take_requests()) stone::text_result += kind + "\x01" + text + "\x01";
     return stone::text_result.c_str();
 }
+
+// A file for the user to keep (sound.Export): its name, or "" if there is
+// none, and then its bytes, which last until the next call.
+static std::string export_bytes;
+EMSCRIPTEN_KEEPALIVE const char* ms_export() {
+    std::string name;
+    export_bytes.clear();
+    game.rt->take_export(name, export_bytes);
+    stone::text_result = name;
+    return stone::text_result.c_str();
+}
+EMSCRIPTEN_KEEPALIVE const char* ms_export_bytes() { return export_bytes.data(); }
+EMSCRIPTEN_KEEPALIVE int ms_export_size() { return static_cast<int>(export_bytes.size()); }
 
 EMSCRIPTEN_KEEPALIVE void ms_set_path(const char* path) {
     game.web_path = path;

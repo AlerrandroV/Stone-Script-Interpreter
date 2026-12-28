@@ -401,4 +401,10 @@ if(MINDSTONE_WINDOW)
   set_tests_properties(window_cripta PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0" FIXTURES_SETUP window_shot)
   add_test(NAME window_screenshot COMMAND ${CMAKE_COMMAND} -E sha256sum ${CMAKE_BINARY_DIR}/window_cripta.bmp)
   set_tests_properties(window_screenshot PROPERTIES FIXTURES_REQUIRED window_shot)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")  # where the dialog is a program, and so can be another
+    add_test(NAME window_export
+             COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/audio
+                     -DWORK=${CMAKE_BINARY_DIR}/window_export -P ${CMAKE_SOURCE_DIR}/tests/audio/export.cmake)
+    set_tests_properties(window_export PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_FRAMEBUFFER_ACCELERATION=0;SDL_FILE_DIALOG_DRIVER=zenity")
+  endif()
 endif()

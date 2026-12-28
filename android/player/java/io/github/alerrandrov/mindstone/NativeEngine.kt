@@ -78,6 +78,11 @@ object NativeEngine {
     @JvmStatic external fun lastError(handle: Long): String
     /** What the script put in the clipboard with sys.Copy in the last step, or null. */
     @JvmStatic external fun copied(handle: Long): String?
+    /**
+     * The name of the file that the script asked to export in the last step, now
+     * written in [path]; "" if it could not be written, null if it asked for none.
+     */
+    @JvmStatic external fun exported(handle: Long, path: String): String?
     /** A text field of the ui has the focus, so a phone shows its keyboard. */
     @JvmStatic external fun typing(handle: Long): Boolean
     @JvmStatic external fun quitRequested(handle: Long): Boolean

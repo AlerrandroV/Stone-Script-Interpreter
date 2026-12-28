@@ -651,6 +651,20 @@ bool Window::save_bmp(const std::string& path) {
     return ok;
 }
 
+// The system's window to choose where a file goes (sound.Export). The answer
+// comes later, maybe in another thread.
+void save_file_as(SDL_Window* window, const std::string& name, std::string bytes) {
+    const SDL_DialogFileCallback done = [](void* data, const char* const* files, int) {
+        const std::unique_ptr<std::string> bytes(static_cast<std::string*>(data));
+        if (files && (!files[0] || !files[0][0])) return;  // the user gave up
+        if (!files || !SDL_SaveFile(files[0], bytes->data(), bytes->size())) {
+            std::cerr << "mindstone: não foi possível salvar o arquivo: " << SDL_GetError() << "\n";
+        }
+    };
+    static const SDL_DialogFileFilter kinds[] = {{"WAV", "wav"}};  // read after this returns
+    SDL_ShowSaveFileDialog(done, new std::string(std::move(bytes)), window, kinds, 1, name.c_str());
+}
+
 int Window::run(const WindowOptions& opts) {
     rt_.keys().set_precise(true);  // every key, button and finger reports its release
     using clock = std::chrono::steady_clock;
@@ -675,6 +689,7 @@ int Window::run(const WindowOptions& opts) {
         rt_.step();
         audio.update();
         if (std::string copied; rt_.take_copied(copied)) SDL_SetClipboardText(copied.c_str());
+        if (std::string name, bytes; rt_.take_export(name, bytes)) save_file_as(window_, name, std::move(bytes));
 
         const RuntimeConfig& cfg = rt_.config();
         if (!cfg.title.empty() && cfg.title != title_) {
@@ -714,6 +729,7 @@ bool window_runtime_built() {
 
 int run_in_window(Runtime& rt, const WindowOptions& opts, std::string& error) {
     rt.set_clipboard(true);
+    rt.set_export(true);
     int result;
     {
         Window w(rt);

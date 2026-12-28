@@ -210,6 +210,8 @@ jobs:
           node smoke.mjs ../../game.html ../../web-game.png
           ../../build-host/mindstone build ../audio/laco.ss --name Som --runtime ../../mindstone-web.html -o ../../sound.html
           node sound.mjs ../../sound.html
+          ../../build-host/mindstone build ../audio/exportar.ss --name Exportar --runtime ../../mindstone-web.html -o ../../export.html
+          node export.mjs ../../export.html
 
       - uses: actions/upload-artifact@v6
         with:
