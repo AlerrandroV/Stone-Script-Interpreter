@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 
 #include "stone/value.hpp"
 
@@ -387,37 +388,35 @@ void Mixer::mix(std::int16_t* out, std::size_t frames, int rate) {
 }
 
 Sound mix_sounds(const std::vector<MixPart>& parts) {
-    // What each piece of the mixer starts with: 2 ms, so that all fades are whole.
-    struct Event {
-        std::size_t piece;
-        int part;
-        bool stop;
+    // What starts or stops, soonest first, by pieces of 2 ms, so that all fades
+    // are whole. In one number: the piece, whether it starts (what stops at the
+    // same time gives its place) and the index of the part.
+    std::vector<std::uint64_t> events;
+    const auto add = [&](double seconds, std::uint64_t least, bool start, std::size_t part) {
+        const std::uint64_t piece = std::max<std::uint64_t>(least, (frame_at(seconds) + kRamp / 2) / kRamp);
+        events.push_back(piece << 40 | std::uint64_t{start} << 39 | part);
+        std::push_heap(events.begin(), events.end(), std::greater<>());
+        return piece;
     };
-    std::vector<Event> events;
-    const auto piece_at = [](double seconds) { return (frame_at(seconds) + kRamp / 2) / kRamp; };
     for (std::size_t i = 0; i < parts.size(); ++i) {
         const MixPart& p = parts[i];
-        const std::size_t start = piece_at(p.start);
-        events.push_back({start, static_cast<int>(i), false});
+        const std::uint64_t start = add(p.start, 0, true, i);
         const bool ends_before = !p.settings.loop && p.sound->seconds() <= p.seconds * static_cast<double>(p.settings.pitch);
-        if (p.seconds >= 0 && !ends_before) events.push_back({std::max(start + 1, piece_at(p.start + p.seconds)), static_cast<int>(i), true});
+        if (p.seconds >= 0 && !ends_before) add(p.start + p.seconds, start + 1, false, i);
     }
-    // At the same time, what ends gives its place to what starts.
-    std::stable_sort(events.begin(), events.end(), [](const Event& a, const Event& b) {
-        return a.piece != b.piece ? a.piece < b.piece : a.stop && !b.stop;
-    });
     Mixer mixer;
     std::vector<std::int16_t> out;
-    std::size_t next = 0;
     const std::size_t most = Sound::kMaxSamples / (2 * kRamp);
     for (std::size_t piece = 0; piece < most; ++piece) {
-        for (; next < events.size() && events[next].piece <= piece; ++next) {
-            const Event& e = events[next];
-            const MixPart& p = parts[static_cast<std::size_t>(e.part)];
-            if (e.stop) mixer.stop(e.part);
-            else mixer.play(e.part, p.sound, p.settings);
+        while (!events.empty() && events.front() >> 40 <= piece) {
+            const std::uint64_t e = events.front();
+            std::pop_heap(events.begin(), events.end(), std::greater<>());
+            events.pop_back();
+            const std::size_t part = e & 0xffffffff;
+            if (e >> 39 & 1) mixer.play(static_cast<int>(part), parts[part].sound, parts[part].settings);
+            else mixer.stop(static_cast<int>(part));
         }
-        if (next == events.size() && mixer.idle()) break;
+        if (events.empty() && mixer.idle()) break;
         out.resize(out.size() + 2 * kRamp);
         mixer.mix(&out[out.size() - 2 * kRamp], kRamp);
     }
