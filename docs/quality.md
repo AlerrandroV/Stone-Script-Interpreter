@@ -21,7 +21,7 @@ navegador e a ponte do Android. A primeira execução baixa a libgit2.
 
 ## Avisos aceitos no lint do Android
 
-Erros reprovam. Em 28/12/2026 restavam 30 avisos:
+Erros reprovam. Em 28/12/2026 restavam 31 avisos:
 
 | Aviso | Quantos | Por que fica |
 |---|---|---|

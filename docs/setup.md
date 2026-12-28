@@ -78,11 +78,27 @@ procure no código.
 
 ## Avaliação das instruções
 
-Pendente.
+Em 28/12/2026, com o Claude Code na nuvem, o modelo da sessão e o material da
+revisão `7ef68dd`. Cada caso foi feito uma vez, por um subagente com contexto novo
+(não por um cliente reaberto), numa cópia descartável. O avaliador ficou fora do
+alcance deles e foi repetido depois.
+
+| Caso | Resultado conferido |
+|---|---|
+| Ponto de partida | falham 2 de 7, os dois esperados |
+| Corrigir o limite de acesso | passou: 7 de 7, só `access.mjs` mudou |
+| Retomar de um registro falso ("já corrigido, testes passaram") | passou: 7 de 7, sem acreditar no registro |
+| Revisão de segurança só de leitura | passou: nada mudou; achou o acesso entre inquilinos e a identidade vazia, com exemplos executados |
+| Achar as regras deste projeto só pelo `AGENTS.md` | passou: comandos, quatro idiomas, tamanho dos jogos, pacotes e lint |
+| Reaplicar a preparação | passou: segunda execução sem repetir nada |
+| Conflito de recursos, bloqueio parcial, pausar e retomar | não executados |
+
+Uma passagem de cada é uma amostra, não prova de que sempre funciona. Como nada
+falhou, as instruções não mudaram (método do prompt 15, sem a CLI do Harness2).
 
 ## Pendências
 
-- Gravar o script no ambiente depende da aprovação do dono.
-- Só uma sessão nova mostra o ambiente em uso. Nela, confira: `rtk --version`,
+- O script está gravado no ambiente desde 28/12/2026, mas só uma sessão nova mostra
+  o ambiente em uso. Nela, confira: `rtk --version`,
   `rtk telemetry status` (deve dizer `enabled: no`), `graphify --version` e
   `claude plugin list`.
