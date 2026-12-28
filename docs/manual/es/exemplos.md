@@ -40,6 +40,33 @@ precisión. Los botones aparecen con el primer toque.
 
 [Código de Cripta](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 
+## Bloques
+
+Encaja las piezas que caen y completa líneas. Todo en la pantalla se dibuja con
+puntos [braille](imagens.md): cada bloque tiene 8x8 puntos, la pieza se desliza
+punto a punto y la línea completa se convierte en polvo. Pide 84 columnas y 42
+filas en el ordenador; en el móvil, se juega en vertical.
+
+```sh
+mindstone --window examples/blocos.ss
+```
+
+| Acción | Teclado | Táctil | Mando |
+|---|---|---|---|
+| Mover | ← → | arrastra hacia los lados | cruceta |
+| Bajar | ↓ | arrastra hacia abajo | ↓ |
+| Girar | ↑, Z al revés | un toque | A, B al revés |
+| Soltar | Espacio | desliza rápido hacia abajo | ↑ |
+| Guardar la pieza | C | toca GUARDA (guardar) | L1 |
+| Pausa | P | toca PONTOS (puntos) | Start/Options |
+| Música | M | en la pausa, abajo | Select/Share |
+
+El contorno punteado muestra dónde caerá la pieza. Cada diez líneas sube el nivel
+y las piezas caen más deprisa. El propio script crea las imágenes, con
+[`image.New`](imagens.md#el-texto-de-la-imagen).
+
+[Código de los bloques](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/blocos.ss)
+
 ## Isla
 
 Un mapa sin fin hecho con [ruido](matematica.md#ruido-terrenos-y-nubes). Las

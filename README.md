@@ -127,6 +127,7 @@ ctest --test-dir build
 ./build/mindstone examples/snake.ss   # roda um jogo no terminal (Esc sai)
 ./build/mindstone examples/cripta.ss  # tiro em primeira pessoa, com som (terminal 120x37)
 ./build/mindstone --window examples/cripta.ss  # o mesmo jogo numa janela
+./build/mindstone --window examples/blocos.ss  # peças que caem, desenhadas ponto a ponto em braille
 ./build/mindstone examples/ilha.ss    # mapa sem fim, com as funções de math da SPEC 14.2
 ./build/mindstone examples/sons.ss    # efeitos e música feitos de números (audio, SPEC 14.3)
 ./build/mindstone image foto.png --width 60  # uma imagem vira um script que a desenha (SPEC 14.4)

@@ -429,9 +429,120 @@ void test_piano_slides() {
     g.key("i", 3);
 }
 
+// Fingers on the well of Blocos, on a phone: x 2 to 41, y 6 to 45, 4x2 a cell.
+void test_blocos_with_fingers() {
+    Game g("blocos", "", true);
+    g.step(40);
+    CHECK_EQ(g.rt->config().orientation, "vertical");
+    CHECK_EQ(g.num("estado"), 0);
+    g.tap(20, 20);
+    CHECK_EQ(g.num("estado"), 1);
+    CHECK_EQ(g.num("giro"), 0);  // the tap that starts turns nothing
+
+    const double x = g.num("x");
+    g.down(0, 20, 20);
+    g.move(0, 24, 20);
+    CHECK_EQ(g.num("x"), x + 1);
+    g.move(0, 16, 20);
+    g.step(3);
+    CHECK_EQ(g.num("x"), x - 1);
+    g.up(0, 16, 20);
+    CHECK_EQ(g.num("giro"), 0);  // a drag is not a tap
+
+    const std::string next = g.text("fila").substr(0, 2), type = g.text("tipo");
+    g.down(0, 20, 10);
+    g.move(0, 20, 14);
+    g.move(0, 20, 20);
+    g.up(0, 20, 20);  // thrown down
+    CHECK(g.text("poco").find(type) != std::string::npos);
+    CHECK_EQ(next.substr(1), g.text("tipo"));
+    CHECK_EQ(g.num("y") <= 0, true);
+
+    const std::string held = g.text("tipo");
+    g.tap(5, 2);
+    CHECK_EQ(g.text("guardada"), held);
+    const std::string now = g.text("tipo");
+    g.tap(5, 2);  // once per piece
+    CHECK_EQ(g.text("tipo"), now);
+
+    const double before = g.num("x");
+    g.tap(3, 48);  // the buttons below
+    CHECK_EQ(g.num("x"), before - 1);
+    g.tap(12, 48);
+    CHECK_EQ(g.num("x"), before);
+
+    g.tap(18, 2);  // the score pauses
+    CHECK_EQ(g.num("estado"), 4);
+    const std::string music = g.text("comMusica");
+    g.tap(20, 48);
+    CHECK(g.text("comMusica") != music);
+    CHECK_EQ(g.num("estado"), 4);
+    g.tap(20, 30);
+    CHECK_EQ(g.num("estado"), 1);
+}
+
+// Fills rows but for the cells of the piece that comes, and drops it.
+void test_blocos_clears_lines() {
+    TempDir storage;
+    Game g("blocos", storage.path.string());
+    g.step(40);
+    g.key("enter", 1);
+    Interpreter& in = g.rt->interpreter();
+    Value well;
+    g.rt->main().get_member(in, "poco", well, SourceLoc{});
+    auto& cells = static_cast<ArrayObject*>(well.as_object().get())->items;
+    CHECK_EQ(cells.size(), std::size_t(200));
+    if (cells.size() != 200) return;
+    const auto fill = [&](int from, int hole) {
+        for (int y = from; y < 20; ++y)
+            for (int x = 0; x < 10; ++x) cells[static_cast<std::size_t>(y * 10 + x)] = Value::integer(x == hole ? -1 : 3);
+    };
+    // Only the long piece, upright in a well one cell wide, clears four.
+    for (int n = 0; n < 14 && g.num("tipo") != 0; ++n) {
+        for (Value& v : cells) v = Value::integer(-1);
+        g.key("space", 1);
+        g.step(3);
+    }
+    CHECK_EQ(g.num("tipo"), 0);
+    fill(16, 9);
+    g.key("up", 1);
+    CHECK_EQ(g.num("giro"), 1);
+    g.key("right", 60);
+    const double score = g.num("pontos");
+    g.key("space", 1);
+    CHECK_EQ(g.num("estado"), 2);
+    CHECK_EQ(g.text("grita"), "QUADRA!");
+    CHECK_EQ(g.num("total"), 4);
+    CHECK(g.num("pontos") >= score + 800);
+    g.step(30);
+    CHECK_EQ(g.num("estado"), 1);
+    CHECK_EQ(g.text("poco").find('3'), std::string::npos);  // the rows are gone
+
+    // A full well ends the match and keeps the record.
+    g.step(100);
+    const double points = g.num("pontos");
+    for (int n = 0; n < 40 && g.num("estado") != 3; ++n) {
+        fill(1, n % 10);
+        g.key("space", 1);
+        g.step(25);
+    }
+    CHECK_EQ(g.num("estado"), 3);
+    CHECK(g.num("recorde") >= points);
+    g.step(60);
+    CHECK(g.shows("Novo recorde"));
+    const double record = g.num("recorde");
+    g.key("enter", 1);
+    CHECK_EQ(g.num("estado"), 1);
+    CHECK_EQ(g.num("pontos"), 0);
+    Game again("blocos", storage.path.string());
+    CHECK_EQ(again.num("recorde"), record);
+}
+
 }  // namespace
 
 int main() {
+    test_blocos_with_fingers();
+    test_blocos_clears_lines();
     test_piano_hears_quick_taps();
     test_piano_records_and_copies_code();
     test_piano_records_a_minute();
