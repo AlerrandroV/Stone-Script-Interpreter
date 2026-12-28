@@ -300,6 +300,9 @@ foreach(t markdown docs examples)
   target_link_libraries(test_${t} PRIVATE stone_core)
   target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
   target_compile_definitions(test_${t} PRIVATE MINDSTONE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  if(MSVC)  # file names in UTF-8, as in mindstone.exe
+    target_sources(test_${t} PRIVATE windows/mindstone.manifest)
+  endif()
   add_test(NAME ${t} COMMAND test_${t})
 endforeach()
 # The site, on a wide screen and on a phone, and its animations.
