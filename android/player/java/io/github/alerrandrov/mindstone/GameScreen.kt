@@ -46,7 +46,8 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
     private val input = GameInput { handle }
     private var inputManager: InputManager? = null
     private var loop: Thread? = null
-    private var sound: GameSound? = null
+    protected var sound: GameSound? = null
+        private set
     @Volatile private var running = false
     private var vertical: Boolean? = null
 

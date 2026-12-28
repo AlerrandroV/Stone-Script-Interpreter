@@ -123,3 +123,7 @@ shell de Android, abierto en la carpeta del proyecto, con estos comandos de más
 | `git push`, `git pull`, `git clone ENLACE` | envía, recibe y descarga de GitHub |
 
 Son de la app, no del shell: no funcionan con `|`, `>` ni `&&`.
+
+Cuando termina un juego abierto por el IDE, la consola muestra sus errores y el
+retraso del sonido: cuánto espera en la cola, cuánto tarda en oírse, si Android lo
+sabe, y cuántas veces falló.

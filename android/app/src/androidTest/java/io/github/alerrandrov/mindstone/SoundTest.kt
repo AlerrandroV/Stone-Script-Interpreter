@@ -58,6 +58,7 @@ class SoundTest : UiTest() {
         waitFor("thread do som de novo") { soundThreads() == 1 }
         device.pressBack()
         waitFor("silêncio ao sair") { soundThreads() == 0 }
+        waitFor("o atraso no console") { ConsoleSession.transcript.text.toString().contains(" ms na fila") }
     }
 
     /** With music on, the output is never empty: whatever waits in it comes before a new sound. */
@@ -74,6 +75,7 @@ class SoundTest : UiTest() {
             waitFor("som tocando") { sound.delay > 0 }
             SystemClock.sleep(3000)
             assertTrue("a new sound waits ${sound.delay} ms", sound.delay <= 80)
+            assertTrue("the queue is ${sound.ahead} ms at ${sound.rate} Hz", sound.ahead in 1..80 && sound.rate > 0)
         } finally {
             if (sound.close()) NativeEngine.destroy(handle)
             dir.deleteRecursively()

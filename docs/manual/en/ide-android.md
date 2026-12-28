@@ -121,3 +121,7 @@ Android's shell, open in the project's folder, with these extra commands:
 
 They belong to the app, not to the shell: they do not work with `|`, `>` or
 `&&`.
+
+When a game opened by the IDE ends, the console shows its errors and the delay of
+the sound: how long it waits in the queue, how long until it is heard, if Android
+can tell, and how many times it broke.

@@ -3,6 +3,7 @@ package io.github.alerrandrov.mindstone
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Build
 import android.util.Log
@@ -24,6 +25,20 @@ class GameSound(private val handle: Long, private val manager: AudioManager) {
 
     /** The longest that a sound had to wait for the ones before it, in ms, once the output got going. */
     @Volatile var delay = 0
+        private set
+
+    // The last output, for the IDE's console: its rate (0 before any), what is written ahead and
+    // what Android says a sound takes to be heard, both in ms, how many times it broke, and
+    // whether Android gave it the fast path, which wireless headphones need to answer fast too.
+    @Volatile var rate = 0
+        private set
+    @Volatile var ahead = 0
+        private set
+    @Volatile var total = 0
+        private set
+    @Volatile var breaks = 0
+        private set
+    @Volatile var fast = false
         private set
 
     /** Called from the game thread after each step: opens the output once something plays. */
@@ -70,7 +85,7 @@ class GameSound(private val handle: Long, private val manager: AudioManager) {
     /** False if the output did not open or took no sound at all. */
     private fun playUntilStopped(): Boolean {
         // Only at the device's own rate does Android give the shortest way to the speaker.
-        val rate = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: 44_100
+        val rate = nativeRate()
         val least = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         if (least <= 0) return false
         val track = try {
@@ -108,6 +123,10 @@ class GameSound(private val handle: Long, private val manager: AudioManager) {
             val piece = ShortArray(2 * 256)
             var written = 0L
             var gaps = track.underrunCount
+            val stamp = AudioTimestamp()
+            var look = rate / 2L
+            this.rate = rate
+            total = 0
             while (running) {
                 // Every time: headphones that come or go make Android start over with a full one.
                 if (track.bufferSizeInFrames != queue.size) track.setBufferSizeInFrames(queue.size)
@@ -116,11 +135,24 @@ class GameSound(private val handle: Long, private val manager: AudioManager) {
                 wrote = true
                 written += piece.size / 2
                 val now = track.underrunCount
-                if (now > gaps) queue.broke()
+                if (now > gaps) queue.broke() else queue.played(piece.size / 2)
                 gaps = now
+                if (written >= look) {  // every second
+                    look = written + rate
+                    ahead = queue.size * 1000 / rate
+                    breaks = gaps
+                    fast = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        track.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY
+                    if (track.getTimestamp(stamp)) {
+                        val late = (written - stamp.framePosition) * 1000 / rate - (System.nanoTime() - stamp.nanoTime) / 1_000_000
+                        if (late in 1..5000) total = late.toInt()
+                    }
+                    // Headphones that came with another rate: at the old one they get no fast path.
+                    if (nativeRate() != rate) return true
+                }
                 if (written > rate) delay = maxOf(delay, waiting(track, written, rate))
             }
-            Log.i("mindstone", "sound at $rate Hz waited up to $delay ms, broke $gaps times")
+            Log.i("mindstone", "sound at $rate Hz waited up to $delay ms, broke $gaps times, ended $ahead ms ahead, heard after $total ms")
             track.pause()
             track.flush()
         } catch (e: IllegalStateException) {
@@ -130,6 +162,8 @@ class GameSound(private val handle: Long, private val manager: AudioManager) {
         }
         return wrote || !running
     }
+
+    private fun nativeRate() = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: 44_100
 
     /** What was written and not played yet, in ms. */
     private fun waiting(track: AudioTrack, written: Long, rate: Int): Int {

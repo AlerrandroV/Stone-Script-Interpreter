@@ -95,7 +95,7 @@ object ConsoleSession {
     }
 
     /** A game started from the IDE ended. */
-    fun gameEnded(name: String, loadErrors: String, errors: String) {
+    fun gameEnded(name: String, loadErrors: String, errors: String, sound: String = "") {
         val text = StringBuilder(Transcript.dim("── $name terminou"))
         when {
             loadErrors.isNotBlank() -> text.append(Transcript.dim(":") + "\n" + Transcript.red(loadErrors.trimEnd()) + "\n")
@@ -106,6 +106,7 @@ object ConsoleSession {
             }
             else -> text.append(Transcript.dim(" sem erros") + "\n")
         }
+        if (sound.isNotEmpty()) text.append(Transcript.dim("  $sound") + "\n")
         transcript.append(text)
     }
 }
@@ -546,4 +547,11 @@ object ShellSession {
         |Os projetos ficam em ~/projects; ${'$'}MINDSTONE_PROJECT é a pasta do projeto atual.
         |Nomes com espaço vão entre aspas: mindstone run "Meu jogo/main.ss"
         |""".trimMargin()
+}
+
+/** How late the sound of a game was, for the console; empty if it played none. */
+fun soundReport(rate: Int, ahead: Int, total: Int, breaks: Int, fast: Boolean): String {
+    if (rate == 0) return ""
+    val heard = if (total > 0) ", $total ms até ouvir" else ""
+    return "som: $ahead ms na fila$heard, $breaks falha(s), $rate Hz, modo ${if (fast) "rápido" else "comum"}"
 }

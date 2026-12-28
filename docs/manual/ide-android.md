@@ -117,3 +117,7 @@ do Android, aberto na pasta do projeto, com estes comandos a mais:
 | `git push`, `git pull`, `git clone LINK` | envia, recebe e baixa do GitHub |
 
 Eles são do app, não do shell: não funcionam com `|`, `>` nem `&&`.
+
+Quando um jogo aberto pela IDE termina, o console mostra os erros dele e o atraso
+do som: quanto espera na fila, quanto leva até ser ouvido, se o Android souber
+dizer, e quantas vezes falhou.

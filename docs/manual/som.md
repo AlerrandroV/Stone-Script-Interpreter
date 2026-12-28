@@ -187,6 +187,9 @@ Converter para 8 bits deixa o som mais áspero, como nos consoles antigos.
   estéreo por arquivo.
 - 32 sons ao mesmo tempo. Com todos ocupados, sai o mais antigo que não está
   em `loop`.
+- Fones e caixas Bluetooth atrasam o som de qualquer app, uns mais que outros, e o
+  jogo não consegue tirar esse atraso. Para tocar no ritmo, use fones com fio ou o
+  alto-falante.
 
 ## Onde há som
 

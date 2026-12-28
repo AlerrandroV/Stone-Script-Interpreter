@@ -188,6 +188,9 @@ Convertir a 8 bits deja el sonido más áspero, como en las consolas antiguas.
   minutos en estéreo por archivo.
 - 32 sonidos al mismo tiempo. Con todos ocupados, sale el más antiguo que no esté
   en `loop`.
+- Los auriculares y altavoces Bluetooth retrasan el sonido de cualquier app, unos
+  más que otros, y el juego no puede quitar ese retraso. Para tocar a ritmo, usa
+  auriculares con cable o el altavoz.
 
 ## Dónde hay sonido
 
