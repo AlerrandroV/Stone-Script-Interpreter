@@ -244,7 +244,7 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
         var since = System.nanoTime()
         while (running) {
             val started = System.nanoTime()
-            NativeEngine.step(handle)
+            input.step()
             sound?.update()
             network?.update()
             stepNanos += System.nanoTime() - started

@@ -26,6 +26,8 @@ class NetworkTest : UiTest() {
 
     private inner class Site(url: URL) : HttpURLConnection(url) {
         private val sent = ByteArrayOutputStream()
+        // Java's own class does not know PATCH; Android's does (see below).
+        override fun setRequestMethod(method: String) { this.method = method }
         override fun getOutputStream() = sent
         override fun getResponseCode() = 200
         override fun getHeaderFields() = mapOf<String?, List<String>>("X-Site" to listOf("sim"))
@@ -70,6 +72,16 @@ class NetworkTest : UiTest() {
         }
     }
 
+    /** Opening does not connect yet. */
+    @Test
+    fun androidKnowsEveryMethod() {
+        for (method in listOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")) {
+            val c = URL("https://a.example/").openConnection() as HttpURLConnection
+            c.requestMethod = method
+            assertEquals(method, c.requestMethod)
+        }
+    }
+
     @Test
     fun leavingStopsWhatIsRunning() {
         val handle = game("var r = http.Get(\"https://a.example/hang\")\n")
@@ -83,12 +95,13 @@ class NetworkTest : UiTest() {
         waitFor("fim da thread") { threads() == 0 }
     }
 
-    /** The app's whole way, without a site: nothing listens on this port. What the script saw goes to the console, as an error. */
+    /** The app's whole way, without a site: nothing listens on this port. What the script saw goes to the console, as an error.
+     *  It stays for 3 seconds, so that the test sees it open. */
     @Test
     fun aGameWithoutConnectionGoesOn() {
         val file = project("Rede", "main.ss" to """
             var r = http.Get("https://127.0.0.1:1/")
-            ?r.done
+            ?r.done & time > 90
               loc.Leave()
               file.Read("" + http.available + " " + r.error)
         """.trimIndent()).file("main.ss")
