@@ -97,6 +97,7 @@ public:
             rt->keys().set_precise(true);
             rt->set_audio_output(Runtime::AudioOutput::Waiting);
             rt->set_export(true);
+            rt->set_network(true);
             rt->set_web_path(web_path);
             rt->set_web_language(web_language);
             if (view_w > 0) set_view(view_w, view_h);
@@ -399,6 +400,49 @@ EMSCRIPTEN_KEEPALIVE const char* ms_export() {
 }
 EMSCRIPTEN_KEEPALIVE const char* ms_export_bytes() { return export_bytes.data(); }
 EMSCRIPTEN_KEEPALIVE int ms_export_size() { return static_cast<int>(export_bytes.size()); }
+
+// The network (Runtime::http): ms_http_take gives the id of the next request,
+// or 0, and the others its parts, which last until the next one. Headers are
+// names and values, each ended by U+0001.
+static stone::HttpRequest http_request;
+EMSCRIPTEN_KEEPALIVE int ms_http_take() { return game.rt->http()->take(http_request) ? http_request.id : 0; }
+EMSCRIPTEN_KEEPALIVE const char* ms_http_method() { return http_request.method.c_str(); }
+EMSCRIPTEN_KEEPALIVE const char* ms_http_url() { return http_request.url.c_str(); }
+EMSCRIPTEN_KEEPALIVE const char* ms_http_headers() {
+    stone::text_result.clear();
+    for (const auto& [name, value] : http_request.headers) stone::text_result += name + "\x01" + value + "\x01";
+    return stone::text_result.c_str();
+}
+EMSCRIPTEN_KEEPALIVE const char* ms_http_body() { return http_request.body.data(); }
+EMSCRIPTEN_KEEPALIVE int ms_http_body_size() { return static_cast<int>(http_request.body.size()); }
+// A request to stop, or 0.
+EMSCRIPTEN_KEEPALIVE int ms_http_cancelled() {
+    static std::vector<int> ids;
+    if (ids.empty()) ids = game.rt->http()->take_cancelled();
+    if (ids.empty()) return 0;
+    const int id = ids.back();
+    ids.pop_back();
+    return id;
+}
+EMSCRIPTEN_KEEPALIVE void ms_http_finish(int id, int status, const char* headers, const char* body, int size, const char* error) {
+    stone::HttpResponse r;
+    r.status = status;
+    r.error = error;
+    r.body.assign(body, static_cast<std::size_t>(size));
+    std::string name;
+    bool named = false;
+    for (std::string part; *headers; ++headers) {
+        if (*headers != '\x01') {
+            part += *headers;
+            continue;
+        }
+        if (named) r.headers.emplace_back(name, part);
+        else name = part;
+        named = !named;
+        part.clear();
+    }
+    game.rt->http()->finish(id, std::move(r));
+}
 
 EMSCRIPTEN_KEEPALIVE void ms_set_path(const char* path) {
     game.web_path = path;

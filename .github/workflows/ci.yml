@@ -235,6 +235,8 @@ jobs:
           node export.mjs ../../export.html
           ../../build-host/mindstone build ../image/quadrados.ss --name Imagem --runtime ../../mindstone-web.html -o ../../image.html
           node image.mjs ../../image.html
+          ../../build-host/mindstone build ../http/web.ss --name Rede --runtime ../../mindstone-web.html -o ../../http.html
+          node http.mjs ../../http.html
 
       - uses: actions/upload-artifact@v6
         with:

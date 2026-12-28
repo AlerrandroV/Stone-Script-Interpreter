@@ -217,6 +217,62 @@
     const title = str(M._ms_title());
     if (title && title !== document.title) document.title = title;
   }
+  // ------------------------------------------------------------ network
+  // The scripts' `http`, with the browser's fetch: no cookies, and only sites
+  // that let other pages read them (CORS).
+  const kMaxBody = 16 << 20, kTimeout = 30000;
+  const talking = new Map();  // id -> what stops it
+  function serveHttp() {
+    for (let id; (id = M._ms_http_cancelled());) stopHttp(id);
+    for (let id; (id = M._ms_http_take());) {
+      const headers = [], parts = str(M._ms_http_headers()).split("\x01");
+      for (let i = 0; i + 1 < parts.length; i += 2) {
+        // The browser says its own; asking for another makes sites refuse.
+        if (parts[i].toLowerCase() !== "user-agent") headers.push([parts[i], parts[i + 1]]);
+      }
+      const at = M._ms_http_body(), size = M._ms_http_body_size();
+      talk(id, str(M._ms_http_url()), { method: str(M._ms_http_method()), headers, body: size ? M.HEAPU8.slice(at, at + size) : undefined });
+    }
+  }
+  function stopHttp(id) {
+    if (talking.has(id)) talking.get(id).abort();
+    talking.delete(id);
+  }
+  async function talk(id, url, options) {
+    const control = new AbortController();
+    talking.set(id, control);
+    let late = false, answer = null, error = "";
+    const timer = setTimeout(() => { late = true; control.abort(); }, kTimeout);
+    try {
+      const r = await fetch(url, { ...options, signal: control.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache" });
+      if (!r.url.startsWith("https:")) throw new Error("o site mandou para um endereço que não é https");
+      const parts = [], reader = r.body && r.body.getReader();
+      let size = 0;
+      for (let p; reader && !(p = await reader.read()).done;) {
+        parts.push(p.value);
+        size += p.value.length;
+        if (size > kMaxBody) throw new Error("a resposta passa de 16 MB");
+      }
+      answer = { status: r.status, size, parts, headers: [...r.headers].map(([n, v]) => n + "\x01" + v + "\x01").join("") };
+    } catch (e) {
+      if (late) error = "o site demorou mais de 30 segundos";
+      else if (!(e instanceof TypeError)) error = e.message;
+      else if (!navigator.onLine) error = "sem conexão com a internet";
+      else error = "sem conexão com o site, ou ele não permite o acesso de outras páginas (CORS)";
+    }
+    clearTimeout(timer);
+    if (!talking.delete(id)) return;  // cancelled
+    control.abort();
+    const body = M._malloc(answer ? answer.size + 1 : 1);
+    let to = body;
+    for (const p of answer ? answer.parts : []) {
+      M.HEAPU8.set(p, to);
+      to += p.length;
+    }
+    withStrings([answer ? answer.headers : "", error], (h, e) => M._ms_http_finish(id, answer ? answer.status : 0, h, body, to - body, e));
+    M._free(body);
+  }
+
   window.addEventListener("popstate", readPath);
   window.addEventListener("hashchange", readPath);
 
@@ -469,10 +525,12 @@
     if (steps) {
       draw();
       requests();
+      serveHttp();
       save(false);
     }
     playSound();
     if (M._ms_quit()) {
+      for (const id of [...talking.keys()]) stopHttp(id);
       save(true);
       if (audio) audio.close();
       show(document.title, "Fim de jogo.", "", [button("Jogar de novo", () => location.reload())]);
