@@ -1,7 +1,6 @@
 package io.github.alerrandrov.mindstone
 
 import android.view.KeyEvent
-import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -25,7 +24,7 @@ class DrawerTest : UiTest() {
     private fun pick(label: String) = tap(By.text(label), "opção $label")
 
     private fun answerName(name: String) {
-        fill(By.clazz(EditText::class.java).focused(true), "campo de nome", name)
+        typeName(name)
         tap(By.res("android:id/button1"), "botão OK")
         assertTrue("$name não foi aceito", device.wait(Until.gone(By.res("android:id/button1")), TIMEOUT))
     }
