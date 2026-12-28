@@ -134,7 +134,7 @@ class VersionsScreenTest : UiTest() {
         for (i in 1..21) v.project.file("packages/p$i/main.ss").apply { parentFile!!.mkdirs() }.writeText("$i")
         open(v.project)
         find(By.text("21 arquivos mudaram"), "lista de mudanças")
-        reach(By.text("Mostrar o outro arquivo"), "Mostrar o outro", "o arquivo que falta")
+        reach(By.text("Mostrar mais 1 arquivo"), "Mostrar mais", "o arquivo que falta")
     }
 
     @Test

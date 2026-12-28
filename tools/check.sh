@@ -10,7 +10,7 @@
 # CLANG_TIDY names another clang-tidy, which has to be version 18.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(CDPATH="" cd -- "$(dirname "$0")/.." && pwd)"
 cd "$root"
 jobs="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
 
@@ -18,7 +18,7 @@ core() {
     # A build that is already there keeps its options.
     [ -f build/CMakeCache.txt ] || cmake -S . -B build -DMINDSTONE_WINDOW=OFF
     cmake --build build -j "$jobs"
-    ctest --test-dir build -j "$jobs" --output-on-failure
+    ctest --test-dir build -j "$jobs" --output-on-failure --no-tests=error
 }
 
 # Other versions have other rules, and would find other things.

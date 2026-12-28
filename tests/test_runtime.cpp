@@ -82,6 +82,9 @@ void prints() {
     CHECK_EQ(glyph(s, 11, 5), std::string("O"));
     // As far as a coordinate goes, and past it, is only off the screen.
     CHECK_EQ(play("config.width = 20\nconfig.height = 10\n>`2147483647,2147483647,ab\\ncd\n>c2147483647,2147483647,ab\n>ok", 1).rt->screen().text(), std::string("ok\n"));
+    CHECK_EQ(play("config.width = 20\nconfig.height = 10\n>`2147483648,0,x\n>c-99999999999999999999,1,x\n>ok", 1).rt->screen().text(), std::string("ok\n"));
+    // A long number in an ordinary message is text, whatever its first letter.
+    CHECK_EQ(play("config.width = 30\nconfig.height = 10\n>o 5511987654321 ligou", 1).rt->screen().text(), std::string("o 5511987654321 ligou\n"));
     // Rainbow is not plain white.
     CHECK(s.at(0, 8).fg != (Rgb{255, 255, 255}));
     // '#' is transparent: the cell under it keeps what was there.

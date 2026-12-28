@@ -26,28 +26,26 @@ versão fixada, leia o que mudou.
 ### Script
 
 ```sh
-# Ferramentas de IA. Uma que falhe não impede a sessão de abrir.
+# Ferramentas de IA. Uma que falhe ou demore não impede a sessão de abrir.
 export PATH="$HOME/.local/bin:$PATH"
-(
-  curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/v1.4.0/install.sh -o /tmp/rtk-install.sh &&
-    RTK_VERSION=v1.4.0 RTK_EDITION=oss sh /tmp/rtk-install.sh
-) || true
-uv tool install graphifyy==0.9.137 || true
+timeout -k 10 180 bash -c '
 if command -v claude >/dev/null; then
-  claude plugin marketplace add obra/superpowers-marketplace || true
-  claude plugin install superpowers@superpowers-marketplace || true
-  claude plugin marketplace add DietrichGebert/ponytail || true
-  claude plugin install ponytail@ponytail --config ledger=false || true
-  claude plugin marketplace add JuliusBrussee/caveman || true
-  claude plugin install caveman@caveman || true
-  claude plugin marketplace add upstash/context7 || true
-  claude plugin install context7@context7-marketplace || true
+  claude plugin marketplace add obra/superpowers-marketplace
+  claude plugin install superpowers@superpowers-marketplace
+  claude plugin marketplace add DietrichGebert/ponytail
+  claude plugin install ponytail@ponytail --config ledger=false
+  claude plugin marketplace add JuliusBrussee/caveman
+  claude plugin install caveman@caveman
+  claude plugin marketplace add upstash/context7
+  claude plugin install context7@context7-marketplace
 fi
-if command -v rtk >/dev/null; then
-  rtk telemetry disable || true
-  rtk init -g --agent claude --auto-patch || true
-fi
-true
+uv tool install graphifyy==0.9.137
+curl -fsSL --connect-timeout 10 --max-time 60 -o /tmp/rtk-install.sh \
+  https://raw.githubusercontent.com/rtk-ai/rtk/v1.4.0/install.sh &&
+  RTK_VERSION=v1.4.0 RTK_EDITION=oss sh /tmp/rtk-install.sh &&
+  rtk telemetry disable &&
+  rtk init -g --agent claude --auto-patch
+' </dev/null || true
 ```
 
 Para voltar atrás, o script anterior era:
@@ -65,9 +63,10 @@ Em 28/12/2026, em pastas pessoais vazias e descartáveis:
 
 | Teste | Resultado |
 |---|---|
-| Primeira execução | saída 0 em 11 s; as ferramentas novas respondem |
+| Primeira execução | saída 0 em 12 s; as ferramentas novas respondem |
 | Segunda execução | saída 0; configuração idêntica, um só hook do RTK |
-| Sem rede | saída 0 em 4 s: a sessão abre sem as ferramentas |
+| Sem rede | saída 0 em 6 s: a sessão abre sem as ferramentas |
+| Rede que aceita e não responde | saída 0 em 180 s, o limite do script |
 | `rtk git` e `rtk ctest` com falha | mesmo código de saída do comando original, com o motivo da falha |
 | Hook do RTK | troca `git status && ctest` por `rtk git status && rtk ctest`; não aprova nada sozinho |
 | Grafo do projeto | 6.095 nós em 4 s, sem código de terceiros; uma pergunta sobre `Runtime` achou `include/stone/runtime.hpp` |

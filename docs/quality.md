@@ -4,7 +4,7 @@
 
 | Verificação | Prova | Onde roda |
 |---|---|---|
-| `tools/check.sh core` | o motor compila sem avisos e os testes passam: linguagem, sons, pacotes, exemplos, manual e site | aqui e no CI |
+| `tools/check.sh core` | o motor compila e os testes passam: linguagem, sons, pacotes, exemplos, manual e site | aqui e no CI |
 | `tools/check.sh tidy` | nenhum defeito das regras de `.clang-tidy` no motor | aqui e no CI |
 | `tools/check.sh android` | lint sem erros e testes de unidade do app | aqui, com Android SDK, e no CI |
 | Sanitizers (ASan, UBSan) | nenhum erro de memória ou conta indefinida nos testes | CI |

@@ -4,6 +4,7 @@
 #include <ctime>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <iterator>
 
 #include "stone/image.hpp"
@@ -447,14 +448,18 @@ void Runtime::gamepad_axis(int index, int axis, float value) {
 
 namespace {
 
+// A number too long for an int stops at its limit, which is off any screen.
 bool parse_int(const std::string& s, std::size_t& i, int& out) {
     while (i < s.size() && s[i] == ' ') ++i;
-    std::size_t start = i;
+    const bool negative = i < s.size() && s[i] == '-';
     if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;
-    std::size_t digits = i;
-    while (i < s.size() && s[i] >= '0' && s[i] <= '9') ++i;
+    const std::size_t digits = i;
+    long long value = 0;
+    for (; i < s.size() && s[i] >= '0' && s[i] <= '9'; ++i) {
+        value = std::min<long long>(value * 10 + (s[i] - '0'), std::numeric_limits<int>::max());
+    }
     if (i == digits) return false;
-    out = std::stoi(s.substr(start, i - start));
+    out = static_cast<int>(negative ? -value : value);
     while (i < s.size() && s[i] == ' ') ++i;
     return true;
 }

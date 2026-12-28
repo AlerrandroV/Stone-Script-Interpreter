@@ -164,7 +164,7 @@
     <string name="change_modified">mudou</string>
     <string name="change_deleted">apagado</string>
     <plurals name="other_files">
-        <item quantity="one">Mostrar o outro arquivo</item>
+        <item quantity="one">Mostrar mais %1$d arquivo</item>
         <item quantity="many">Mostrar os outros %1$d arquivos</item>
         <item quantity="other">Mostrar os outros %1$d arquivos</item>
     </plurals>
