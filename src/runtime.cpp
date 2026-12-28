@@ -208,6 +208,7 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     ui_ = std::make_unique<Ui>(*this);
     register_globals();
     register_audio(*this, mixer_);
+    http_library_ = register_http(*this, http_);
     register_image(*this);
     register_web();
     ui_->register_globals();
@@ -252,6 +253,7 @@ void Runtime::step() {
     base_.clear();
     prints_.clear();
     message_row_ = 0;
+    deliver_http(*http_library_);
     ui_->update();
     try {
         interp_->run_frame(*main_);
@@ -271,6 +273,7 @@ void Runtime::step() {
     mouse_.buttons.end_frame();
     mouse_.wheel = 0;
     ++frame_;
+    if (serve_http) serve_http();
 }
 
 void Runtime::drop_audio() {

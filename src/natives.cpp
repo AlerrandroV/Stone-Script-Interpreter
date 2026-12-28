@@ -432,6 +432,14 @@ void register_storage(Interpreter& in) {
 // among the files packed by `mindstone build --add`). Read only, and only
 // inside those folders.
 bool find_text_file(Interpreter& in, const std::string& name, std::string* text) {
+    const auto on_disk = [text](const std::string& path) {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(path, ec)) return false;
+        if (!text) return true;
+        std::ifstream f(path, std::ios::binary);
+        if (f) text->assign(std::istreambuf_iterator<char>(f), {});
+        return static_cast<bool>(f);
+    };
     for (const std::string& dir : in.search_dirs()) {
         const std::string path = dir.empty() || dir.back() == '/' ? dir + name : dir + "/" + name;
         if (in.options().files) {
@@ -441,15 +449,11 @@ bool find_text_file(Interpreter& in, const std::string& name, std::string* text)
             if (text) *text = it->second;
             return true;
         }
-        std::error_code ec;
-        if (!std::filesystem::is_regular_file(path, ec)) continue;
-        if (!text) return true;
-        std::ifstream f(path, std::ios::binary);
-        if (!f) continue;
-        text->assign(std::istreambuf_iterator<char>(f), {});
-        return true;
+        if (on_disk(path)) return true;
     }
-    return false;
+    // What http.Download brought.
+    const std::string folder = data_folder(in, "downloads");
+    return !folder.empty() && is_data_name(name) && on_disk(folder + "/" + name);
 }
 
 std::string arg_file(Interpreter& in, const Value& v, const char* fn, SourceLoc loc) {
@@ -486,6 +490,40 @@ bool is_script_relative_path(const std::string& path) {
         if (part.empty() || part == "." || part == "..") return false;
     }
     return true;
+}
+
+// Loose scripts share one storage folder, so each folder of scripts has its
+// own sounds there; a project or a packaged game has a storage folder of its own.
+std::string data_folder(const Interpreter& in, const char* kind) {
+    const auto& o = in.options();
+    if (o.storage_dir.empty()) return "";
+    std::string dir = o.storage_dir + "/" + kind;
+    if (o.files || !o.storage_base.empty()) return dir;
+    // The folder's whole path as a number (FNV-1a): it may be long or have accents.
+    std::uint64_t h = 14695981039346656037u;
+    for (char c : in.main_dir()) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211u;
+    char name[24];
+    std::snprintf(name, sizeof(name), "/_%016llx", static_cast<unsigned long long>(h));
+    return dir + name;
+}
+
+bool is_data_name(const std::string& name) {
+    bool good = !name.empty() && name.size() <= 100 && name[0] != '.';
+    for (char c : name) good = good && c != '/' && c != '\\' && c != ':' && static_cast<unsigned char>(c) >= 32;
+    return good;
+}
+
+bool write_data_file(const std::string& folder, const std::string& name, const std::string& bytes) {
+    const std::string path = folder + "/" + name, aside = path + ".tmp";
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    std::FILE* f = std::fopen(aside.c_str(), "wb");
+    bool ok = f && std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    if (f && std::fclose(f) != 0) ok = false;
+    if (ok) std::filesystem::rename(aside, path, ec);
+    if (ok && !ec) return true;
+    std::filesystem::remove(aside, ec);
+    return false;
 }
 
 void register_stdlib(Interpreter& in) {

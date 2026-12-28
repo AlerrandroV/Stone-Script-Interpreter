@@ -676,6 +676,7 @@ Implementada conforme o manual, com estas decisões:
 | `audio` | `AddSynth`, `available`, `Delete`, `Digits`, `Files`, `Frequencies`, `FromSamples`, `Load`, `Mix`, `Note`, `NoteHz`, `Notes`, `Rename`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
 | `image` | `New` | Extensão do mindstone: imagens feitas de caracteres. Ver seção 14.4. [D] |
 | `json` | `Parse`, `Text`, `Object` | Extensão do mindstone: ler e escrever JSON. Ver seção 14.5. [D] |
+| `http` | `Get`, `Post`, `Request`, `Download`, `Encode`, `available` | Extensão do mindstone: a rede. Ver seção 14.6. [D] |
 | `lua` | `Run`, `Eval`, `Import`, `Call`, `Get`, `Set`, `Console`, `version` | Extensão do mindstone: Lua 5.4 embutido. Ver seção 14.1. [D] |
 
 ### 14.1 Lua (`lua`) [D]
@@ -934,6 +935,42 @@ Extensão do mindstone: `json` **não existe no Stone Story**.
   Lua (vazia: `[]`). Um decimal usa os dígitos necessários para voltar igual.
   Infinito, funções e outros objetos são erro.
 - **Limite:** 64 níveis, na leitura e na escrita.
+
+### 14.6 Rede (`http`) [D]
+
+Extensão do mindstone: `http` **não existe no Stone Story**. Os pedidos saem no
+fim do quadro, e as respostas chegam no começo de um quadro.
+
+| Uso | Resultado |
+|---|---|
+| `http.Get(url[, cabeçalhos])` | um pedido `GET` |
+| `http.Post(url, corpo[, cabeçalhos])` | um pedido `POST` |
+| `http.Request(método, url[, corpo[, cabeçalhos]])` | `GET`, `HEAD`, `POST`, `PUT`, `PATCH` ou `DELETE`. `GET` e `HEAD` não têm corpo |
+| `http.Download(url, nome[, cabeçalhos])` | um `GET` cuja resposta, com status 200 a 299, vira um arquivo |
+| `http.Encode(texto)` | cada byte fora de `A-Z a-z 0-9 - _ . ~` como `%XX` |
+| `http.available` | se há rede; num palco da `ui` é `false`, e os pedidos terminam com `error` |
+
+- **Pedido:** `done`, `ok`, `status`, `text`, `error`, `Header(nome)`, `Json()` e
+  `Cancel()`. Nomes de cabeçalho não diferenciam maiúsculas, e um repetido junta
+  os valores com `, `. `Json()` de uma resposta que não é JSON devolve `null` e
+  preenche `error`. Um pedido cancelado termina com `error` igual a `cancelado`.
+- **Endereço:** `https://`, com nome de site, até 2000 caracteres, sem usuário,
+  espaço, aspas, `\` ou acento. Endereço, método ou cabeçalho ruim é erro de
+  execução; falha de rede não é, e aparece em `error`.
+- **Cabeçalhos:** uma lista de nomes e valores alternados, um objeto do JSON ou uma
+  tabela do Lua, só com ASCII. `Host`, `Content-Length`, `Transfer-Encoding` e
+  `Connection` são recusados. `User-Agent` é `mindstone`, se o script não disser
+  outro; no navegador é o dele.
+- **Corpo:** um texto vai como está, com `Content-Type: text/plain; charset=utf-8`;
+  outro valor vai como JSON, com `application/json`. O script pode dizer outro tipo.
+- **Limites:** 8 pedidos ao mesmo tempo e os outros em fila; 30 s cada; resposta
+  de até 16 MB; até 5 redirecionamentos, só para `https`. `Authorization` não segue
+  para outro site.
+- **Arquivos:** ficam em `downloads`, na pasta de dados do jogo, com a regra de
+  nomes de `som.Save`. `file.Read`, `file.Exists` e `audio.Load` procuram lá
+  depois dos arquivos do jogo. O arquivo só é trocado quando a resposta chega
+  inteira.
+- **Sair do jogo** cancela todos os pedidos.
 
 ---
 

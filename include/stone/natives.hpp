@@ -16,6 +16,13 @@ void register_stdlib(Interpreter& in);
 // "pasta/nome.txt": relative, without "..", as file.Read and build --add take.
 bool is_script_relative_path(const std::string& path);
 
+// Where the game keeps the files it makes, by kind ("audio", "downloads");
+// "" if it has no folder for its data.
+std::string data_folder(const Interpreter& in, const char* kind);
+bool is_data_name(const std::string& name);  // a plain file name, for that folder
+// Writes aside and then replaces: a failure keeps the old file.
+bool write_data_file(const std::string& folder, const std::string& name, const std::string& bytes);
+
 // Argument helpers shared with the hosts.
 void check_arity(Interpreter& in, const std::vector<Value>& args, std::size_t min, std::size_t max,
                  const char* name, SourceLoc loc);

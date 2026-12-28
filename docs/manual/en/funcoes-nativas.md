@@ -117,6 +117,7 @@ here (they are `false` or `0`). The same goes for `player.name`,
 - `draw`: [Drawing and colors](desenho.md)
 - `image`: [Images](imagens.md)
 - `json`: [JSON](json.md)
+- `http`: [Network](rede.md)
 - `key`, `keyboard`, `gamepad`: [Keyboard and gamepad](teclado.md)
 - `mouse`, `touch`, `input`: [Mouse and touch](mouse-e-toque.md)
 - `ui`: [ui reference](referencia-ui.md)

@@ -116,6 +116,7 @@
 - `draw`: [Рисование и цвета](desenho.md)
 - `image`: [Изображения](imagens.md)
 - `json`: [JSON](json.md)
+- `http`: [Сеть](rede.md)
 - `key`, `keyboard`, `gamepad`: [Клавиатура и геймпад](teclado.md)
 - `mouse`, `touch`, `input`: [Мышь и касания](mouse-e-toque.md)
 - `ui`: [Справочник по ui](referencia-ui.md)

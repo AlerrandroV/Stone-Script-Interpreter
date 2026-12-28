@@ -27,6 +27,7 @@
 | `src/advanced_math.cpp` | расширенная [математика](matematica.md) |
 | `src/audio_library.cpp` | объект `audio` вместе с `src/synth.cpp` (волны и тембры) и `src/audio.cpp` (WAV и микшер) |
 | `src/image.cpp` | объект `image`. [Изображения](imagens.md) преобразует `src/image_convert.cpp`, который в игры не попадает |
+| `src/http_library.cpp` | объект [`http`](rede.md) и очередь запросов (`src/http.cpp`). С сетью говорит сама система: `src/http_curl.cpp` на компьютерах, `web/shell.html` в браузере и `GameNetwork.kt` на Android |
 | `src/json_library.cpp` | объекты [JSON](json.md) |
 | `src/lua_bridge.cpp` | мост к Lua |
 

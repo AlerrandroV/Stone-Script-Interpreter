@@ -27,6 +27,7 @@ There is no bytecode: the tree is executed directly.
 | `src/advanced_math.cpp` | the advanced [math](matematica.md) |
 | `src/audio_library.cpp` | the `audio` object, with `src/synth.cpp` (waves and timbres) and `src/audio.cpp` (WAV and mixer) |
 | `src/image.cpp` | the `image` object. [Images](imagens.md) are converted by `src/image_convert.cpp`, which does not go into games |
+| `src/http_library.cpp` | the [`http`](rede.md) object and the queue of requests (`src/http.cpp`). Each system does the talking: `src/http_curl.cpp` on computers, `web/shell.html` in the browser and `GameNetwork.kt` on Android |
 | `src/json_library.cpp` | the [JSON](json.md) objects |
 | `src/lua_bridge.cpp` | the bridge to Lua |
 
