@@ -85,6 +85,8 @@ abstract class UiTest {
 
     @After
     fun restoreRotation() {
+        // Upright first: Android keeps the last frozen rotation, and applied it again during the next test.
+        device.setOrientationNatural()
         device.unfreezeRotation()
     }
 
