@@ -128,7 +128,7 @@ class GameKeyboardTest : UiTest() {
         }
         shot("82-piano-salvar")
         device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
-        val music = File(store.get("Jogo")!!.saves, "audio/musica-1.wav")
+        val music = File(store.get("piano")!!.saves, "audio/musica-1.wav")
         waitFor("música salva") { music.length() > 44 }
         device.pressKeyCode(KeyEvent.KEYCODE_L)
         Thread.sleep(500)
