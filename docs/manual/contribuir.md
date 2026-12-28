@@ -32,6 +32,10 @@ roda todos no Linux, macOS e Windows, com sanitizers e em outras arquiteturas.
 
 Um erro corrigido ganha um teste que falhava antes da correção.
 
+Antes de enviar uma mudança, rode `tools/check.sh`: ele compila, roda os testes,
+procura defeitos no C++ com o `clang-tidy` 18 e, se houver Android SDK, confere
+o app. Para uma parte só, use `tools/check.sh core`, `tidy` ou `android`.
+
 ## O manual muda junto com o código
 
 As páginas ficam em `docs/manual/`. Toda mudança no código que altere o que o

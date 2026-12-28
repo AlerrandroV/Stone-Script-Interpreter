@@ -34,6 +34,10 @@ arquitecturas.
 
 Un error corregido lleva una prueba que fallaba antes de la corrección.
 
+Antes de enviar un cambio, ejecuta `tools/check.sh`: compila, ejecuta las pruebas,
+busca defectos en el C++ con `clang-tidy` 18 y, si hay un Android SDK, revisa la
+app. Para una sola parte, usa `tools/check.sh core`, `tidy` o `android`.
+
 ## El manual cambia junto con el código
 
 Las páginas están en `docs/manual/`. Todo cambio en el código que altere lo que ve
