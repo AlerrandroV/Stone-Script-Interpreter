@@ -68,8 +68,10 @@ class LinuxTest {
         linux.install { throw AssertionError("unpacked again") }
         assertEquals("fica", mine.readText())
 
+        linux.on = false
         linux.remove()
         assertFalse(linux.installed)
+        assertFalse("the choice of the simple terminal", linux.on)
         assertEquals("the link was followed", "meu", project.readText())
     }
 

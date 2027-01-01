@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
@@ -332,6 +334,13 @@ class ToolsTest : UiTest() {
         waitFor("outro Linux") { Linux.of(context).installed && !File(context.filesDir, "linux/alpine/root/marca").exists() }
         assertEquals("meu\n", p.read("a.txt"))
         shows("~/projects/P #", "o terminal de volta")
+        enter("cat /etc/resolv.conf")
+        shows("nameserver ", "a internet do Linux novo")
+
+        // Anyone may knock at the app's socket, and leave.
+        repeat(20) { LocalSocket().run { connect(LocalSocketAddress("${context.packageName}.terminal")); close() } }
+        enter("mindstone version")
+        shows("(Android)", "o app ainda responde")
 
         menu(context.getString(R.string.simple_terminal))
         find(By.textContains("Terminal do Android"), "o terminal simples")

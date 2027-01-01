@@ -1,5 +1,5 @@
 // The `mindstone` and `git` commands inside the terminal's Linux. They ask the
-// app, which is listening (AppCommands.kt), and show its answer.
+// app, which is listening (LinuxTerminal.kt), and show its answer.
 //
 // Asking: the folder, how many arguments, and each of them, all ending in a
 // zero. Then, for `run`, what is typed; a zero is the end of it. Answering:

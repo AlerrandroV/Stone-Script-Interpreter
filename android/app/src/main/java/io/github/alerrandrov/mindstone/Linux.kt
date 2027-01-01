@@ -74,7 +74,7 @@ class Linux(files: File, private val cache: File, private val programs: File) {
 
     /** Slow. Everything installed in it goes too; the projects are not in it. */
     fun remove() = synchronized(LOCK) {
-        erase(dir)
+        erase(root)
         if (root.exists()) throw ProjectException("não foi possível apagar tudo; feche os programas do Linux e tente de novo")
     }
 

@@ -48,6 +48,8 @@ object LinuxTerminal : TerminalSessionClient {
     private fun session(app: Context, project: Project?): TerminalSession {
         open.entries.firstOrNull { it.value.project == project?.dir }?.let { return it.key }
         listen(app)
+        val network = app.getSystemService(ConnectivityManager::class.java)
+        useDns(app, network?.getLinkProperties(network.activeNetwork))
         val linux = Linux.of(app)
         val folder = project?.dir ?: ProjectStore.open(app).root.apply { mkdirs() }
         val command = linux.shell(folder)
@@ -84,21 +86,18 @@ object LinuxTerminal : TerminalSessionClient {
     }
 
     /** The phone's network knows the servers; Alpine reads them from a file. */
-    private fun followNetwork(app: Context) {
-        val network = app.getSystemService(ConnectivityManager::class.java) ?: return
-        fun use(properties: LinkProperties?) = Linux.of(app).useDns(properties?.dnsServers.orEmpty().mapNotNull { it.hostAddress })
-        use(network.getLinkProperties(network.activeNetwork))
-        network.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onLinkPropertiesChanged(changed: Network, properties: LinkProperties) = use(properties)
-        })
-    }
+    private fun useDns(app: Context, properties: LinkProperties?) =
+        Linux.of(app).useDns(properties?.dnsServers.orEmpty().mapNotNull { it.hostAddress })
 
     private fun socketName(app: Context) = "${app.packageName}.terminal"
 
     private fun listen(app: Context) {
         if (listening) return
         listening = true
-        followNetwork(app)
+        app.getSystemService(ConnectivityManager::class.java)
+            ?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onLinkPropertiesChanged(changed: Network, properties: LinkProperties) = useDns(app, properties)
+            })
         val server = try {
             LocalServerSocket(socketName(app))
         } catch (e: IOException) {
@@ -107,7 +106,13 @@ object LinuxTerminal : TerminalSessionClient {
         }
         thread(name = "mindstone-terminal", isDaemon = true) {
             while (true) {
-                val client = server.accept()
+                val client = try {
+                    server.accept()
+                } catch (e: IOException) {
+                    Log.w("mindstone", e)
+                    SystemClock.sleep(1_000)
+                    continue
+                }
                 thread(name = "mindstone-command", isDaemon = true) { client.use { serve(app, it) } }
             }
         }
@@ -115,8 +120,8 @@ object LinuxTerminal : TerminalSessionClient {
 
     /** `mindstone` and `git` inside the Linux. What is said is in src/main/cpp/linux/mindstone.c. */
     private fun serve(app: Context, client: LocalSocket) {
-        if (client.peerCredentials.uid != Process.myUid()) return  // the name can be seen by other apps
         try {
+            if (client.peerCredentials.uid != Process.myUid()) return  // the name can be seen by other apps
             val input = client.inputStream.buffered()
             val output = client.outputStream
             val folder = word(input)
@@ -136,7 +141,7 @@ object LinuxTerminal : TerminalSessionClient {
             synchronized(output) { output.write(byteArrayOf(0, status.toByte())) }
         } catch (_: IOException) {
             // It was closed in the middle.
-        } catch (_: NumberFormatException) {
+        } catch (_: IllegalArgumentException) {
             // Not our command.
         }
     }
