@@ -531,6 +531,7 @@ void UiNode::start_stage() {
     o.args.clear();
     o.console = false;
     o.text_out = nullptr;
+    o.text_in = nullptr;
     o.web = false;
     o.depth = host.options().depth + 1;
     o.config = RuntimeConfig{};

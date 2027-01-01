@@ -38,6 +38,31 @@ terminal, and positions and colors are ignored: ``>`1,1,#red,hi`` writes `hi`.
 - The output can go to a file: `mindstone --text sum.ss 1 2 > total.txt`.
 - `mindstone build --text sum.ss` makes a program like this.
 
+## Reading what is typed
+
+`sys.ReadLine("Name? ")` shows the question, waits for the person to type and gives back
+the line as text. The question is optional.
+
+```stonescript trecho
+// guess.ss
+var secret = rng % 100 + 1
+var guess
+for i = 1 .. 7
+  guess = int.Parse(sys.ReadLine("From 1 to 100: "))
+  ?guess = secret
+    >You got it!
+    break
+  ?guess < secret
+    >It is higher
+  :
+    >It is lower
+```
+
+- When the input ends, it gives back `null`. That happens at the end of a file, in
+  `mindstone --text count.ss < names.txt`, or with Ctrl+D in the terminal.
+- It works only with `--text`. In a game, it gives back `null` without waiting: use a
+  [text field](interface.md).
+
 ## Reading and writing
 
 | Function | Does |
@@ -107,6 +132,7 @@ mindstone --text --files ~/notes replace.ss cat dog
 ## On the phone
 
 The terminal of the [Android app](ide-android.md#terminal-and-console) takes the same
-options: `mindstone run --text --files . sum.ss 20 22`. Without `--text`, the script
+options: `mindstone run --text --files . sum.ss 20 22`. What you type while the program
+runs goes to `sys.ReadLine`. Without `--text`, the script
 opens as a game and also gets the arguments. Characters such as `*` do not become
 lists of files there.

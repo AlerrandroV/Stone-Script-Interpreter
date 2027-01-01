@@ -1103,6 +1103,7 @@ lidos como tecla segurada.
 | `sys.os`, `sys.isPC`, `sys.isMobile` | o sistema (`"Linux"`, `"macOS"`…), `true`, `false`. No app Android: `"Android"`, `false`, `true` |
 | `sys.args` [D] | lista de textos: as palavras depois do script na linha de comando, e tudo o que vem depois de `--`. Vazia num palco da `ui` |
 | `sys.Copy(texto)` [D] | copia o texto para a área de transferência. Devolve `false` se quem roda o jogo não tem uma, como em `--frames`. No terminal usa a sequência OSC 52, que alguns terminais ignoram |
+| `sys.ReadLine([pergunta])` [D] | num programa sem tela, escreve a pergunta e espera uma linha da entrada, que devolve sem o fim de linha. `null` se a entrada acabou; fora de `--text`, `null` sem esperar |
 | `input.x`, `input.y` | célula do ponteiro: onde o mouse está (seção 15.8) ou onde um dedo tocou por último (seção 15.7); `-1` antes do primeiro evento |
 
 Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e

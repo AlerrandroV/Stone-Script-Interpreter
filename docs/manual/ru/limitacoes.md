@@ -14,8 +14,8 @@
 ## Только в mindstone
 
 Внутри игры не работают: `config`, `keyboard`, `gamepad`, `touch`, `mouse`, `lua`,
-`file`, `web`, `audio`, `sys.Copy` и функции `math` со страницы
-[Математика для игр](matematica.md). `ui` есть и там и там, но компоненты и свойства,
+`file`, `web`, `audio`, `sys.args`, `sys.Copy`, `sys.ReadLine`
+и функции `math` со страницы [Математика для игр](matematica.md). `ui` есть и там и там, но компоненты и свойства,
 отмеченные ◆ в [справочнике по ui](referencia-ui.md), есть только в `mindstone`.
 
 ## Известные

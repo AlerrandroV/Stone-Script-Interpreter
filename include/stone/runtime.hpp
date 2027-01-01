@@ -137,6 +137,9 @@ public:
         // A program without a screen: each print is a line here, without its
         // place and color, as soon as it is printed. See run_text.
         std::function<void(const std::string&)> text_out;
+        // Shows the question and waits for a line, for sys.ReadLine; false if
+        // there are no more. Only such a program has it.
+        std::function<bool(const std::string& question, std::string& line)> text_in;
         std::string os;        // sys.os; empty means the build platform
         bool mobile = false;   // sys.isMobile (and not sys.isPC)
         // Scripts of a game executable; see Interpreter::Options::files.

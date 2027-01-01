@@ -262,6 +262,7 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `mindstone console` | vai para a aba do console |
 | `mindstone pkg …` | instala pacotes em `packages/` da pasta atual (veja o README principal) |
 | `mindstone build` | gera o app do projeto da pasta atual; com `--web`, a página |
+| `mindstone storage` | pede acesso aos arquivos do celular, em `/sdcard` |
 | `mindstone version` | mostra a versão |
 | `git status` / `git diff [ARQUIVO]` | mostra os arquivos ou as linhas que mudaram |
 | `git log` | lista as versões |
@@ -279,6 +280,11 @@ Os pacotes instalados na pasta do projeto funcionam nos scripts e no
 console dele com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
 valem para todos os projetos. Por causa dos pacotes e do GitHub, o app pede a
 permissão de internet. Os jogos gerados não a têm.
+
+`mindstone storage` pede o acesso a todos os arquivos (`MANAGE_EXTERNAL_STORAGE`, ou
+leitura e escrita até o Android 10). O app só pede quando a pessoa usa esse comando,
+porque os scripts rodados aqui passam a alcançar os mesmos arquivos. Os jogos gerados
+não têm a permissão.
 
 O terminal não é um terminal de verdade (o Android não dá um pseudo-terminal
 ao app): os programas veem a saída como arquivo, então não há cores nem

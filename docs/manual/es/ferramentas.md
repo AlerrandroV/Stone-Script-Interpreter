@@ -39,6 +39,31 @@ escribe `hola`.
 - La salida puede ir a un archivo: `mindstone --text suma.ss 1 2 > total.txt`.
 - `mindstone build --text suma.ss` genera un programa así.
 
+## Leer lo que se escribe
+
+`sys.ReadLine("¿Nombre? ")` muestra la pregunta, espera a que la persona escriba y
+devuelve la línea como texto. La pregunta es opcional.
+
+```stonescript trecho
+// adivina.ss
+var secreto = rng % 100 + 1
+var intento
+for i = 1 .. 7
+  intento = int.Parse(sys.ReadLine("De 1 a 100: "))
+  ?intento = secreto
+    >¡Acertaste!
+    break
+  ?intento < secreto
+    >Es mayor
+  :
+    >Es menor
+```
+
+- Cuando la entrada se acaba, devuelve `null`. Ocurre al final de un archivo, en
+  `mindstone --text contar.ss < nombres.txt`, o con Ctrl+D en la terminal.
+- Solo funciona con `--text`. En un juego, devuelve `null` sin esperar: usa un
+  [campo de texto](interface.md).
+
 ## Leer y escribir
 
 | Función | Hace |
@@ -109,6 +134,7 @@ mindstone --text --files ~/notas cambiar.ss gato perro
 ## En el móvil
 
 La terminal de la [app Android](ide-android.md#terminal-y-consola) acepta las mismas
-opciones: `mindstone run --text --files . suma.ss 20 22`. Sin `--text`, el script se
+opciones: `mindstone run --text --files . suma.ss 20 22`. Lo que escribas mientras el
+programa se ejecuta va a `sys.ReadLine`. Sin `--text`, el script se
 abre como juego y también recibe los argumentos. Los caracteres como `*` no se
 convierten allí en listas de archivos.

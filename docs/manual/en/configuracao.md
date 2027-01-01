@@ -48,6 +48,7 @@ Android app does not have it yet: `width` and `height` apply there.
 | `sys.isMobile`, `sys.isPC` | phone or computer |
 | `sys.fileUrl` | always `"local"` |
 | `sys.Copy(text)` | copies to the clipboard; `false` if there is none. In the terminal, it depends on the terminal program |
+| `sys.ReadLine(question)` | waits for a typed line, in [programs without a screen](ferramentas.md#reading-what-is-typed); `null` if there are no more |
 
 ## web
 

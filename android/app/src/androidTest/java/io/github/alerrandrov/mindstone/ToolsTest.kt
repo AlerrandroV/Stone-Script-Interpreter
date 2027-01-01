@@ -184,6 +184,62 @@ class ToolsTest : UiTest() {
         assertEquals("42", p.file("total.txt").readText())
     }
 
+    @Test
+    fun aTextProgramReadsWhatIsTyped() {
+        open(project("P", "conversa.ss" to """
+            var nome = sys.ReadLine("Nome? ")
+            >Oi, @nome@!
+            var vazia = sys.ReadLine("Mais? ")
+            >tamanho @string.Size(vazia)@
+            var nada = sys.ReadLine("Espera ")
+            >nunca chega aqui
+        """.trimIndent()))
+        tab("Terminal")
+        prompt("/P")
+        typeLine("mindstone run --text conversa.ss")
+        find(By.textContains("Nome? "), "a pergunta, com o programa rodando")
+        typeLine("Zoé 😀")
+        find(By.textContains("Nome? Zoé 😀\nOi, Zoé 😀!\nMais? "), "a resposta e a outra pergunta")
+        typeLine("")
+        find(By.textContains("tamanho 0\nEspera "), "a linha vazia")
+        shot("33-terminal-conversa")
+        tap(action("^C"), "^C")
+        prompt("/P")
+        assertFalse(device.hasObject(By.textContains("nunca chega aqui")))
+        typeLine("echo livre_\$((20 + 22))")
+        find(By.textContains("livre_42"), "o terminal de volta")
+    }
+
+    /** The permission cannot be taken back without closing the app, so the emulator keeps it. */
+    @Test
+    fun thePhonesFilesAreReachedWithPermission() {
+        val name = "mindstone-teste-${SystemClock.uptimeMillis()}.txt"
+        device.executeShellCommand("touch /sdcard/Download/$name")
+        open(project("P"))
+        tab("Terminal")
+        prompt("/P")
+        if (!SharedFiles.allowed(context)) {
+            typeLine("cd /sdcard/Download")
+            find(By.textContains("para liberar: mindstone storage"), "a dica")
+            typeLine("mindstone storage")
+            waitFor("a pergunta do Android") { frontActivity() == null }
+            shot("34-permissao-de-arquivos")
+            if (Build.VERSION.SDK_INT >= 30) {
+                device.executeShellCommand("appops set --uid $pkg MANAGE_EXTERNAL_STORAGE allow")
+            } else {
+                for (p in listOf("READ", "WRITE")) device.executeShellCommand("pm grant $pkg android.permission.${p}_EXTERNAL_STORAGE")
+            }
+            device.pressBack()
+            find(By.textContains("os arquivos do celular estão em /sdcard"), "o acesso liberado")
+        }
+        typeLine("ls /sdcard/Download/")
+        find(By.textContains(name), "um arquivo que não é do app")
+        typeLine("echo daqui > /sdcard/Download/$name && cat /sdcard/Download/$name")
+        find(By.textContains("\ndaqui"), "gravar nele")
+        shot("35-arquivos-do-celular")
+        device.executeShellCommand("rm /sdcard/Download/$name")
+    }
+
     private fun open(p: Project?) =
         if (p == null) launch(ToolsActivity::class.java) else launch(ToolsActivity::class.java, "project" to p.name)
 

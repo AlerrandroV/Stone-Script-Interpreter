@@ -1,5 +1,13 @@
 package io.github.alerrandrov.mindstone
 
+/** Where a program without a screen prints and reads what is typed. C++ calls it, inside [NativeEngine.step]. */
+interface TextScreen {
+    fun print(text: String)
+
+    /** Shows the question and waits for a line; null if there are no more. */
+    fun ask(question: String): String?
+}
+
 /** Bridge to the C++ interpreter (player/cpp/engine_jni.cpp): one running script. */
 object NativeEngine {
     init {
@@ -38,11 +46,11 @@ object NativeEngine {
      * scripts under it name their saves by the path inside it, so the project
      * can be renamed; without it, by the full path. [args] is `sys.args`, and
      * [filesDir] the folder `file` works in, null for the project's own. With
-     * [text] there is no screen: what it prints comes from [takeText].
+     * [text] there is no screen: what it prints goes there.
      */
     @JvmStatic external fun create(path: String, projectDir: String, storageDir: String, storageBase: String?,
                                    globalPackages: String, args: Array<String> = emptyArray(),
-                                   filesDir: String? = null, text: Boolean = false): Long
+                                   filesDir: String? = null, text: TextScreen? = null): Long
     /** A game made with `mindstone build`: the bytes of assets/game.msb. */
     @JvmStatic external fun createBundle(data: ByteArray, storageDir: String): Long
     @JvmStatic external fun destroy(handle: Long)
@@ -87,7 +95,6 @@ object NativeEngine {
 
     /** No request waits for an answer, and the script saw them all. */
     @JvmStatic external fun httpIdle(handle: Long): Boolean
-    @JvmStatic external fun takeText(handle: Long): String
 
     @JvmStatic external fun lastError(handle: Long): String
     /** What the script put in the clipboard with sys.Copy in the last step, or null. */

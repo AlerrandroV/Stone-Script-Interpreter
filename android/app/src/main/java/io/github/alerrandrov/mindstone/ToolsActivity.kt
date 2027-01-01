@@ -104,6 +104,11 @@ class ToolsActivity : IdeActivity() {
         outState.putInt(STATE_TAB, current)
     }
 
+    override fun onResume() {
+        super.onResume()
+        ShellSession.seeSharedFiles(this)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         console.unbind()

@@ -115,6 +115,7 @@ Android's shell, open in the project's folder, with these extra commands:
 | `mindstone console` | goes to the console |
 | `mindstone pkg …` | installs [packages](pacotes.md) |
 | `mindstone build` | builds the app; with `--web`, the page |
+| `mindstone storage` | asks for access to the [phone's files](#the-phones-files) |
 | `git status`, `git diff`, `git log` | what changed, and the versions |
 | `git commit -m "TEXT"` | saves a version with everything that changed |
 | `git restore FILE` | undoes the changes to a file |
@@ -127,6 +128,16 @@ They belong to the app, not to the shell: they do not work with `|`, `>` or
 
 `wget` and `curl` take only `https://` links, and save only inside the project of
 the current folder. The `^C` button cancels.
+
+### The phone's files
+
+Android hides from the app the files that are not its own, such as the ones in
+`/sdcard/Download`. To reach them, type `mindstone storage`, allow the access on the
+screen that opens and come back. After that, `ls`, `cp` and `--files` work in `/sdcard`.
+
+Careful: with this access, any script you run in the app can also read, change and
+delete those files. The games you build do not get the permission. To take it away,
+use Android's settings.
 
 When a game opened by the IDE ends, the console shows its errors and the delay of
 the sound: how long it waits in the queue, how long until it is heard, if Android

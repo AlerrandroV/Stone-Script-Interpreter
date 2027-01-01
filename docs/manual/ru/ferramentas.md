@@ -39,6 +39,31 @@ for a : sys.args
 - Вывод можно направить в файл: `mindstone --text sum.ss 1 2 > total.txt`.
 - `mindstone build --text sum.ss` собирает такую программу.
 
+## Чтение того, что вводят
+
+`sys.ReadLine("Имя? ")` показывает вопрос, ждёт, пока человек введёт строку, и
+возвращает её как текст. Вопрос можно не указывать.
+
+```stonescript trecho
+// guess.ss
+var secret = rng % 100 + 1
+var guess
+for i = 1 .. 7
+  guess = int.Parse(sys.ReadLine("От 1 до 100: "))
+  ?guess = secret
+    >Угадали!
+    break
+  ?guess < secret
+    >Больше
+  :
+    >Меньше
+```
+
+- Когда ввод заканчивается, возвращается `null`. Так бывает в конце файла, в
+  `mindstone --text count.ss < names.txt`, или при Ctrl+D в терминале.
+- Работает только с `--text`. В игре сразу возвращает `null`: используйте
+  [текстовое поле](interface.md).
+
 ## Чтение и запись
 
 | Функция | Что делает |
@@ -108,6 +133,7 @@ mindstone --text --files ~/notes replace.ss cat dog
 ## На телефоне
 
 Терминал [приложения для Android](ide-android.md#терминал-и-консоль) принимает те же параметры:
-`mindstone run --text --files . sum.ss 20 22`. Без `--text` скрипт открывается как
+`mindstone run --text --files . sum.ss 20 22`. То, что вы вводите, пока программа
+работает, получает `sys.ReadLine`. Без `--text` скрипт открывается как
 игра и тоже получает аргументы. Такие символы, как `*`, там не превращаются в списки
 файлов.

@@ -126,6 +126,9 @@ object ShellSession {
         private set
     private var toolBusy = false  // a `mindstone pkg` is downloading
     private var cancelWork: (() -> Unit)? = null  // of a git or a download
+    private var program: TextProgram? = null  // what is typed goes to it
+    private var askedForFiles = false
+    private var toldOfFiles = false
 
     /** A `git pull` is changing files that an editor may have open. */
     var receiving = false
@@ -137,6 +140,7 @@ object ShellSession {
 
     private var process: Process? = null
     private var writer: OutputStreamWriter? = null
+    private var app: Context? = null
     private var home: File? = null
     private var project: Project? = null
     private val main = Handler(Looper.getMainLooper())
@@ -158,6 +162,7 @@ object ShellSession {
         if (changed) cwd = null
         this.project = project
         val app = context.applicationContext
+        this.app = app
         home = app.filesDir
         if (transcript.text.isEmpty()) {
             transcript.append(Transcript.dim("Terminal do Android na pasta do projeto. Digite help para os comandos do mindstone.\n"))
@@ -237,6 +242,7 @@ object ShellSession {
     }
 
     private var lineOpen = false
+    private var commandLine = ""
 
     private fun finished(status: Int, dir: String) {
         val tail = transcript.text
@@ -245,12 +251,41 @@ object ShellSession {
         lineOpen = false
         cwd = File(dir)
         busy = false
+        hintFiles("$dir $commandLine")
         onPromptChanged?.invoke()
     }
 
+    /** Without the permission, Android shows these folders empty or half empty. Said once. */
+    private fun hintFiles(text: String) {
+        val context = app ?: return
+        if (toldOfFiles || !SharedFiles.mentioned(text) || SharedFiles.allowed(context)) return
+        toldOfFiles = true
+        transcript.append(Transcript.dim("o Android esconde os arquivos do celular deste app; para liberar: mindstone storage") + "\n")
+    }
+
+    /** `mindstone storage`. */
+    private fun askForFiles(activity: Activity) {
+        if (SharedFiles.allowed(activity)) {
+            transcript.append(FILES_OPEN)
+            return
+        }
+        transcript.append("Permita o acesso a todos os arquivos na tela do Android e volte.\n" +
+            Transcript.dim("Depois disso, os scripts que você rodar aqui também alcançam esses arquivos.") + "\n")
+        askedForFiles = true
+        SharedFiles.ask(activity)
+    }
+
+    /** Back from Android's question. The shell starts over, since an old one may keep the old view of the files. */
+    fun seeSharedFiles(activity: Activity) {
+        if (!askedForFiles || !SharedFiles.allowed(activity)) return
+        askedForFiles = false
+        transcript.append(FILES_OPEN)
+        if (!busy && !toolBusy) restart(activity, "shell reiniciado")
+    }
+
     fun prompt(): String {
-        if (toolBusy) return "… "
-        if (busy) return "> "
+        if (toolBusy && program == null) return "… "
+        if (busy || toolBusy) return "> "
         val dir = cwd?.path ?: "?"
         // The app's files folder is ~, under either of its names
         // (/data/data/PKG and /data/user/N/PKG are the same folder).
@@ -274,6 +309,11 @@ object ShellSession {
 
     fun submit(activity: Activity, line: String) {
         ensure(activity, project)
+        program?.let {
+            transcript.append(line + "\n")
+            it.type(line)
+            return
+        }
         if (toolBusy) {
             transcript.append(Transcript.dim("espere o comando anterior terminar") + "\n")
             return
@@ -296,6 +336,7 @@ object ShellSession {
             "wget", "curl" -> { download(activity, words); return }
         }
         lineOpen = true
+        commandLine = line
         busy = true
         onPromptChanged?.invoke()
         send(line + "\n" + MARKER_CMD)
@@ -321,7 +362,11 @@ object ShellSession {
     /** Closes the shell and forgets its folder, history and text. */
     fun reset() {
         close()
+        program?.stop()
+        program = null
         toolBusy = false
+        askedForFiles = false
+        toldOfFiles = false
         history.clear()
         transcript.clear()
     }
@@ -497,6 +542,7 @@ object ShellSession {
             }
             main.post {
                 toolBusy = false
+                program = null
                 cancelWork = null
                 receiving = false
                 transcript.append(text)
@@ -546,6 +592,7 @@ object ShellSession {
             "console" -> onSwitchToConsole?.invoke()
             "pkg" -> pkg(activity, args.drop(1))
             "build" -> build(activity, args.drop(1))
+            "storage" -> askForFiles(activity)
             else -> out(Transcript.red("comando desconhecido: mindstone ${args[0]} (veja mindstone help)"))
         }
     }
@@ -562,9 +609,14 @@ object ShellSession {
         val folder = command.folder?.let(::resolve)
         if (folder?.isDirectory == false) return problem("não é uma pasta: ${command.folder}")
         if (!command.text) return GameActivity.runFile(activity, file, command.args, folder)
-        val program = TextProgram(activity.applicationContext, file, command.args, folder)
+        val program = TextProgram(activity.applicationContext, file, command.args, folder) { text ->
+            main.post { transcript.append(text) }
+        }
+        this.program = program
         work(program::stop, work = program::run)
     }
+
+    private val FILES_OPEN = Transcript.green("os arquivos do celular estão em /sdcard") + "\n"
 
     private val HELP = """
         |Comandos do mindstone:
@@ -572,7 +624,8 @@ object ShellSession {
         |                            roda o script como jogo; ele lê os argumentos em sys.args
         |  mindstone run --text ARQUIVO [ARGUMENTOS]
         |                            roda sem tela e mostra aqui o que ele escreve com >
-        |                            (--files PASTA escolhe em que pasta ele lê e grava)
+        |                            (--files PASTA escolhe em que pasta ele lê e grava;
+        |                            sys.ReadLine recebe o que você digitar)
         |  mindstone check ARQUIVO   procura erros de sintaxe
         |  mindstone edit ARQUIVO    abre no editor (textos de qualquer projeto)
         |  mindstone console         vai para o console StoneScript
@@ -580,6 +633,7 @@ object ShellSession {
         |                            (mindstone pkg help explica cada um)
         |  mindstone build           gera o app Android do projeto da pasta atual
         |  mindstone build --web     gera a página web
+        |  mindstone storage         pede acesso aos arquivos do celular, em /sdcard
         |  mindstone version         mostra a versão
         |Versões do projeto da pasta atual:
         |${GitCommand.HELP.trimEnd().replace("\n", "\n        |")}

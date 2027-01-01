@@ -112,6 +112,7 @@ do Android, aberto na pasta do projeto, com estes comandos a mais:
 | `mindstone console` | vai para o console |
 | `mindstone pkg …` | instala [pacotes](pacotes.md) |
 | `mindstone build` | gera o app; com `--web`, a página |
+| `mindstone storage` | pede acesso aos [arquivos do celular](#arquivos-do-celular) |
 | `git status`, `git diff`, `git log` | o que mudou e as versões |
 | `git commit -m "TEXTO"` | salva uma versão com tudo que mudou |
 | `git restore ARQUIVO` | desfaz as mudanças de um arquivo |
@@ -123,6 +124,16 @@ Eles são do app, não do shell: não funcionam com `|`, `>` nem `&&`.
 
 O `wget` e o `curl` só aceitam links `https://`, e guardam só dentro do projeto da
 pasta atual. O botão `^C` cancela.
+
+### Arquivos do celular
+
+O Android esconde do app os arquivos que não são dele, como os de `/sdcard/Download`.
+Para liberar, digite `mindstone storage`, permita o acesso na tela que se abre e volte.
+Depois disso, `ls`, `cp` e `--files` funcionam em `/sdcard`.
+
+Cuidado: com esse acesso, qualquer script que você rodar no app também pode ler,
+mudar e apagar esses arquivos. Os jogos que você gera não recebem a permissão. Para
+tirá-la, use as configurações do Android.
 
 Quando um jogo aberto pela IDE termina, o console mostra os erros dele e o atraso
 do som: quanto espera na fila, quanto leva até ser ouvido, se o Android souber

@@ -14,8 +14,8 @@ se aceptan y se ignoran.
 ## Solo en mindstone
 
 No funcionan dentro del juego: `config`, `keyboard`, `gamepad`, `touch`, `mouse`,
-`lua`, `file`, `web`, `audio`, `sys.Copy` y las funciones de `math` de la página
-[Matemáticas para juegos](matematica.md). `ui` existe en los dos, pero los
+`lua`, `file`, `web`, `audio`, `sys.args`, `sys.Copy`, `sys.ReadLine`
+y las funciones de `math` de la página [Matemáticas para juegos](matematica.md). `ui` existe en los dos, pero los
 componentes y propiedades marcados con ◆ en la
 [referencia de ui](referencia-ui.md) son solo de `mindstone`.
 
