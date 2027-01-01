@@ -19,7 +19,7 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../.. mindstone_core EXCLU
 set(CORE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../src)
 set_source_files_properties(
   ${CORE}/source.cpp ${CORE}/lexer.cpp ${CORE}/parser.cpp ${CORE}/bundle_format.cpp ${CORE}/crypto.cpp
-  ${CORE}/audio_library.cpp ${CORE}/image.cpp ${CORE}/json_library.cpp ${CORE}/storage.cpp ${CORE}/ui.cpp
+  ${CORE}/audio_library.cpp ${CORE}/file_library.cpp ${CORE}/image.cpp ${CORE}/json_library.cpp ${CORE}/storage.cpp ${CORE}/ui.cpp
   TARGET_DIRECTORY stone_core PROPERTIES COMPILE_OPTIONS -Oz)
 # In Lua, the compiler and the libraries of files, dates and errors. The machine
 # (lvm.c, ldo.c, lgc.c, ltable.c...) and the texts stay fast.

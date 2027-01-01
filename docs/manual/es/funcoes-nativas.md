@@ -70,8 +70,10 @@ Los colores son textos con la forma `#rrggbb`.
 
 ## file
 
-`file.Read(ruta)` y `file.Exists(ruta)`: mira
-[Varios archivos](arquivos.md#leer-archivos-de-texto).
+Lee y escribe archivos, y se ocupa de carpetas: `file.Read`, `file.Write`,
+`file.Append`, `file.Exists`, `file.Size`, `file.Modified`, `file.List`,
+`file.IsFolder`, `file.MakeFolder`, `file.Copy`, `file.Move`, `file.Delete` y
+`file.Export`. Mira [Herramientas y archivos](ferramentas.md#leer-y-escribir).
 
 ## Type
 

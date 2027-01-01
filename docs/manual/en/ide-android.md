@@ -108,7 +108,8 @@ Android's shell, open in the project's folder, with these extra commands:
 
 | Command | Does |
 |---|---|
-| `mindstone run FILE` | runs the script |
+| `mindstone run FILE [ARGUMENTS]` | runs the script, with the [arguments](ferramentas.md) in `sys.args` |
+| `mindstone run --text FILE [ARGUMENTS]` | runs without a screen and shows in the terminal what it writes; `--files FOLDER` chooses the folder of the files |
 | `mindstone check FILE` | looks for errors |
 | `mindstone edit FILE` | opens it in the editor |
 | `mindstone console` | goes to the console |

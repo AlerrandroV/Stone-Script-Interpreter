@@ -671,7 +671,7 @@ Implementada conforme o manual, com estas decisões:
 | `int` | `Parse` | Erro se o texto não for um inteiro de 32 bits. [M] |
 | `color` | `FromRGB`, `ToRGB`, `Lerp`, `Random` | Cores são strings `#rrggbb`. [M] |
 | `storage` | `Delete`, `Get`, `Has`, `Incr`, `Keys`, `Set` | Cada script tem seu espaço de chaves e seu arquivo, com o nome tirado do caminho do script. [M] No IDE Android, o caminho conta a partir da pasta do projeto: mover ou renomear o projeto não perde os dados. Só guarda números, texto, booleanos e `null`. [D] |
-| `file` | `Read`, `Exists` | Extensão do mindstone: lê arquivos de texto nas pastas do `import` (seção 10). `Read` devolve `null` se o arquivo não existe. O caminho é relativo, com `/`; absolutos, `..`, `\` e `:` são recusados. [D] |
+| `file` | `Read`, `Exists`, `Write`, `Append`, `List`, `IsFolder`, `MakeFolder`, `Copy`, `Move`, `Delete`, `Size`, `Modified`, `Export` | Extensão do mindstone: arquivos e pastas. Ver seção 14.7. [D] |
 | global | `Type` | Ver seção 5. |
 | `audio` | `AddSynth`, `available`, `Delete`, `Digits`, `Files`, `Frequencies`, `FromSamples`, `Load`, `Mix`, `Note`, `NoteHz`, `Notes`, `Rename`, `Stop`, `Tone`, `volume` | Extensão do mindstone: sons e música. Ver seção 14.3. [D] |
 | `image` | `New` | Extensão do mindstone: imagens feitas de caracteres. Ver seção 14.4. [D] |
@@ -972,12 +972,53 @@ fim do quadro, e as respostas chegam no começo de um quadro.
   inteira.
 - **Sair do jogo** cancela todos os pedidos.
 
+### 14.7 Arquivos (`file`) [D]
+
+Extensão do mindstone: `file` **não existe no Stone Story**. Ele trabalha numa
+pasta só, a pasta do programa.
+
+- **A pasta:** a que `--files PASTA` diz. Sem essa opção, `files` na pasta de dados
+  do jogo: cada projeto e cada jogo gerado tem a sua, e scripts soltos têm uma por
+  pasta em que estão. Com `--no-storage` e sem `--files`, não há pasta: gravar é
+  erro, e as listas são vazias. Num palco da `ui` também não.
+- **Caminhos:** relativos, com `/`. São erro de execução: vazio, absoluto, `\`, `:`,
+  caractere de controle, uma parte só de pontos e espaços (como `..`) e um atalho
+  que leva para fora da pasta.
+
+| Uso | Resultado |
+|---|---|
+| `file.Read(caminho)` | o texto, sem os `\r`, ou `null` se não existe. Mais de 16 MB é erro |
+| `file.Exists(caminho)` | se é um arquivo |
+| `file.Size(caminho)` | os bytes; erro se não existe |
+| `file.Write(caminho, valor)` | grava o texto do valor. O arquivo antigo só é trocado quando o novo está inteiro |
+| `file.Append(caminho, valor)` | acrescenta no fim |
+| `file.List([pasta])` | os nomes em ordem, pastas com `/` no fim; vazia se a pasta não existe. Nomes que as outras funções recusam ficam de fora |
+| `file.IsFolder(caminho)`, `file.MakeFolder(caminho)` | se é uma pasta; cria a pasta e as de cima |
+| `file.Copy(de, para)`, `file.Move(de, para)` | `false` se `de` não existe, se `para` existe ou se uma pasta iria para dentro dela mesma |
+| `file.Delete(caminho[, tudo])` | `false` se não existe ou se é uma pasta com conteúdo e `tudo` não é verdadeiro |
+| `file.Modified(caminho)` | `"AAAA-MM-DD HH:MM:SS"`, na hora local; erro se não existe na pasta |
+| `file.Export(caminho)` | como `som.Export` (seção 14.3), com qualquer arquivo |
+
+- **Onde se lê:** `Read`, `Exists`, `Size`, `Copy` (`de`) e `Export` procuram um
+  arquivo na pasta do programa, depois nas pastas do `import` (seção 10) ou no
+  pacote do jogo, e depois em `downloads` (seção 14.6). As outras funções só veem a
+  pasta do programa.
+- **Gravar** cria as pastas que faltam e dá erro de execução se não consegue.
+- **Atalhos:** `Delete` e `Move` agem no atalho, e não no que ele aponta. A cópia de
+  uma pasta leva os atalhos como atalhos.
+- O Lua tem as bibliotecas `io` e `os` (seção 14.1), que não têm esses limites.
+
 ---
 
 ## 15. Runtime de terminal (`mindstone`)
 
 O programa `mindstone` roda scripts no terminal. Esta seção descreve o host;
 nada aqui muda a linguagem.
+
+Com `--text`, o script é um **programa sem tela** [D]: roda um quadro e termina, ou
+roda até chegarem as respostas de `http` que pediu. Cada `>` é uma linha na saída;
+as formas com posição e cor (seção 9.3) escrevem só o texto, e `>(` não escreve
+nada. Erros de execução vão para a saída de erro, com código de saída 1.
 
 ### 15.1 `config`
 
@@ -1060,6 +1101,7 @@ lidos como tecla segurada.
 | `loc.Leave()` | encerra o programa |
 | `loc.name`, `loc.id` | `config.title` |
 | `sys.os`, `sys.isPC`, `sys.isMobile` | o sistema (`"Linux"`, `"macOS"`…), `true`, `false`. No app Android: `"Android"`, `false`, `true` |
+| `sys.args` [D] | lista de textos: as palavras depois do script na linha de comando, e tudo o que vem depois de `--`. Vazia num palco da `ui` |
 | `sys.Copy(texto)` [D] | copia o texto para a área de transferência. Devolve `false` se quem roda o jogo não tem uma, como em `--frames`. No terminal usa a sequência OSC 52, que alguns terminais ignoram |
 | `input.x`, `input.y` | célula do ponteiro: onde o mouse está (seção 15.8) ou onde um dedo tocou por último (seção 15.7); `-1` antes do primeiro evento |
 
@@ -1231,7 +1273,8 @@ scripts, com o caminho relativo à pasta do script principal.
   runtime na frente). Se a assinatura estiver lá, roda o jogo em vez do console, e `import`/`new` procuram só
   dentro do pacote. O jogo aceita só opções de execução (`--frames`,
   `--press`, `--seed`, `--width`, `--height`, `--fps`, `--storage`,
-  `--no-storage`, `--window`, `--terminal`, `--screenshot`, `--audio`). O `storage` fica em
+  `--no-storage`, `--window`, `--terminal`, `--screenshot`, `--audio`, `--text`,
+  `--files`); as outras palavras vão para `sys.args`. O `storage` fica em
   `$XDG_DATA_HOME/mindstone/games/NOME/` (ou
   `~/.local/share/mindstone/games/NOME/`); no Windows, em
   `%LOCALAPPDATA%\mindstone\games\NOME\`.

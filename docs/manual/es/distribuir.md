@@ -8,7 +8,8 @@ mindstone build juego.ss --name "Mi Juego" -o MiJuego
 
 Sale un solo archivo, con el juego dentro. Quien lo recibe lo abre y juega, sin
 instalar `mindstone`. El juego se abre en una ventana, con teclado, ratón, toque y
-mando; con `--terminal`, se abre en la terminal.
+mando; con `--terminal`, se abre en la terminal. Con `--text`, sale un programa
+[sin pantalla](ferramentas.md#programas-sin-pantalla).
 
 El build lleva el script y todo lo que importa con `import`, `new`,
 `lua.Import("…")` y `require("…")`, paquetes incluidos. Un error de sintaxis

@@ -39,6 +39,7 @@ public:
     int send(HttpRequest request);
     void cancel(int id);
     std::map<int, HttpResponse> answers();
+    bool idle();  // nothing asked that the script has not heard about
 
     // The host's side.
     bool take(HttpRequest& request);    // false: nothing to start now

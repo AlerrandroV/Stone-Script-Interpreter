@@ -8,7 +8,8 @@ mindstone build jogo.ss --name "Meu Jogo" -o MeuJogo
 
 Sai um arquivo só, com o jogo dentro. Quem recebe abre e joga, sem instalar o
 `mindstone`. O jogo abre numa janela, com teclado, mouse, toque e controle; com
-`--terminal`, abre no terminal.
+`--terminal`, abre no terminal. Com `--text`, sai um programa
+[sem tela](ferramentas.md#programas-sem-tela).
 
 O build leva o script e tudo o que ele importa com `import`, `new`,
 `lua.Import("…")` e `require("…")`, inclusive pacotes. Um erro de sintaxe

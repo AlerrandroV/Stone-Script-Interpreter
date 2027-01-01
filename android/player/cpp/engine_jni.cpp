@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "jni_engine.hpp"
@@ -24,6 +25,7 @@ struct Engine {
     std::mutex mutex;
     std::unique_ptr<stone::Runtime> rt;
     std::string load_errors;
+    std::string text;  // what a program without a screen printed
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
     double now() const {
@@ -57,12 +59,21 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
                                                                                    jstring project_dir,
                                                                                    jstring storage_dir,
                                                                                    jstring storage_base,
-                                                                                   jstring global_packages) {
+                                                                                   jstring global_packages,
+                                                                                   jobjectArray args, jstring files_dir,
+                                                                                   jboolean text) {
     auto* e = new Engine;
     try {
-        e->rt = std::make_unique<stone::Runtime>(
-            project_options(env, project_dir, storage_dir, storage_base, global_packages));
+        stone::Runtime::Options o = project_options(env, project_dir, storage_dir, storage_base, global_packages);
+        o.args = to_strings(env, args);
+        if (files_dir) o.files_dir = to_utf8(env, files_dir);
+        if (text) o.text_out = [e](const std::string& line) { e->text += line + "\n"; };
+        e->rt = std::make_unique<stone::Runtime>(o);
         prepare(*e->rt);
+        if (text) {  // nobody is there to copy or to choose where a file goes
+            e->rt->set_clipboard(false);
+            e->rt->set_export(false);
+        }
         const std::string file = to_utf8(env, path);
         stone::Diagnostics diags(file.substr(file.find_last_of('/') + 1));
         if (!e->rt->load_file(file, diags)) e->load_errors = format_diagnostics(diags);
@@ -394,6 +405,20 @@ JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_titl
 }
 
 // Every runtime error of the run, one per line, for the IDE's console.
+// The lines printed since the last time.
+JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_takeText(JNIEnv* env, jclass,
+                                                                                     jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    return to_jstring(env, std::exchange(e->text, {}));
+}
+
+JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_httpIdle(JNIEnv*, jclass, jlong handle) {
+    Engine* e = engine(handle);
+    std::lock_guard<std::mutex> lock(e->mutex);
+    return !e->rt || e->rt->http()->idle() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_errors(JNIEnv* env, jclass, jlong handle) {
     Engine* e = engine(handle);
     std::lock_guard<std::mutex> lock(e->mutex);

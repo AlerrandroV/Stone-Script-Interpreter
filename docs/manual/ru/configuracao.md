@@ -44,6 +44,7 @@ config.fit = true
 | Имя | Значение |
 |---|---|
 | `sys.os` | `"Linux"`, `"macOS"`, `"Windows"`, `"Android"` или `"Web"` |
+| `sys.args` | [аргументы](ferramentas.md#аргументы) скрипта, список текстов |
 | `sys.isMobile`, `sys.isPC` | телефон или компьютер |
 | `sys.fileUrl` | всегда `"local"` |
 | `sys.Copy(text)` | копирует в буфер обмена; `false`, если его нет. В терминале это зависит от программы терминала |

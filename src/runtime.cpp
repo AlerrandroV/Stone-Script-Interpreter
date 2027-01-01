@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <thread>
 #include <iterator>
 
 #include "stone/image.hpp"
@@ -202,6 +203,7 @@ Runtime::Runtime(Options options) : options_(std::move(options)), cfg_(options_.
     io.search_paths = options_.search_paths;
     io.storage_dir = options_.storage_dir;
     io.storage_base = options_.storage_base;
+    io.files_dir = options_.files_dir;
     io.seed = options_.seed;
     io.files = options_.files;
     interp_ = std::make_unique<Interpreter>(*this, io);
@@ -505,11 +507,13 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
                     px += cfg_.width / 2;
                     py += cfg_.height / 2;
                 }
-                prints_.push_back(PrintOp{px, py, color, rest});
+                if (options_.text_out) print_line(rest);
+                else prints_.push_back(PrintOp{px, py, color, rest});
                 return;
             }
         }
     }
+    if (options_.text_out) return print_line(text);
     // Plain message: stacked from the top-left corner.
     prints_.push_back(PrintOp{0, message_row_, ColorSpec{}, text});
     int lines = 1;
@@ -517,6 +521,17 @@ void Runtime::print(Interpreter&, const std::string& text, SourceLoc) {
         if (text[i] == '\n' || (text[i] == '\\' && i + 1 < text.size() && text[i + 1] == 'n')) ++lines;
     }
     message_row_ += lines;
+}
+
+// "\\n" is a line break, as on the screen.
+void Runtime::print_line(const std::string& text) {
+    std::string line;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const bool newline = text[i] == '\\' && i + 1 < text.size() && text[i + 1] == 'n';
+        line += newline ? '\n' : text[i];
+        if (newline) ++i;
+    }
+    options_.text_out(line);
 }
 
 void Runtime::command(Interpreter&, const std::string& name, const std::string& args, SourceLoc) {
@@ -530,16 +545,7 @@ namespace {
 
 using Args = std::vector<Value>;
 
-std::tm local_now() {
-    std::time_t t = std::time(nullptr);
-    std::tm out{};
-#ifdef _WIN32
-    localtime_s(&out, &t);
-#else
-    localtime_r(&t, &out);
-#endif
-    return out;
-}
+std::tm local_now() { return local_time(std::time(nullptr)); }
 
 std::tm utc_now() {
     std::time_t t = std::time(nullptr);
@@ -921,7 +927,10 @@ void Runtime::register_globals() {
         os = "Linux";
 #endif
     }
-    sys->value("isPC", Value::boolean(!options_.mobile))
+    auto args = std::make_shared<ArrayObject>();
+    for (const std::string& arg : options_.args) args->items.push_back(Value::string(arg));
+    sys->value("args", Value::object(args))
+        .value("isPC", Value::boolean(!options_.mobile))
         .value("isMobile", Value::boolean(options_.mobile))
         .value("os", Value::string(os))
         .value("fileUrl", Value::string("local"))
@@ -1032,6 +1041,16 @@ void Runtime::register_web() {
 }
 
 // ------------------------------------------------------------- run loops
+
+int Runtime::run_text(std::ostream& err) {
+    for (;;) {
+        step();
+        if (quit_ || http_->idle()) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1000 / cfg_.fps));
+    }
+    for (const auto& e : errors_) err << e << '\n';
+    return errors_.empty() ? 0 : 1;
+}
 
 int Runtime::run_headless(long frames, const std::vector<Press>& presses, std::ostream& out, std::ostream& err) {
     for (long f = 0; f < frames && !quit_; ++f) {

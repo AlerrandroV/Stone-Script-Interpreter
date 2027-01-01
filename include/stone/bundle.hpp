@@ -21,7 +21,7 @@ namespace stone {
 struct Bundle {
     std::string name;  // shown as the game's title and used for its storage folder
     std::string main;  // path of the main script inside `files`
-    std::string mode = "window";  // "window" or "terminal": how the game opens
+    std::string mode = "window";  // "window", "terminal" or "text": how the game opens
     std::map<std::string, std::string> files;  // path relative to the main script's folder -> text
 
     // A name safe for a folder: letters, digits, '-', '_' and '.'.
@@ -64,7 +64,8 @@ struct BuildOptions {
     std::string output;                     // default: the script's name next to it
     std::string name;                       // default: the script's file name without extension
     std::string runtime;                    // default: this mindstone
-    bool terminal = false;                  // the game runs in the terminal instead of a window
+    bool terminal = false;
+    bool text = false;  // a program without a screen, which runs once: also terminal                  // the game runs in the terminal instead of a window
     bool app = false;                       // make a .app even for a runtime that is not macOS
     std::vector<std::string> search_paths;  // -I folders
     std::vector<std::string> add;           // --add: files or folders for file.Read

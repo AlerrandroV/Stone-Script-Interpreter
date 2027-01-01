@@ -290,14 +290,15 @@ abstract class GameScreen : Activity(), InputManager.InputDeviceListener {
     // ------------------------------------------------------------ export
 
     /** What a script exports waits here: Android may close the game while the user looks for a folder. */
-    private val exportFile get() = File(cacheDir, "exportar.wav")
+    private val exportFile get() = File(cacheDir, "exportar")
 
     @Suppress("DEPRECATION")  // the player has no androidx
     private fun askWhereToSave(name: String) {
         if (name.isEmpty()) return exportEnded(false)
         val ask = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("audio/x-wav")
+            // A type that matches the name, or Android adds its own ending to it.
+            .setType(if (name.endsWith(".wav", ignoreCase = true)) "audio/x-wav" else "application/octet-stream")
             .putExtra(Intent.EXTRA_TITLE, name)
         try {
             startActivityForResult(ask, EXPORT)

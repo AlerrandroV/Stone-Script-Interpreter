@@ -660,8 +660,8 @@ bool Window::save_bmp(const std::string& path) {
     return ok;
 }
 
-// The system's window to choose where a file goes (sound.Export). The answer
-// comes later, maybe in another thread.
+// The system's window to choose where a file goes (sound.Export,
+// file.Export). The answer comes later, maybe in another thread.
 void save_file_as(SDL_Window* window, const std::string& name, std::string bytes) {
     const SDL_DialogFileCallback done = [](void* data, const char* const* files, int) {
         const std::unique_ptr<std::string> bytes(static_cast<std::string*>(data));
@@ -671,7 +671,8 @@ void save_file_as(SDL_Window* window, const std::string& name, std::string bytes
         }
     };
     static const SDL_DialogFileFilter kinds[] = {{"WAV", "wav"}};  // read after this returns
-    SDL_ShowSaveFileDialog(done, new std::string(std::move(bytes)), window, kinds, 1, name.c_str());
+    const bool wav = name.size() > 4 && to_lower_ascii(name.substr(name.size() - 4)) == ".wav";
+    SDL_ShowSaveFileDialog(done, new std::string(std::move(bytes)), window, wav ? kinds : nullptr, wav ? 1 : 0, name.c_str());
 }
 
 int Window::run(const WindowOptions& opts) {

@@ -6,6 +6,8 @@
 mindstone                 # abre o console
 mindstone jogo.ss         # roda no terminal
 mindstone --window jogo.ss
+mindstone jogo.ss fase3   # com um argumento, em sys.args
+mindstone --text soma.ss 1 2
 ```
 
 | Opção | Faz |
@@ -18,6 +20,9 @@ mindstone --window jogo.ss
 | `-I PASTA` | outra pasta onde procurar arquivos importados |
 | `--storage PASTA` | onde o storage é salvo |
 | `--no-storage` | storage só em memória |
+| `--text` | roda uma vez, [sem tela](ferramentas.md#programas-sem-tela) |
+| `--files PASTA` | a [pasta](ferramentas.md#a-pasta-do-programa) em que o script lê e grava arquivos |
+| `--` | o que vem depois é do script, mesmo que comece com `-` |
 | `--version`, `--help` | versão e ajuda |
 
 ## Testar sem tela
@@ -48,6 +53,7 @@ Gera um executável com o jogo dentro. Veja
 | `--name NOME` | nome do jogo e da pasta do storage |
 | `--runtime ARQUIVO` | o `mindstone` de outro sistema |
 | `--terminal` | o jogo abre no terminal, não numa janela |
+| `--text` | um programa [sem tela](ferramentas.md#programas-sem-tela), que roda uma vez |
 | `--app` | gera um `.app` de macOS |
 | `-I PASTA` | outra pasta onde procurar arquivos importados |
 | `--add CAMINHO` | leva mais um arquivo ou uma pasta para [`file.Read`](distribuir.md#arquivos-de-texto) |
@@ -91,4 +97,5 @@ Instala [pacotes](pacotes.md).
 
 Um executável gerado aceita `--frames`, `--press`, `--seed`, `--width`,
 `--height`, `--fps`, `--storage`, `--no-storage`, `--window`, `--terminal`,
-`--screenshot` e `--audio`.
+`--screenshot`, `--audio`, `--text` e `--files`. As outras palavras, e o que vem
+depois de `--`, são os [argumentos](ferramentas.md#argumentos) do jogo.

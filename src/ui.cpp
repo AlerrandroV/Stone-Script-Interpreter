@@ -527,7 +527,10 @@ void UiNode::start_stage() {
     Runtime& host = ui->rt_;
     Runtime::Options o = host.options();
     o.storage_dir.clear();  // a sample must not touch the reader's saved data
+    o.files_dir.clear();
+    o.args.clear();
     o.console = false;
+    o.text_out = nullptr;
     o.web = false;
     o.depth = host.options().depth + 1;
     o.config = RuntimeConfig{};

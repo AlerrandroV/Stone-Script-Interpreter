@@ -111,7 +111,8 @@ shell de Android, abierto en la carpeta del proyecto, con estos comandos de más
 
 | Comando | Hace |
 |---|---|
-| `mindstone run ARCHIVO` | ejecuta el script |
+| `mindstone run ARCHIVO [ARGUMENTOS]` | ejecuta el script, con los [argumentos](ferramentas.md) en `sys.args` |
+| `mindstone run --text ARCHIVO [ARGUMENTOS]` | lo ejecuta sin pantalla y muestra en la terminal lo que escribe; `--files CARPETA` elige la carpeta de los archivos |
 | `mindstone check ARCHIVO` | busca errores |
 | `mindstone edit ARCHIVO` | lo abre en el editor |
 | `mindstone console` | va a la consola |

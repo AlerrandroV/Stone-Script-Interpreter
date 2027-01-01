@@ -45,6 +45,7 @@
 - [Звук и музыка](som.md)
 - [Математика для игр](matematica.md)
 - [Сохранение данных](dados.md)
+- [Инструменты и файлы](ferramentas.md)
 - [JSON](json.md)
 - [Сеть](rede.md)
 - [Lua](lua.md)

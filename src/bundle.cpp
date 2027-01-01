@@ -510,7 +510,7 @@ int write_android_apk(const Bundle& bundle, const std::string& runtime, const st
             << "' (exemplo: com.seunome.jogo; letras, números e _, separados por pontos)\n";
         return 2;
     }
-    if (opts.terminal) err << "aviso: --terminal não vale para Android; o jogo abre em tela cheia\n";
+    if (opts.terminal) err << "aviso: " << (opts.text ? "--text" : "--terminal") << " não vale para Android; o jogo abre em tela cheia\n";
 
     ApkRequest req;
     req.runtime = runtime;
@@ -584,7 +584,7 @@ int write_web_page(const Bundle& bundle, const std::string& runtime, const std::
         err << "mindstone build: --app é só para macOS; com o runtime web o resultado é uma página\n";
         return 2;
     }
-    if (opts.terminal) err << "aviso: --terminal não vale para a web; o jogo abre na página\n";
+    if (opts.terminal) err << "aviso: " << (opts.text ? "--text" : "--terminal") << " não vale para a web; o jogo abre na página\n";
     if (!opts.icon.empty()) err << "aviso: --icon é só para Android\n";
     std::string page = runtime;
     const std::string open_tag = "<script id=\"mindstone-game\" type=\"application/octet-stream\">";
@@ -646,7 +646,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
 
     Bundle bundle;
     bundle.name = opts.name.empty() ? main_path.stem().string() : opts.name;
-    bundle.mode = opts.terminal ? "terminal" : "window";
+    bundle.mode = opts.text ? "text" : opts.terminal ? "terminal" : "window";
     const fs::path main_dir = main_path.parent_path();
     fs::path root = opts.root.empty() ? main_dir : fs::absolute(opts.root, ec).lexically_normal();
     if (!root.has_filename()) root = root.parent_path();  // "projeto/"
@@ -949,7 +949,7 @@ int build_game(const BuildOptions& opts, const char* argv0, std::ostream& out, s
                     ec);
 
     result.output = output;
-    out << "Jogo \"" << bundle.name << "\" para " << platform << " (" << (opts.terminal ? "terminal" : "janela")
+    out << "Jogo \"" << bundle.name << "\" para " << platform << " (" << (opts.text ? "texto" : opts.terminal ? "terminal" : "janela")
         << "): " << output << "\n";
     for (const auto& [name, data] : bundle.files) out << "  " << name << " (" << data.size() << " bytes)\n";
     return 0;

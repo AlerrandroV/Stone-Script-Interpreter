@@ -40,6 +40,11 @@ std::map<int, HttpResponse> HttpClient::answers() {
     return std::exchange(answers_, {});
 }
 
+bool HttpClient::idle() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return waiting_.empty() && out_.empty() && answers_.empty();
+}
+
 bool HttpClient::take(HttpRequest& request) {
     const std::lock_guard<std::mutex> lock(mutex_);
     if (waiting_.empty() || out_.size() >= kMaxOut) return false;

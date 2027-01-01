@@ -6,6 +6,8 @@
 mindstone                 # opens the console
 mindstone game.ss         # runs in the terminal
 mindstone --window game.ss
+mindstone game.ss level3  # with an argument, in sys.args
+mindstone --text sum.ss 1 2
 ```
 
 | Option | Does |
@@ -18,6 +20,9 @@ mindstone --window game.ss
 | `-I FOLDER` | another folder where imported files are looked for |
 | `--storage FOLDER` | where the storage is saved |
 | `--no-storage` | storage only in memory |
+| `--text` | runs once, [without a screen](ferramentas.md#programs-without-a-screen) |
+| `--files FOLDER` | the [folder](ferramentas.md#the-programs-folder) where the script reads and writes files |
+| `--` | what comes after it belongs to the script, even if it starts with `-` |
 | `--version`, `--help` | version and help |
 
 ## Testing without a screen
@@ -48,6 +53,7 @@ Builds an executable with the game inside. See
 | `--name NAME` | name of the game and of its storage folder |
 | `--runtime FILE` | the `mindstone` of another system |
 | `--terminal` | the game opens in the terminal, not in a window |
+| `--text` | a program [without a screen](ferramentas.md#programs-without-a-screen), which runs once |
 | `--app` | builds a macOS `.app` |
 | `-I FOLDER` | another folder where imported files are looked for |
 | `--add PATH` | takes along one more file or a folder for [`file.Read`](distribuir.md#text-files) |
@@ -91,4 +97,5 @@ Installs [packages](pacotes.md).
 
 A built executable accepts `--frames`, `--press`, `--seed`, `--width`,
 `--height`, `--fps`, `--storage`, `--no-storage`, `--window`, `--terminal`,
-`--screenshot` and `--audio`.
+`--screenshot`, `--audio`, `--text` and `--files`. The other words, and what comes
+after `--`, are the game's [arguments](ferramentas.md#arguments).

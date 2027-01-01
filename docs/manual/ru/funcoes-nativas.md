@@ -68,8 +68,10 @@
 
 ## file
 
-`file.Read(path)` и `file.Exists(path)`: смотрите
-[Несколько файлов](arquivos.md#чтение-текстовых-файлов).
+Читает и записывает файлы, работает с папками: `file.Read`, `file.Write`,
+`file.Append`, `file.Exists`, `file.Size`, `file.Modified`, `file.List`,
+`file.IsFolder`, `file.MakeFolder`, `file.Copy`, `file.Move`, `file.Delete` и
+`file.Export`. Смотрите [Инструменты и файлы](ferramentas.md#чтение-и-запись).
 
 ## Type
 

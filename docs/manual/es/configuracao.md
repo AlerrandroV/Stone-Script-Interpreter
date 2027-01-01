@@ -44,6 +44,7 @@ Android todavía no lo tiene: allí valen `width` y `height`.
 | Nombre | Valor |
 |---|---|
 | `sys.os` | `"Linux"`, `"macOS"`, `"Windows"`, `"Android"` o `"Web"` |
+| `sys.args` | los [argumentos](ferramentas.md#argumentos) del script, una lista de textos |
 | `sys.isMobile`, `sys.isPC` | móvil u ordenador |
 | `sys.fileUrl` | siempre `"local"` |
 | `sys.Copy(texto)` | copia al portapapeles; `false` si no hay. En la terminal, depende del programa de terminal |

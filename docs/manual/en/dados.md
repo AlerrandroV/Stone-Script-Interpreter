@@ -27,6 +27,8 @@ var visits = 0
 It keeps only numbers, texts, booleans and `null`. Each script has its own
 space: an imported file does not see the keys of the other.
 
+For long texts and files, see [Tools and files](ferramentas.md).
+
 ## Keeping lists and objects
 
 Put the items into a text with [JSON](json.md):

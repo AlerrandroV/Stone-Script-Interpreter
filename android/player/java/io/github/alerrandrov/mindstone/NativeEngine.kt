@@ -36,10 +36,13 @@ object NativeEngine {
     /**
      * Loads a script of the project in [projectDir]. With [storageBase], the
      * scripts under it name their saves by the path inside it, so the project
-     * can be renamed; without it, by the full path.
+     * can be renamed; without it, by the full path. [args] is `sys.args`, and
+     * [filesDir] the folder `file` works in, null for the project's own. With
+     * [text] there is no screen: what it prints comes from [takeText].
      */
     @JvmStatic external fun create(path: String, projectDir: String, storageDir: String, storageBase: String?,
-                                   globalPackages: String): Long
+                                   globalPackages: String, args: Array<String> = emptyArray(),
+                                   filesDir: String? = null, text: Boolean = false): Long
     /** A game made with `mindstone build`: the bytes of assets/game.msb. */
     @JvmStatic external fun createBundle(data: ByteArray, storageDir: String): Long
     @JvmStatic external fun destroy(handle: Long)
@@ -81,6 +84,10 @@ object NativeEngine {
     /** Requests that were started and that the script does not want any more. */
     @JvmStatic external fun cancelledHttp(handle: Long): IntArray
     @JvmStatic external fun finishHttp(handle: Long, id: Int, status: Int, headers: Array<String>, body: ByteArray, error: String)
+
+    /** No request waits for an answer, and the script saw them all. */
+    @JvmStatic external fun httpIdle(handle: Long): Boolean
+    @JvmStatic external fun takeText(handle: Long): String
 
     @JvmStatic external fun lastError(handle: Long): String
     /** What the script put in the clipboard with sys.Copy in the last step, or null. */

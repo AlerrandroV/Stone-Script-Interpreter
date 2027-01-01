@@ -28,6 +28,8 @@ abierta.)
 Guarda solo números, textos, booleanos y `null`. Cada script tiene su propio
 espacio: un archivo importado no ve las claves del otro.
 
+Para textos largos y archivos, mira [Herramientas y archivos](ferramentas.md).
+
 ## Guardar listas y objetos
 
 Junta los elementos en un texto con [JSON](json.md):

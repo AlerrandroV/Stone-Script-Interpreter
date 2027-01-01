@@ -527,7 +527,7 @@ object ShellSession {
                 val v = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
                 out("mindstone $v (Android)")
             }
-            "run" -> needFile()?.let { GameActivity.runFile(activity, it) }
+            "run" -> run(activity, args.drop(1))
             "check" -> needFile()?.let { f ->
                 val diags = parseDiagnostics(NativeTools.check(f.readText()))
                 if (diags.isEmpty()) out(Transcript.green("${f.name}: sem erros"))
@@ -550,9 +550,29 @@ object ShellSession {
         }
     }
 
+    private fun run(activity: Activity, words: List<String>) {
+        fun problem(text: String) = transcript.append(Transcript.red(text) + "\n")
+        val command = try {
+            RunCommand.parse(words)
+        } catch (e: ProjectException) {
+            return problem(e.message.orEmpty())
+        }
+        val file = resolve(command.file)
+        if (!file.isFile) return problem("arquivo não encontrado: ${command.file}")
+        val folder = command.folder?.let(::resolve)
+        if (folder?.isDirectory == false) return problem("não é uma pasta: ${command.folder}")
+        if (!command.text) return GameActivity.runFile(activity, file, command.args, folder)
+        val program = TextProgram(activity.applicationContext, file, command.args, folder)
+        work(program::stop, work = program::run)
+    }
+
     private val HELP = """
         |Comandos do mindstone:
-        |  mindstone run ARQUIVO     roda o script como jogo
+        |  mindstone run ARQUIVO [ARGUMENTOS]
+        |                            roda o script como jogo; ele lê os argumentos em sys.args
+        |  mindstone run --text ARQUIVO [ARGUMENTOS]
+        |                            roda sem tela e mostra aqui o que ele escreve com >
+        |                            (--files PASTA escolhe em que pasta ele lê e grava)
         |  mindstone check ARQUIVO   procura erros de sintaxe
         |  mindstone edit ARQUIVO    abre no editor (textos de qualquer projeto)
         |  mindstone console         vai para o console StoneScript

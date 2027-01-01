@@ -44,6 +44,7 @@ Android app does not have it yet: `width` and `height` apply there.
 | Name | Value |
 |---|---|
 | `sys.os` | `"Linux"`, `"macOS"`, `"Windows"`, `"Android"` or `"Web"` |
+| `sys.args` | the script's [arguments](ferramentas.md#arguments), a list of texts |
 | `sys.isMobile`, `sys.isPC` | phone or computer |
 | `sys.fileUrl` | always `"local"` |
 | `sys.Copy(text)` | copies to the clipboard; `false` if there is none. In the terminal, it depends on the terminal program |
