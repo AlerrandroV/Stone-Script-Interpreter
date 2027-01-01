@@ -289,7 +289,7 @@ class ToolsTest : UiTest() {
         enter("mindstone check quebrado.ss || echo \"falhou \$?\"")
         shows("falhou 1", "o resultado do comando")
         enter("mindstone run --text nome.ss")
-        shows("Nome? ", "a pergunta")
+        shows("\nNome?\n", "a pergunta")
         enter("Zoé")
         shows("Oi, Zoé!", "a resposta")
         enter("git status")
@@ -307,6 +307,7 @@ class ToolsTest : UiTest() {
         shot("37-terminal-nano")
         tap(action("CTRL"), "CTRL")
         type("x")
+        waitFor("o nano fechado") { "GNU nano" !in screenText() }
         val before = linuxView()!!.mTermSession
         enter("exit")
         waitFor("o exit abre outro") { linuxView()?.mTermSession !== before }
