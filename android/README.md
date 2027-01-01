@@ -302,6 +302,9 @@ Alpine na memória e traduzem os caminhos. Dentro do Alpine aparecem `/root/proj
 `/root/builds`, `/sdcard` e `/storage`. As pastas `keys/` e `github/` não aparecem,
 mas isso não é uma proteção: o que roda ali tem as permissões do app.
 
+O site do Alpine usa um certificado da Let's Encrypt, que o Android 7.0 não conhece:
+por isso a raiz dela, a ISRG Root X1, vai no app e vale só para esse site.
+
 Os servidores de DNS são os da rede do celular, e para lê-los o app usa a permissão
 `ACCESS_NETWORK_STATE`, que o Android dá sem perguntar.
 
