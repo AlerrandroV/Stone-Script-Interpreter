@@ -151,6 +151,7 @@ projetos.
 - Ainda não há cores nem programas de tela cheia, como `vim` e `top`.
 - O Alpine não é uma proteção: o que você instala nele roda com as permissões do app.
   Instale só o que você conhece.
+- Nos projetos e em `/sdcard`, `ln` só funciona com `-s`: o Android não aceita links físicos.
 - Ele não entra no backup do Android.
 
 ### Arquivos do celular

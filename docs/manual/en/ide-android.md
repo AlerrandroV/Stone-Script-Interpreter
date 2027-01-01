@@ -154,6 +154,7 @@ deletes Alpine and everything installed in it, but not the projects.
 - There are no colors yet, nor full-screen programs such as `vim` and `top`.
 - Alpine is not a protection: what you install in it runs with the app's permissions.
   Install only what you know.
+- In the projects and in `/sdcard`, `ln` works only with `-s`: Android does not accept hard links.
 - It is not part of Android's backup.
 
 ### The phone's files

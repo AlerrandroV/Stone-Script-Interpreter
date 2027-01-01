@@ -253,13 +253,17 @@ class ToolsTest : UiTest() {
         findLate(By.textContains("alpine ~/projects/P $"), "prompt do Alpine")
         typeLine("cat /etc/alpine-release a.txt; echo uid_\$(id -u); uname -s")
         findLate(By.textContains("${Linux.VERSION}\ndo projeto\nuid_0\nLinux\n"), "programas do Alpine na pasta do projeto")
-        typeLine("ln a.txt b.txt && echo mais >> b.txt && tail -n 1 a.txt && rm b.txt && ls")
-        findLate(By.textContains("mais\na.txt\nargs.ss\nsoma.py\n"), "um arquivo com dois nomes")
+        // proot makes a hard link out of hidden files, which must not stay in a project.
+        typeLine("ln a.txt b.txt; echo um > /tmp/x; ln /tmp/x /tmp/y && cat /tmp/y; ls -A")
+        findLate(By.textContains("not permitted\num\na.txt\nargs.ss\nmain.ss\nproject.cfg\nsoma.py\n"), "um arquivo com dois nomes")
         shot("36-terminal-alpine")
 
-        typeLine("apk add python3 && python3 soma.py")
+        typeLine("apk add python3 git && python3 soma.py")
         findLate(By.textContains("python 42"), "Python instalado e rodando")
         shot("37-terminal-python")
+        typeLine("git init -q r && git -C r -c user.name=Ana -c user.email=ana@example.com commit -q --allow-empty -m oi; " +
+            "git -C r log --format=veio_%s; find r -type l | wc -l")
+        findLate(By.textContains("veio_oi\n0\n"), "o git do Alpine, sem deixar links no projeto")
         typeLine("wget -q -O site.txt https://dl-cdn.alpinelinux.org/alpine/MIRRORS.txt && wc -l < site.txt")
         waitFor("o wget do Alpine, com HTTPS") { p.file("site.txt").length() > 0 }
 

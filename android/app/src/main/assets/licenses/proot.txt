@@ -1,4 +1,5 @@
-proot 5.1.107.107 (Termux), usado sem mudanças.
+proot 5.1.107.107 (Termux), com uma mudança de 2027-01-01 em link2symlink.c, feita por
+https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/android/app/src/main/cpp/linux/CMakeLists.txt
 Código: https://github.com/termux/proot/archive/refs/tags/v5.1.107.107.tar.gz
 
 The copyright holder for PRoot and CARE is STMicroelectronics, these

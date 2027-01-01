@@ -156,6 +156,7 @@ borra Alpine y todo lo instalado en él, pero no los proyectos.
 - Todavía no hay colores ni programas de pantalla completa, como `vim` y `top`.
 - Alpine no es una protección: lo que instalas en él se ejecuta con los permisos de la
   app. Instala solo lo que conoces.
+- En los proyectos y en `/sdcard`, `ln` solo funciona con `-s`: Android no acepta enlaces físicos.
 - No entra en la copia de seguridad de Android.
 
 ### Archivos del móvil
