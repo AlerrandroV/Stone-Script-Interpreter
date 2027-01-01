@@ -298,7 +298,7 @@ class ToolsTest : UiTest() {
         enter("clear; apk add python3 git nano && python3 soma.py")
         shows("python 42", "Python instalado e rodando", 240_000)
         enter("git init -q r && git -C r -c user.name=Ana -c user.email=ana@example.com commit -q --allow-empty -m oi; " +
-            "git -C r log --format=veio_%s; find r -type l | wc -l")
+            "git --no-pager -C r log --format=veio_%s; find r -type l | wc -l")
         shows("veio_oi\n0\n", "o git do Alpine, sem deixar links no projeto")
         enter("wget -q -O site.txt https://dl-cdn.alpinelinux.org/alpine/MIRRORS.txt && wc -l < site.txt")
         waitFor("o wget do Alpine, com HTTPS") { p.file("site.txt").length() > 0 }

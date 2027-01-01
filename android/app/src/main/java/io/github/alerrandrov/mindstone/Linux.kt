@@ -140,10 +140,10 @@ class Linux(files: File, private val cache: File, private val programs: File) {
         /** With the same name inside and outside. */
         private val ALIKE = listOf("/dev", "/proc", "/sys", "/sdcard", "/storage")
 
-        /** Read by the shell when it opens. */
+        /** Read by the shell when it opens. It clears the screen first: Android 7 warns about proot there. */
         private val PROFILE = """
             |PS1='\[\e[1;32m\]\w\[\e[0m\] \$ '
-            |printf '\033[2mAlpine Linux %s. Para instalar programas: apk add NOME\nComandos do app: mindstone help\033[0m\n' "$(cat /etc/alpine-release)"
+            |printf '\033[H\033[J\033[2mAlpine Linux %s. Para instalar programas: apk add NOME\nComandos do app: mindstone help\033[0m\n' "$(cat /etc/alpine-release)"
             |""".trimMargin()
 
         fun of(context: Context) =

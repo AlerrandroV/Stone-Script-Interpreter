@@ -457,9 +457,10 @@ versões, confere o SHA-256 e o descompacta com `tar`:
 | Licença | GPL 2 com uma exceção que permite usá-la em programas de qualquer licença; o texto vai no app, em `assets/licenses/libgit2.txt` |
 
 O terminal com Alpine usa outros dois, compilados por
-`app/src/main/cpp/linux/CMakeLists.txt`. Só o app da IDE os leva. A única mudança está
-nesse arquivo: o proot recusa links físicos fora do Alpine, porque imitá-los deixaria
-arquivos ocultos nos projetos:
+`app/src/main/cpp/linux/CMakeLists.txt`. Só o app da IDE os leva. As duas mudanças
+estão nesse arquivo: o proot recusa links físicos fora do Alpine, porque imitá-los
+deixaria arquivos ocultos nos projetos, e responde a `getrandom`, de que o `git` do
+Alpine precisa e que o Linux de alguns celulares com Android 7 não tem:
 
 | | proot, do Termux | talloc, do Samba |
 |---|---|---|

@@ -38,30 +38,71 @@ endif()
 target_link_options(proot_loader PRIVATE -static -nostdlib -no-pie -Wl,--build-id=none,-Ttext=${loader_address},--rosegment,--no-gc-sections,-z,noexecstack)
 set_target_properties(proot_loader PROPERTIES LINK_LIBRARIES "" POSITION_INDEPENDENT_CODE OFF)
 
-# The only change to it. Android refuses hard links, and proot makes each one
-# out of symbolic links and a hidden file. Alpine's packages need them, but in
-# a project they would stay there, and the app does not follow links: the file
-# would be gone from it. So outside Alpine's own files they are refused, as
-# Android does, and programs such as git have another way.
-set(links ${SRC}/extension/link2symlink/link2symlink.c)
-file(READ ${links} code)
-set(place "	/* Sanity check: directories can't be linked.  */\n")
-string(FIND "${code}" "${place}" found)
-if(found EQUAL -1)
-  message(FATAL_ERROR "proot: link2symlink.c changed")
-endif()
-string(REPLACE "${place}" "	/* MindStone, 2027-01-01: not in the folders bound from the host.  */
+# Two changes to it, in copies of its files: `text` goes before `place`, which has to be there once.
+function(change file place text)
+  file(READ ${SRC}/${file} code)
+  string(FIND "${code}" "${place}" first)
+  string(FIND "${code}" "${place}" last REVERSE)
+  if(first EQUAL -1 OR NOT first EQUAL last)
+    message(FATAL_ERROR "proot: ${file} changed")
+  endif()
+  string(REPLACE "${place}" "${text}${place}" code "${code}")
+  get_filename_component(name ${file} NAME)
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/changed/${name} "${code}")
+endfunction()
+
+# Android refuses hard links, and proot makes each one out of symbolic links
+# and a hidden file. Alpine's packages need them, but in a project they would
+# stay there, and the app does not follow links: the file would be gone from
+# it. So outside Alpine's own files they are refused, as Android does, and
+# programs such as git have another way.
+change(extension/link2symlink/link2symlink.c "	/* Sanity check: directories can't be linked.  */\n"
+"	/* MindStone, 2027-01-01: not in the folders bound from the host.  */
 	if (compare_paths(get_root(tracee), original) != PATH1_IS_PREFIX
 	    || compare_paths(get_root(tracee), link) != PATH1_IS_PREFIX)
 		return -EPERM;
 
-${place}" code "#include \"path/binding.h\"\n${code}")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/link2symlink.c "${code}")
+")
+set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/changed/link2symlink.c PROPERTIES COMPILE_OPTIONS "-include;path/binding.h")
+
+# Android 7 may have a Linux older than 3.17, without getrandom(2), which git needs.
+change(syscall/seccomp.c "	{ PR_getpeername,	FILTER_SYSEXIT },\n" "	{ PR_getrandom,		FILTER_SYSEXIT },\n")
+change(syscall/exit.c "	case PR_utime:\n"
+"	/* MindStone, 2027-01-01: for a kernel that does not have it.  */
+	case PR_getrandom: {
+		const word_t to = peek_reg(tracee, ORIGINAL, SYSARG_1);
+		const word_t size = peek_reg(tracee, ORIGINAL, SYSARG_2);
+		char random[256];
+		word_t done = 0;
+		FILE *source;
+
+		if ((int) syscall_result != -ENOSYS)
+			goto end;
+		source = fopen(\"/dev/urandom\", \"re\");
+		if (source == NULL)
+			goto end;
+		status = 0;
+		while (done < size && done < 0x100000 && status == 0) {
+			const size_t part = size - done < sizeof(random) ? size - done : sizeof(random);
+			if (fread(random, 1, part, source) != part)
+				status = -EIO;
+			else
+				status = write_data(tracee, to + done, random, part);
+			done += part;
+		}
+		fclose(source);
+		if (status == 0)
+			status = done;
+		break;
+	}
+
+")
 
 file(GLOB_RECURSE proot_sources CONFIGURE_DEPENDS ${SRC}/cli/*.c ${SRC}/execve/*.c ${SRC}/path/*.c ${SRC}/ptrace/*.c
   ${SRC}/syscall/*.c ${SRC}/tracee/*.c ${SRC}/extension/*.c)
-list(REMOVE_ITEM proot_sources ${links})
-add_executable(proot ${proot_sources} ${CMAKE_CURRENT_BINARY_DIR}/link2symlink.c ${TALLOC_SOURCE}/talloc.c)
+set(changed ${CMAKE_CURRENT_BINARY_DIR}/changed)
+list(REMOVE_ITEM proot_sources ${SRC}/extension/link2symlink/link2symlink.c ${SRC}/syscall/seccomp.c ${SRC}/syscall/exit.c)
+add_executable(proot ${proot_sources} ${changed}/link2symlink.c ${changed}/seccomp.c ${changed}/exit.c ${TALLOC_SOURCE}/talloc.c)
 if(ANDROID_ABI STREQUAL arm64-v8a)
   # Where a part of the loader ended up.
   add_custom_command(OUTPUT loader-info.c

@@ -1,4 +1,4 @@
-proot 5.1.107.107 (Termux), com uma mudança de 2027-01-01 em link2symlink.c, feita por
+proot 5.1.107.107 (Termux), com mudanças de 2027-01-01 em link2symlink.c, seccomp.c e exit.c, feitas por
 https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/android/app/src/main/cpp/linux/CMakeLists.txt
 Código: https://github.com/termux/proot/archive/refs/tags/v5.1.107.107.tar.gz
 
