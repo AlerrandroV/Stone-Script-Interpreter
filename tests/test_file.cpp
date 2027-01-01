@@ -186,6 +186,11 @@ void stays_inside() {
     }
     CHECK_EQ(read(dir.path / "fora/f.txt"), std::string("f"));
     CHECK_EQ(read(dir.path / "segredo.txt"), std::string("s"));
+    // Nor by the file that a write leaves aside for a moment.
+    fs::create_symlink(dir.path / "segredo.txt", work / "n.txt.mindstone-tmp");
+    run(dir, "file.Write(\"n.txt\", \"novo\")\n");
+    CHECK_EQ(read(dir.path / "segredo.txt"), std::string("s"));
+    CHECK_EQ(read(work / "n.txt"), std::string("novo"));
     // A copy takes the links as links; the links themselves can go, and what they point to stays.
     write(work / "pasta/a", "a");
     fs::create_directory_symlink(dir.path / "fora", work / "pasta/l");

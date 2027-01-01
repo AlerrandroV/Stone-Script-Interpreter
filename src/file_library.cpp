@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
+#include <system_error>
 
 #include "stone/interpreter.hpp"
 #include "stone/natives.hpp"
@@ -300,7 +301,12 @@ void register_file(Interpreter& in) {
     for (const Method& m : kMethods) {
         f->method(m.name + 5, [&m](Interpreter& in, Args& a, SourceLoc loc) {
             check_arity(in, a, m.least, m.most, m.name, loc);
-            return m.run(FileCall{in, a, loc, m.name});
+            const FileCall c{in, a, loc, m.name};
+            try {
+                return m.run(c);
+            } catch (const std::system_error& e) {  // on Windows, a name that is not UTF-8
+                c.fail(e.what());
+            }
         });
     }
     in.set_global("file", Value::object(f));

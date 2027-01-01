@@ -453,6 +453,7 @@ bool write_data_file(const std::string& folder, const std::string& name, const s
     const std::string path = folder + "/" + name, aside = path + ".mindstone-tmp";
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
+    std::filesystem::remove(aside, ec);  // a link there would be followed
     std::FILE* f = std::fopen(aside.c_str(), "wb");
     bool ok = f && std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
     if (f && std::fclose(f) != 0) ok = false;
