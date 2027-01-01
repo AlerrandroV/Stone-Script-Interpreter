@@ -226,10 +226,11 @@ class ToolsTest : UiTest() {
             shot("34-permissao-de-arquivos")
             if (Build.VERSION.SDK_INT >= 30) {
                 device.executeShellCommand("appops set --uid $pkg MANAGE_EXTERNAL_STORAGE allow")
+                device.pressBack()
             } else {
-                for (p in listOf("READ", "WRITE")) device.executeShellCommand("pm grant $pkg android.permission.${p}_EXTERNAL_STORAGE")
+                // Android 7 does not let Back close this question.
+                tap(By.res(Pattern.compile(".*:id/permission_allow_button")), "Permitir")
             }
-            device.pressBack()
             find(By.textContains("os arquivos do celular estão em /sdcard"), "o acesso liberado")
         }
         typeLine("ls /sdcard/Download/")
