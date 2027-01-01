@@ -107,7 +107,8 @@ consérvala bien: quien tenga las dos puede hacer actualizaciones de tus juegos.
 ## Terminal y consola
 
 La [consola](console.md) ejecuta StoneScript línea por línea. La terminal es el
-shell de Android, abierto en la carpeta del proyecto, con estos comandos de más:
+shell de Android, o un [Linux de verdad](#linux-en-la-terminal), abierto en la carpeta
+del proyecto, con estos comandos de más:
 
 | Comando | Hace |
 |---|---|
@@ -118,6 +119,7 @@ shell de Android, abierto en la carpeta del proyecto, con estos comandos de más
 | `mindstone console` | va a la consola |
 | `mindstone pkg …` | instala [paquetes](pacotes.md) |
 | `mindstone build` | genera la app; con `--web`, la página |
+| `mindstone linux` | instala [Alpine Linux](#linux-en-la-terminal) y pasa la terminal a él; `off` vuelve, `remove` lo borra |
 | `mindstone storage` | pide acceso a los [archivos del móvil](#archivos-del-móvil) |
 | `git status`, `git diff`, `git log` | qué cambió, y las versiones |
 | `git commit -m "TEXTO"` | guarda una versión con todo lo que cambió |
@@ -130,6 +132,31 @@ Son de la app, no del shell: no funcionan con `|`, `>` ni `&&`.
 
 `wget` y `curl` solo aceptan enlaces `https://`, y guardan solo dentro del proyecto
 de la carpeta actual. El botón `^C` cancela.
+
+### Linux en la terminal
+
+`mindstone linux` descarga [Alpine Linux](https://alpinelinux.org) (4 MB) y pasa la
+terminal a él. A partir de entonces la terminal se abre ahí. `apk` instala los
+programas, sin root:
+
+```sh
+apk search python      # busca
+apk add python3        # instala
+python3 mi_script.py
+apk add build-base     # compiladores de C y C++
+```
+
+Los proyectos están en `~/projects` y los juegos generados en `~/builds`. Los comandos
+de la tabla siguen funcionando; `git`, `wget` y `curl` pasan a ser los de Alpine, si
+los tiene. `mindstone linux off` vuelve al shell de Android, y `mindstone linux remove`
+borra Alpine y todo lo instalado en él, pero no los proyectos.
+
+- Los programas van más lentos que en Termux, porque cada acceso a un archivo pasa por
+  un traductor, `proot`.
+- Todavía no hay colores ni programas de pantalla completa, como `vim` y `top`.
+- Alpine no es una protección: lo que instalas en él se ejecuta con los permisos de la
+  app. Instala solo lo que conoces.
+- No entra en la copia de seguridad de Android.
 
 ### Archivos del móvil
 

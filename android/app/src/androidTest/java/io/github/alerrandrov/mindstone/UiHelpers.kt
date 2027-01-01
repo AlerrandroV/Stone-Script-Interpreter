@@ -67,6 +67,7 @@ abstract class UiTest {
         closeScreens()
         for (dir in listOf("scripts", "projects", "saves", "storage", "packages", "builds", "keys", "github", "tmp-clone")) File(context.filesDir, dir).deleteRecursively()
         File(context.filesDir, "git-autor").delete()
+        Linux.of(context).remove()
         for (name in listOf("tabs", "folders")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         ProjectStore.reset()
         GitHub.instead = null

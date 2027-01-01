@@ -240,6 +240,60 @@ class ToolsTest : UiTest() {
         device.executeShellCommand("rm /sdcard/Download/$name")
     }
 
+    /** Downloads Alpine and Python from their site: nothing else shows that Android lets them run. */
+    @Test
+    fun theTerminalHasALinuxWithPackages() {
+        val p = project("P", "a.txt" to "do projeto\n", "soma.py" to "print('python', 6 * 7)\n",
+            "args.ss" to ">args @sys.args.Count()@ @file.Exists(\"a.txt\")@\n")
+        open(p)
+        tab("Terminal")
+        prompt("/P")
+        typeLine("mindstone linux")
+        findLate(By.textContains("alpine ~/projects/P $"), "prompt do Alpine")
+        typeLine("cat /etc/alpine-release a.txt; echo uid_\$(id -u); uname -s")
+        findLate(By.textContains("${Linux.VERSION}\ndo projeto\nuid_0\nLinux\n"), "programas do Alpine na pasta do projeto")
+        typeLine("ln a.txt b.txt && echo mais >> b.txt && tail -n 1 a.txt && rm b.txt && ls")
+        findLate(By.textContains("mais\na.txt\nargs.ss\nsoma.py\n"), "um arquivo com dois nomes")
+        shot("36-terminal-alpine")
+
+        typeLine("apk add python3 && python3 soma.py")
+        findLate(By.textContains("python 42"), "Python instalado e rodando")
+        shot("37-terminal-python")
+        typeLine("wget -q -O site.txt https://dl-cdn.alpinelinux.org/alpine/MIRRORS.txt && wc -l < site.txt")
+        waitFor("o wget do Alpine, com HTTPS") { p.file("site.txt").length() > 0 }
+
+        typeLine("clear")
+        typeLine("mindstone run --text --files . args.ss um dois")
+        findLate(By.textContains("args 2 true"), "o mindstone na mesma pasta")
+        typeLine("cd /etc && mindstone check nada.ss")
+        typeLine("mindstone check /root/projects/P/args.ss")
+        findLate(By.textContains("args.ss: sem erros"), "um caminho de dentro do Alpine")
+
+        typeLine("sleep 4321")
+        waitFor("o sleep rodando") { "sleep" in processes() }
+        tap(action("^C"), "^C")
+        waitFor("o sleep encerrado") { "sleep" !in processes() }
+        findLate(By.textContains("alpine /etc $"), "o mesmo lugar depois do ^C")
+
+        // The choice stays for the next time.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(ShellSession::reset)
+        open(p)
+        tab("Terminal")
+        findLate(By.textContains("Alpine Linux ${Linux.VERSION}"), "o terminal já abre no Alpine")
+        typeLine("mindstone linux off")
+        find(By.textStartsWith("~/projects/P $"), "o shell do Android")
+        typeLine("mindstone linux remove")
+        find(By.textContains("Alpine removido"), "a remoção")
+        assertFalse(File(context.filesDir, "linux/alpine").exists())
+        assertTrue(p.file("a.txt").isFile)
+    }
+
+    private fun processes() = device.executeShellCommand(if (Build.VERSION.SDK_INT >= 26) "ps -A" else "ps")
+
+    /** What comes from the internet, on a slow emulator. */
+    private fun findLate(selector: BySelector, what: String): UiObject2 =
+        device.wait(Until.findObject(selector), 240_000) ?: find(selector, what)
+
     private fun open(p: Project?) =
         if (p == null) launch(ToolsActivity::class.java) else launch(ToolsActivity::class.java, "project" to p.name)
 

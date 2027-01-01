@@ -4,6 +4,8 @@
 
     <!-- Downloads packages for `mindstone pkg` in the terminal. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The names of the network's DNS servers, for the Linux of the terminal: see Linux.kt. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Installs the games made here, after Android asks. Games get neither permission: see src/apk.cpp. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

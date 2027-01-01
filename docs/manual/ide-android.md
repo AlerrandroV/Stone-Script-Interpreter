@@ -101,7 +101,8 @@ as duas pode fazer atualizações dos seus jogos.
 ## Terminal e console
 
 O [console](console.md) roda StoneScript linha por linha. O terminal é o shell
-do Android, aberto na pasta do projeto, com estes comandos a mais:
+do Android, ou um [Linux de verdade](#linux-no-terminal), aberto na pasta do projeto,
+com estes comandos a mais:
 
 | Comando | Faz |
 |---|---|
@@ -112,6 +113,7 @@ do Android, aberto na pasta do projeto, com estes comandos a mais:
 | `mindstone console` | vai para o console |
 | `mindstone pkg …` | instala [pacotes](pacotes.md) |
 | `mindstone build` | gera o app; com `--web`, a página |
+| `mindstone linux` | instala o [Alpine Linux](#linux-no-terminal) e passa o terminal para ele; `off` volta, `remove` apaga |
 | `mindstone storage` | pede acesso aos [arquivos do celular](#arquivos-do-celular) |
 | `git status`, `git diff`, `git log` | o que mudou e as versões |
 | `git commit -m "TEXTO"` | salva uma versão com tudo que mudou |
@@ -124,6 +126,32 @@ Eles são do app, não do shell: não funcionam com `|`, `>` nem `&&`.
 
 O `wget` e o `curl` só aceitam links `https://`, e guardam só dentro do projeto da
 pasta atual. O botão `^C` cancela.
+
+### Linux no terminal
+
+`mindstone linux` baixa o [Alpine Linux](https://alpinelinux.org) (4 MB) e passa o
+terminal para ele. Das próximas vezes o terminal já abre lá. O `apk` instala os
+programas, sem root:
+
+```sh
+apk search python      # procura
+apk add python3        # instala
+python3 meu_script.py
+apk add build-base     # compiladores de C e C++
+```
+
+Os projetos ficam em `~/projects` e os jogos gerados em `~/builds`. Os comandos da
+tabela continuam funcionando; `git`, `wget` e `curl` passam a ser os do Alpine, se
+ele os tiver. `mindstone linux off` volta ao shell do Android, e
+`mindstone linux remove` apaga o Alpine e tudo que foi instalado nele, mas não os
+projetos.
+
+- Os programas rodam mais devagar que no Termux, porque cada acesso a arquivo passa
+  por um tradutor, o `proot`.
+- Ainda não há cores nem programas de tela cheia, como `vim` e `top`.
+- O Alpine não é uma proteção: o que você instala nele roda com as permissões do app.
+  Instale só o que você conhece.
+- Ele não entra no backup do Android.
 
 ### Arquivos do celular
 

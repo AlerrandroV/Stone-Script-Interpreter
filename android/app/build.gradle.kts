@@ -77,33 +77,32 @@ abstract class CopyGameBase : DefaultTask() {
     }
 }
 
-// libgit2, for the history of projects. It is downloaded once, here, instead
-// of once for each kind of processor. The version and its hash are in
-// cmake/libgit2.cmake.
-abstract class FetchLibgit2 : DefaultTask() {
-    @get:InputFile
-    abstract val recipe: RegularFileProperty
+// Code that the app compiles in. It is downloaded once, here, instead of once
+// for each kind of processor.
+abstract class FetchSource : DefaultTask() {
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
     @TaskAction
     fun fetch() {
-        val text = recipe.get().asFile.readText()
-        val url = Regex("URL (https://\\S+)").find(text)!!.groupValues[1]
-        val hash = Regex("SHA256=([0-9a-f]{64})").find(text)!!.groupValues[1]
-        val archive = temporaryDir.resolve("libgit2.tar.gz")
+        val archive = temporaryDir.resolve("source.tar.gz")
         for (attempt in 1..4) {
             try {
-                URI(url).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+                URI(url.get()).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
                 break
             } catch (e: IOException) {
-                if (attempt == 4) throw GradleException("não foi possível baixar $url", e)
+                if (attempt == 4) throw GradleException("não foi possível baixar ${url.get()}", e)
                 Thread.sleep(attempt * 5_000L)
             }
         }
         val got = MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).joinToString("") { "%02x".format(it) }
-        if (got != hash) throw GradleException("$url: SHA-256 $got, esperado $hash")
+        if (got != sha256.get()) throw GradleException("${url.get()}: SHA-256 $got, esperado ${sha256.get()}")
         // By tar: one of libgit2's tests has a name that Java cannot write
         // where the system's language is not in UTF-8.
         val target = outputDir.get().asFile
@@ -111,16 +110,31 @@ abstract class FetchLibgit2 : DefaultTask() {
         target.mkdirs()
         val tar = ProcessBuilder("tar", "-xzf", archive.path, "--strip-components=1", "--exclude=*/tests/*",
             "--exclude=*/fuzzers/*", "--exclude=*/examples/*").directory(target).inheritIO().start()
-        if (tar.waitFor() != 0) throw GradleException("não foi possível extrair ${archive.name}")
+        if (tar.waitFor() != 0) throw GradleException("não foi possível extrair ${url.get()}")
     }
 }
 
-val libgit2 = layout.buildDirectory.dir("libgit2")
-val fetchLibgit2 = tasks.register<FetchLibgit2>("fetchLibgit2") {
-    recipe.set(rootDir.resolve("../cmake/libgit2.cmake"))
-    outputDir.set(libgit2)
+fun fetchSource(name: String, from: String, hash: String): Provider<Directory> {
+    val target = layout.buildDirectory.dir(name)
+    val task = tasks.register<FetchSource>("fetch${name.replaceFirstChar { it.uppercase() }}") {
+        url.set(from)
+        sha256.set(hash)
+        outputDir.set(target)
+    }
+    tasks.configureEach { if (this.name.startsWith("configureCMake")) dependsOn(task) }
+    return target
 }
-tasks.configureEach { if (name.startsWith("configureCMake")) dependsOn(fetchLibgit2) }
+
+// For the history of projects. CMake also builds it on a PC, so the version is there.
+val libgit2Recipe = rootDir.resolve("../cmake/libgit2.cmake").readText()
+val libgit2 = fetchSource("libgit2", Regex("URL (https://\\S+)").find(libgit2Recipe)!!.groupValues[1],
+    Regex("SHA256=([0-9a-f]{64})").find(libgit2Recipe)!!.groupValues[1])
+
+// For the Linux of the terminal: see src/main/cpp/linux.
+val proot = fetchSource("proot", "https://github.com/termux/proot/archive/refs/tags/v5.1.107.107.tar.gz",
+    "ed0dbddc810ec2fab480c0f31b93aeba1623b7e7965a493245477bba9cec5696")
+val talloc = fetchSource("talloc", "https://www.samba.org/ftp/talloc/talloc-2.6.0.tar.gz",
+    "26e4cfaaf37ef924b453079fcc08ef5deb612caf6579b11fe29ebedd6f60d93d")
 
 android {
     namespace = "io.github.alerrandrov.mindstone"
@@ -145,7 +159,8 @@ android {
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DANDROID_STL=c++_static",
-                    "-DFETCHCONTENT_SOURCE_DIR_LIBGIT2=${libgit2.get().asFile.path}")
+                    "-DFETCHCONTENT_SOURCE_DIR_LIBGIT2=${libgit2.get().asFile.path}",
+                    "-DPROOT_SOURCE=${proot.get().asFile.path}", "-DTALLOC_SOURCE=${talloc.get().asFile.path}")
             }
         }
     }
@@ -186,6 +201,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // Unpacked when installed: proot is a program, and Android runs one only from a file.
+    packaging {
+        jniLibs.useLegacyPackaging = true
     }
 
     // File names are UTF-8 on Android; make them so on the computer too.

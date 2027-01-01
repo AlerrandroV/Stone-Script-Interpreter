@@ -104,7 +104,8 @@ it safe: whoever has both can make updates of your games.
 ## Terminal and console
 
 The [console](console.md) runs StoneScript line by line. The terminal is
-Android's shell, open in the project's folder, with these extra commands:
+Android's shell, or a [real Linux](#linux-in-the-terminal), open in the project's
+folder, with these extra commands:
 
 | Command | Does |
 |---|---|
@@ -115,6 +116,7 @@ Android's shell, open in the project's folder, with these extra commands:
 | `mindstone console` | goes to the console |
 | `mindstone pkg …` | installs [packages](pacotes.md) |
 | `mindstone build` | builds the app; with `--web`, the page |
+| `mindstone linux` | installs [Alpine Linux](#linux-in-the-terminal) and moves the terminal to it; `off` goes back, `remove` deletes it |
 | `mindstone storage` | asks for access to the [phone's files](#the-phones-files) |
 | `git status`, `git diff`, `git log` | what changed, and the versions |
 | `git commit -m "TEXT"` | saves a version with everything that changed |
@@ -128,6 +130,31 @@ They belong to the app, not to the shell: they do not work with `|`, `>` or
 
 `wget` and `curl` take only `https://` links, and save only inside the project of
 the current folder. The `^C` button cancels.
+
+### Linux in the terminal
+
+`mindstone linux` downloads [Alpine Linux](https://alpinelinux.org) (4 MB) and moves
+the terminal to it. From then on the terminal opens there. `apk` installs programs,
+without root:
+
+```sh
+apk search python      # looks for it
+apk add python3        # installs it
+python3 my_script.py
+apk add build-base     # C and C++ compilers
+```
+
+The projects are in `~/projects` and the games you build in `~/builds`. The commands
+in the table still work; `git`, `wget` and `curl` become Alpine's own, if it has them.
+`mindstone linux off` goes back to Android's shell, and `mindstone linux remove`
+deletes Alpine and everything installed in it, but not the projects.
+
+- Programs run slower than in Termux, because each access to a file goes through a
+  translator, `proot`.
+- There are no colors yet, nor full-screen programs such as `vim` and `top`.
+- Alpine is not a protection: what you install in it runs with the app's permissions.
+  Install only what you know.
+- It is not part of Android's backup.
 
 ### The phone's files
 

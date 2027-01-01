@@ -37,6 +37,7 @@ Dentro da área privada do app (`~` no terminal):
 | `packages/` | pacotes instalados com `mindstone pkg -g`, para todos os projetos |
 | `builds/NOME/` | o último app e a última página gerados do projeto |
 | `keys/` | a chave que assina os seus jogos |
+| `linux/` | o Alpine do terminal e o que foi instalado nele |
 | `git-autor` | o nome e o e-mail que vão nas versões |
 | `github/` | o acesso à sua conta do GitHub, cifrado |
 
@@ -262,6 +263,7 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `mindstone console` | vai para a aba do console |
 | `mindstone pkg …` | instala pacotes em `packages/` da pasta atual (veja o README principal) |
 | `mindstone build` | gera o app do projeto da pasta atual; com `--web`, a página |
+| `mindstone linux` | instala o Alpine Linux e passa o terminal para ele; `off` volta ao shell do Android, `remove` apaga |
 | `mindstone storage` | pede acesso aos arquivos do celular, em `/sdcard` |
 | `mindstone version` | mostra a versão |
 | `git status` / `git diff [ARQUIVO]` | mostra os arquivos ou as linhas que mudaram |
@@ -285,6 +287,25 @@ permissão de internet. Os jogos gerados não a têm.
 leitura e escrita até o Android 10). O app só pede quando a pessoa usa esse comando,
 porque os scripts rodados aqui passam a alcançar os mesmos arquivos. Os jogos gerados
 não têm a permissão.
+
+### Alpine no terminal
+
+`mindstone linux` baixa a base do [Alpine](https://alpinelinux.org) do site dele,
+confere o SHA-256 gravado em `Linux.kt` e a descompacta em `linux/alpine`. Daí em
+diante o terminal abre nela, e `apk add` instala programas. Para trocar a versão,
+mude `VERSION` e os quatro SHA-256, publicados ao lado de cada arquivo.
+
+Um app só pode executar os arquivos que vieram na instalação, na pasta das
+bibliotecas. Por isso o [`proot`](https://github.com/termux/proot) e o carregador
+dele vão no APK como `libproot.so` e `libproot_loader.so`: eles põem os programas do
+Alpine na memória e traduzem os caminhos. Dentro do Alpine aparecem `/root/projects`,
+`/root/builds`, `/sdcard` e `/storage`. As pastas `keys/` e `github/` não aparecem,
+mas isso não é uma proteção: o que roda ali tem as permissões do app.
+
+Os servidores de DNS são os da rede do celular, e para lê-los o app usa a permissão
+`ACCESS_NETWORK_STATE`, que o Android dá sem perguntar.
+
+### Limites do terminal
 
 O terminal não é um terminal de verdade (o Android não dá um pseudo-terminal
 ao app): os programas veem a saída como arquivo, então não há cores nem
@@ -428,7 +449,17 @@ versões, confere o SHA-256 e o descompacta com `tar`:
 | SHA-256 | `a88a42a4ea9bdab7aa8686eead3bf7d9c6dd74529caca16ab22eaa92433d31d9` |
 | Licença | GPL 2 com uma exceção que permite usá-la em programas de qualquer licença; o texto vai no app, em `assets/licenses/libgit2.txt` |
 
-Ela é usada sem mudanças e não abre conexões: quem fala com o GitHub é o app,
+O terminal com Alpine usa outros dois, compilados por
+`app/src/main/cpp/linux/CMakeLists.txt`, também sem mudanças. Só o app da IDE os leva:
+
+| | proot, do Termux | talloc, do Samba |
+|---|---|---|
+| Versão | 5.1.107.107 | 2.6.0 |
+| Código | <https://github.com/termux/proot/archive/refs/tags/v5.1.107.107.tar.gz> | <https://www.samba.org/ftp/talloc/talloc-2.6.0.tar.gz> |
+| SHA-256 | `ed0dbddc810ec2fab480c0f31b93aeba1623b7e7965a493245477bba9cec5696` | `26e4cfaaf37ef924b453079fcc08ef5deb612caf6579b11fe29ebedd6f60d93d` |
+| Licença | GPL 2 ou mais nova; `assets/licenses/proot.txt` | LGPL 3 ou mais nova; `assets/licenses/talloc.txt` |
+
+A libgit2 é usada sem mudanças e não abre conexões: quem fala com o GitHub é o app,
 pelo HTTPS do Android. Os jogos gerados não a levam. No PC, os
 testes dela rodam com `cmake -DMINDSTONE_BUILD_GIT=ON`.
 
@@ -493,7 +524,7 @@ cd android
 Os projetos e o que os jogos salvam ficam na área privada do app e entram no
 backup automático do Android, que guarda no máximo 25 MB por app. Use
 **Exportar .zip** para tirar um projeto do app, ou **Salvar cópia em…** para um
-arquivo. Os jogos gerados e a chave de assinatura não entram nesse backup.
+arquivo. Os jogos gerados, a chave de assinatura e o Alpine não entram nesse backup.
 
 ## Jogos feitos com `mindstone build`
 

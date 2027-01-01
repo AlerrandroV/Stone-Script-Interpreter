@@ -1,0 +1,10 @@
+# The same as proot's loader/loader-info.awk, which needs gawk.
+execute_process(COMMAND ${NM} ${LOADER} OUTPUT_VARIABLE symbols COMMAND_ERROR_IS_FATAL ANY)
+foreach(name _start pokedata_workaround)
+  if(NOT symbols MATCHES "([0-9a-f]+) [A-Za-z] ${name}\n")
+    message(FATAL_ERROR "proot: the loader has no ${name}")
+  endif()
+  set(${name} 0x${CMAKE_MATCH_1})
+endforeach()
+math(EXPR offset "${pokedata_workaround} - ${_start}")
+file(WRITE loader-info.c "#include <unistd.h>\nconst ssize_t offset_to_pokedata_workaround = ${offset};\n")

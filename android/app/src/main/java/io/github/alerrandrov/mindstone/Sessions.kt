@@ -139,6 +139,8 @@ object ShellSession {
     var onSwitchToConsole: (() -> Unit)? = null
 
     private var process: Process? = null
+    private var shellPid = 0
+    private var linux: Linux? = null  // where the shell is running; null: in Android's own
     private var writer: OutputStreamWriter? = null
     private var app: Context? = null
     private var home: File? = null
@@ -146,7 +148,7 @@ object ShellSession {
     private val main = Handler(Looper.getMainLooper())
     private const val MARK = '\u001e'
     // The separator goes in literally, so no printf escape handling is needed.
-    private const val MARKER_CMD = "printf '$MARK%s$MARK%s$MARK' \"\$?\" \"\$PWD\"\n"
+    private const val MARKER_CMD = "printf '$MARK%s$MARK%s$MARK' \"\$? \$$\" \"\$PWD\"\n"
 
     /** Coming from another project changes the folder, unless a command is running. */
     fun ensure(context: Context, project: Project?) {
@@ -154,7 +156,7 @@ object ShellSession {
         if (process != null) {
             if (!changed || busy || toolBusy) return
             this.project = project
-            val dir = shellQuote(folder(context).path)
+            val dir = shellQuote(named(folder(context)))
             busy = true
             send("cd $dir; export MINDSTONE_PROJECT=$dir MINDSTONE_SCRIPTS=$dir\n$MARKER_CMD")
             return
@@ -164,27 +166,35 @@ object ShellSession {
         val app = context.applicationContext
         this.app = app
         home = app.filesDir
+        linux = Linux.of(app).takeIf { it.on }
         if (transcript.text.isEmpty()) {
-            transcript.append(Transcript.dim("Terminal do Android na pasta do projeto. Digite help para os comandos do mindstone.\n"))
+            val system = linux?.let { "Alpine Linux ${it.version}" } ?: "Terminal do Android"
+            transcript.append(Transcript.dim("$system na pasta do projeto. Digite help para os comandos do mindstone.\n"))
+            if (linux == null) transcript.append(Transcript.dim("Para um Linux com Python, compiladores e mais: mindstone linux\n"))
         }
         start(app, cwd ?: folder(app))
     }
+
+    /** As the shell calls it. */
+    private fun named(file: File): String = linux.let { if (it == null) file.path else it.inside(file) ?: Linux.HOME }
 
     private fun folder(context: Context): File =
         project?.dir ?: ProjectStore.open(context).root.apply { mkdirs() }
 
     private fun start(context: Context, dir: File) {
-        val pb = ProcessBuilder("/system/bin/sh").directory(if (dir.isDirectory) dir else context.filesDir)
-            .redirectErrorStream(true)
-        pb.environment().apply {
-            put("HOME", context.filesDir.path)
-            put("TMPDIR", context.cacheDir.path)
-            put("TERM", "dumb")
-            put("MINDSTONE_PROJECT", folder(context).path)
-            put("MINDSTONE_SCRIPTS", folder(context).path)  // its name before projects
+        val at = if (dir.isDirectory) dir else context.filesDir
+        val pb = linux?.shell(named(at), named(folder(context))) ?: ProcessBuilder("/system/bin/sh").directory(at).apply {
+            environment().apply {
+                put("HOME", context.filesDir.path)
+                put("TMPDIR", context.cacheDir.path)
+                put("TERM", "dumb")
+                put("MINDSTONE_PROJECT", folder(context).path)
+                put("MINDSTONE_SCRIPTS", folder(context).path)  // its name before projects
+            }
         }
+        linux?.useDns(Linux.dns(context))
         val p = try {
-            pb.start()
+            pb.redirectErrorStream(true).start()
         } catch (e: Exception) {
             transcript.append(Transcript.red("não foi possível abrir o shell: ${e.message}") + "\n")
             return
@@ -196,7 +206,7 @@ object ShellSession {
         send(MARKER_CMD)
     }
 
-    // Splits the output into text and markers (\036status\036pwd\036).
+    // Splits the output into text and markers (\036status pid\036pwd\036).
     private fun read(p: Process) {
         val reader = InputStreamReader(p.inputStream, Charsets.UTF_8)
         val buf = CharArray(4096)
@@ -219,15 +229,23 @@ object ShellSession {
                     pending.delete(0, a)  // wait for the rest of the marker
                     break
                 }
-                val status = pending.substring(a + 1, b).toIntOrNull() ?: 0
+                val numbers = pending.substring(a + 1, b).split(' ')
+                val status = numbers[0].toIntOrNull() ?: 0
+                val pid = numbers.getOrNull(1)?.toIntOrNull() ?: 0
                 val dir = pending.substring(b + 1, c)
                 pending.delete(0, c + 1)
-                main.post { if (process === p) finished(status, dir) }
+                main.post {
+                    if (process === p) {
+                        shellPid = pid
+                        finished(status, dir)
+                    }
+                }
             }
         }
         main.post {
             if (process === p) {
                 process = null
+                shellPid = 0
                 writer = null
                 busy = false
                 transcript.append(Transcript.dim("\n[o shell terminou; o próximo comando abre outro]\n"))
@@ -249,7 +267,7 @@ object ShellSession {
         if (tail.isNotEmpty() && tail[tail.length - 1] != '\n') transcript.append("\n")
         if (status != 0 && lineOpen) transcript.append(Transcript.dim("[saiu com $status]") + "\n")
         lineOpen = false
-        cwd = File(dir)
+        cwd = linux?.outside(dir) ?: File(dir)
         busy = false
         hintFiles("$dir $commandLine")
         onPromptChanged?.invoke()
@@ -286,7 +304,8 @@ object ShellSession {
     fun prompt(): String {
         if (toolBusy && program == null) return "… "
         if (busy || toolBusy) return "> "
-        val dir = cwd?.path ?: "?"
+        val dir = cwd?.let(::named) ?: "?"
+        if (linux != null) return "alpine " + (if (dir == Linux.HOME || dir.startsWith(Linux.HOME + "/")) "~" + dir.removePrefix(Linux.HOME) else dir) + " $ "
         // The app's files folder is ~, under either of its names
         // (/data/data/PKG and /data/user/N/PKG are the same folder).
         val h = home
@@ -326,7 +345,8 @@ object ShellSession {
         }
         transcript.append(Transcript.dim(prompt()) + line + "\n")
         val words = splitWords(line)
-        when (words.firstOrNull()) {
+        val first = words.firstOrNull()
+        when (if (first in REPLACED && linux?.has(first!!) == true) "" else first) {
             null -> return
             "clear" -> { transcript.clear(); return }
             "exit" -> { restart(activity, "shell reiniciado"); return }
@@ -335,6 +355,7 @@ object ShellSession {
             "git" -> { git(activity, words.drop(1)); return }
             "wget", "curl" -> { download(activity, words); return }
         }
+        linux?.useDns(Linux.dns(activity))
         lineOpen = true
         commandLine = line
         busy = true
@@ -356,6 +377,13 @@ object ShellSession {
         lineOpen = false
         cwd = null
         project = null
+        end(p)
+    }
+
+    /** proot takes no notice of destroy(), and ends with its shell. So does what ran in it. */
+    private fun end(p: Process?) {
+        if (p != null && linux != null && shellPid > 0) android.os.Process.killProcess(shellPid)
+        shellPid = 0
         p?.destroy()
     }
 
@@ -383,23 +411,48 @@ object ShellSession {
         restart(activity, "comando interrompido; o shell recomeçou em ${prompt().removeSuffix(" $ ")}")
     }
 
-    private fun restart(activity: Activity, message: String) {
+    private fun restart(context: Context, message: String) {
         val p = process
         process = null
         writer = null
         busy = false
-        p?.destroy()
+        end(p)
         transcript.append(Transcript.dim(message) + "\n")
-        ensure(activity, project)
+        ensure(context, project)
+    }
+
+    /** `mindstone linux`. */
+    private fun linux(activity: Activity, args: List<String>) {
+        val app = activity.applicationContext
+        val alpine = Linux.of(app)
+        fun move(on: Boolean, message: String) {
+            alpine.on = on
+            cwd = null  // a folder of one may not exist in the other
+            restart(app, message)
+        }
+        fun enter() = move(true, "Alpine Linux ${alpine.version}: apk add NOME instala um programa, apk search procura. Para voltar: mindstone linux off")
+        when (args.singleOrNull() ?: if (args.isEmpty()) "on" else "") {
+            "on" -> if (alpine.installed) enter() else {
+                transcript.append("baixando o Alpine Linux ${Linux.VERSION} (4 MB)…\n")
+                val exchange = HttpExchange(seconds = 300)
+                work(exchange::cancel, then = ::enter) { alpine.install(exchange, Linux.base()); "" }
+            }
+            "off" -> if (alpine.on) move(false, "de volta ao shell do Android; mindstone linux volta ao Alpine")
+            "remove" -> {
+                if (alpine.on) move(false, "de volta ao shell do Android")
+                work({}) { alpine.remove(); Transcript.green("Alpine removido, com os programas instalados nele") + "\n" }
+            }
+            else -> transcript.append(Transcript.red("uso: mindstone linux [off|remove]") + "\n")
+        }
     }
 
     private fun resolve(path: String): File {
         val f = File(expandHome(path))
-        return if (f.isAbsolute) f else File(cwd ?: File("."), f.path)
+        return if (!f.isAbsolute) File(cwd ?: File("."), f.path) else linux?.outside(f.path) ?: f
     }
 
     private fun expandHome(path: String): String {
-        val h = home?.path ?: return path
+        val h = (if (linux != null) Linux.HOME else home?.path) ?: return path
         return if (path == "~") h else if (path.startsWith("~/")) h + path.substring(1) else path
     }
 
@@ -526,8 +579,8 @@ object ShellSession {
         }
     }
 
-    /** Runs [work] off the main thread and shows what it returns. ^C calls [cancel]. */
-    private fun work(cancel: () -> Unit, changesFiles: Boolean = false, work: () -> String) {
+    /** Runs [work] off the main thread and shows what it returns; [then] comes after, if all went well. ^C calls [cancel]. */
+    private fun work(cancel: () -> Unit, changesFiles: Boolean = false, then: () -> Unit = {}, work: () -> String) {
         toolBusy = true
         cancelWork = cancel
         receiving = changesFiles
@@ -546,7 +599,7 @@ object ShellSession {
                 cancelWork = null
                 receiving = false
                 transcript.append(text)
-                error?.let { transcript.append(Transcript.red(it.trimEnd()) + "\n") }
+                error?.let { transcript.append(Transcript.red(it.trimEnd()) + "\n") } ?: then()
                 onPromptChanged?.invoke()
             }
         }
@@ -593,6 +646,7 @@ object ShellSession {
             "pkg" -> pkg(activity, args.drop(1))
             "build" -> build(activity, args.drop(1))
             "storage" -> askForFiles(activity)
+            "linux" -> linux(activity, args.drop(1))
             else -> out(Transcript.red("comando desconhecido: mindstone ${args[0]} (veja mindstone help)"))
         }
     }
@@ -616,6 +670,8 @@ object ShellSession {
         work(program::stop, work = program::run)
     }
 
+    /** The app has its own, for when the Linux does not. */
+    private val REPLACED = listOf("git", "wget", "curl")
     private val FILES_OPEN = Transcript.green("os arquivos do celular estão em /sdcard") + "\n"
 
     private val HELP = """
@@ -633,6 +689,9 @@ object ShellSession {
         |                            (mindstone pkg help explica cada um)
         |  mindstone build           gera o app Android do projeto da pasta atual
         |  mindstone build --web     gera a página web
+        |  mindstone linux           instala o Alpine Linux e passa o terminal para ele: lá,
+        |                            apk add NOME instala Python, compiladores e outros
+        |  mindstone linux off       volta ao shell do Android (remove: apaga o Alpine)
         |  mindstone storage         pede acesso aos arquivos do celular, em /sdcard
         |  mindstone version         mostra a versão
         |Versões do projeto da pasta atual:
@@ -643,7 +702,8 @@ object ShellSession {
         |  clear      limpa a tela
         |  exit       reinicia o shell
         |  ^C         interrompe o comando (reinicia o shell)
-        |Os outros comandos vão para o shell do Android (ls, cat, cp, mv, mkdir, grep…).
+        |Os outros comandos vão para o shell do Android ou do Alpine (ls, cat, cp, mv, grep…).
+        |No Alpine, git, wget e curl são os dele, se estiverem instalados.
         |Os projetos ficam em ~/projects; ${'$'}MINDSTONE_PROJECT é a pasta do projeto atual.
         |Nomes com espaço vão entre aspas: mindstone run "Meu jogo/main.ss"
         |""".trimMargin()
