@@ -30,6 +30,8 @@ public:
     virtual void print(Interpreter&, const std::string& text, SourceLoc loc) = 0;
     // equip, loadout, activate, brew, play, disable, enable.
     virtual void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) = 0;
+    // Lets the user choose where to save a file; false if there is no way.
+    virtual bool export_file(const std::string&, const std::string&) { return false; }
 };
 
 // A parsed script file. The console appends several chunks to one module.
@@ -77,6 +79,9 @@ public:
         // Scripts under this folder name their storage files by the path
         // inside it, so the folder can be renamed. Empty: by the full path.
         std::string storage_base;
+        // The folder `file` works in, chosen by who runs the script. Empty:
+        // one in storage_dir.
+        std::string files_dir;
         std::uint32_t seed = 0;                 // 0: random seed
         // Scripts packed into a game executable (mindstone build), by path
         // relative to the main script's folder. When set, import and new

@@ -63,6 +63,7 @@ add_library(stone_core STATIC
   src/color.cpp
   src/crypto.cpp
   src/diagnostic.cpp
+  src/file_library.cpp
   src/image.cpp
   src/http.cpp
   src/http_library.cpp
@@ -101,7 +102,7 @@ if(NOT MSVC)
 endif()
 # Four copies go in each APK: what does not run every frame is made small.
 if(ANDROID)
-  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/http.cpp src/http_library.cpp src/image.cpp src/image_convert.cpp src/json_library.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
+  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/file_library.cpp src/http.cpp src/http_library.cpp src/image.cpp src/image_convert.cpp src/json_library.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
@@ -243,7 +244,7 @@ install(FILES README.md docs/SPEC.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(DIRECTORY docs/manual DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 enable_testing()
-foreach(t source lexer parser interpreter runtime ui)
+foreach(t source lexer parser interpreter runtime ui file)
   add_executable(test_${t} tests/test_${t}.cpp)
   target_link_libraries(test_${t} PRIVATE stone_core)
   target_compile_options(test_${t} PRIVATE ${MINDSTONE_WARNINGS})
@@ -399,8 +400,11 @@ set_tests_properties(bundle_add_build PROPERTIES FIXTURES_SETUP bundle_add)
 add_test(NAME bundle_add_run COMMAND ${CMAKE_BINARY_DIR}/bundle_add${CMAKE_EXECUTABLE_SUFFIX} --no-storage --frames 2)
 set_tests_properties(bundle_add_run PROPERTIES FIXTURES_REQUIRED bundle_add WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
                      PASS_REGULAR_EXPRESSION "um dois false")
-add_test(NAME bundle_rejects_script_args COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} outro.ss)
-set_tests_properties(bundle_rejects_script_args PROPERTIES FIXTURES_REQUIRED bundle WILL_FAIL TRUE)
+add_test(NAME bundle_rejects_options COMMAND ${CMAKE_BINARY_DIR}/bundle_game${CMAKE_EXECUTABLE_SUFFIX} --check outro.ss)
+set_tests_properties(bundle_rejects_options PROPERTIES FIXTURES_REQUIRED bundle WILL_FAIL TRUE)
+add_test(NAME text_programs
+         COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DSOURCE=${CMAKE_SOURCE_DIR}/tests/text
+                 -DWORK=${CMAKE_BINARY_DIR}/text_programs -DEXE=${CMAKE_EXECUTABLE_SUFFIX} -P ${CMAKE_SOURCE_DIR}/tests/text/run.cmake)
 
 # The macOS app layout (any runtime with --app): the game goes in
 # Contents/Resources and the program next to it finds it.

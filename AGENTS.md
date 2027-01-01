@@ -64,7 +64,9 @@ SHA-256 em `registry/index.txt`.
   O CI reprova acima disso. Dependência nova só com aprovação.
 - Comentários no código em inglês; documentos, commits e textos do app em
   português.
-- Mudar a versão no `CMakeLists.txt` na `main` publica um Release.
+- Mudar a versão no `CMakeLists.txt` na `main` publica um Release. Só então o CI
+  gera os binários dos outros sistemas; para conferi-los antes, rode o workflow `CI`
+  à mão.
 - A chave de assinatura, senhas e tokens nunca entram no repositório, em logs, em
   mensagens de erro ou na conversa. Testes criam as próprias chaves e tokens falsos.
 

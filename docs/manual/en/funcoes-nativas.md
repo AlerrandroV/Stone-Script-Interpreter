@@ -69,8 +69,10 @@ and `storage.Keys`: see [Saving data](dados.md).
 
 ## file
 
-`file.Read(path)` and `file.Exists(path)`: see
-[Several files](arquivos.md#reading-text-files).
+Reads and writes files, and looks after folders: `file.Read`, `file.Write`,
+`file.Append`, `file.Exists`, `file.Size`, `file.Modified`, `file.List`,
+`file.IsFolder`, `file.MakeFolder`, `file.Copy`, `file.Move`, `file.Delete` and
+`file.Export`. See [Tools and files](ferramentas.md#reading-and-writing).
 
 ## Type
 

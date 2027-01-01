@@ -78,7 +78,7 @@ asciiend
 var nivel = string.Split(file.Read("niveles/1.txt"), NL)
 ```
 
-La ruta usa `/`, es relativa y no puede tener `..`. Es solo lectura: para
-escribir, usa [storage](dados.md). Al generar el juego, los archivos cuya ruta
+La ruta usa `/`, es relativa y no puede tener `..`. Para escribir, mira
+[Herramientas y archivos](ferramentas.md#leer-y-escribir). Al generar el juego, los archivos cuya ruta
 completa está escrita en el script van con él solos; para los demás, mira
 [Archivos de texto](distribuir.md#archivos-de-texto).

@@ -129,9 +129,14 @@ public:
         std::vector<std::string> search_paths;
         std::string storage_dir;
         std::string storage_base;  // see Interpreter::Options::storage_base
+        std::string files_dir;     // see Interpreter::Options::files_dir
+        std::vector<std::string> args;  // sys.args
         std::uint32_t seed = 0;
         bool console = false;  // prints go to console_out instead of the screen
         std::ostream* console_out = nullptr;  // nullptr: stdout
+        // A program without a screen: each print is a line here, without its
+        // place and color, as soon as it is printed. See run_text.
+        std::function<void(const std::string&)> text_out;
         std::string os;        // sys.os; empty means the build platform
         bool mobile = false;   // sys.isMobile (and not sys.isPC)
         // Scripts of a game executable; see Interpreter::Options::files.
@@ -151,6 +156,9 @@ public:
     // Loads the main script from memory; `path` names it in errors.
     bool load_text(const std::string& path, const std::string& text, Diagnostics& diags);
     int run_headless(long frames, const std::vector<Press>& presses, std::ostream& out, std::ostream& err);
+
+    // Runs the script once, or until the answers of `http` have come.
+    int run_text(std::ostream& err);
 
     void step();  // runs one frame and composes the screen
     const Screen& screen() const { return final_; }
@@ -227,9 +235,9 @@ public:
     // Where draw.Bg and the pictures draw, below the ui and the prints.
     Screen& canvas() { return base_; }
     // The host lets the user choose where to save a file: it asks for it
-    // after each step (sound.Export).
+    // after each step (sound.Export, file.Export).
     void set_export(bool available) { export_ = available; }
-    bool export_file(std::string name, std::string bytes);  // false if the host cannot
+    bool export_file(const std::string& name, const std::string& bytes) override;  // false if the host cannot
     bool take_export(std::string& name, std::string& bytes);
     std::vector<std::pair<std::string, std::string>> take_requests() { return std::exchange(requests_, {}); }
 
@@ -280,6 +288,7 @@ private:
     std::pair<std::string, std::string> exported_;  // name and bytes; no name: nothing
 
     void register_globals();
+    void print_line(const std::string& text);
     void drop_audio();
     void register_web();
     void compose();

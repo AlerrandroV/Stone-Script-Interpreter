@@ -255,7 +255,8 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 
 | Comando | O que faz |
 |---|---|
-| `mindstone run ARQUIVO` | roda o script como jogo |
+| `mindstone run ARQUIVO [ARGUMENTOS]` | roda o script como jogo, com os argumentos em `sys.args` |
+| `mindstone run --text ARQUIVO [ARGUMENTOS]` | roda sem tela e mostra no terminal o que ele escreve; `--files PASTA` escolhe a pasta em que `file` trabalha |
 | `mindstone check ARQUIVO` | procura erros de sintaxe |
 | `mindstone edit ARQUIVO` | abre no editor (textos de qualquer projeto) |
 | `mindstone console` | vai para a aba do console |

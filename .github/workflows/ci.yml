@@ -1,5 +1,6 @@
-# Builds and tests mindstone on several architectures. Every run keeps the
-# binaries as artifacts; release.yml publishes the ones of a new version as a
+# Tests mindstone. Every change gets Linux, clang-tidy and the sanitizers; the
+# other systems and the binaries wait for a new version in CMakeLists.txt (one
+# without a tag) or for a manual run. release.yml publishes those binaries as a
 # GitHub Release, which is where install.sh downloads them from.
 name: CI
 
@@ -17,20 +18,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      native: ${{ steps.plan.outputs.native }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Every system, or only Linux?
+        id: plan
+        # Packages are built on the oldest supported images so they run on
+        # older distributions too (glibc 2.35+).
+        run: |
+          version="$(sed -n 's/^project(mindstone VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          [ -n "$version" ] || { echo "::error::no version in CMakeLists.txt"; exit 1; }
+          tag="$(git ls-remote --tags origin "refs/tags/v$version")"
+          full=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ -z "$tag" ]; then full=true; fi
+          native='{"name": "linux-x86_64", "os": "ubuntu-22.04", "cxx": "g++", "package": true, "static": "ON"}'
+          if [ "$full" = true ]; then
+            native="$native,"'
+              {"name": "linux-x86_64-clang", "os": "ubuntu-24.04", "cxx": "clang++", "package": false, "static": "OFF"},
+              {"name": "linux-arm64", "os": "ubuntu-22.04-arm", "cxx": "g++", "package": true, "static": "ON"},
+              {"name": "macos-arm64", "os": "macos-15", "cxx": "clang++", "package": true, "static": "OFF"},
+              {"name": "macos-x86_64", "os": "macos-15-intel", "cxx": "clang++", "package": true, "static": "OFF"}'
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "native=$(echo "[$native]" | jq -c .)" >> "$GITHUB_OUTPUT"
+          echo "Versão $version, todos os sistemas: $full" >> "$GITHUB_STEP_SUMMARY"
+
   native:
     name: ${{ matrix.name }}
+    needs: plan
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Packages are built on the oldest supported images so they run on
-          # older distributions too (glibc 2.35+).
-          - { name: linux-x86_64, os: ubuntu-22.04, cxx: g++, package: true, static: "ON" }
-          - { name: linux-x86_64-clang, os: ubuntu-24.04, cxx: clang++, package: false, static: "OFF" }
-          - { name: linux-arm64, os: ubuntu-22.04-arm, cxx: g++, package: true, static: "ON" }
-          - { name: macos-arm64, os: macos-15, cxx: clang++, package: true, static: "OFF" }
-          - { name: macos-x86_64, os: macos-15-intel, cxx: clang++, package: true, static: "OFF" }
+        include: ${{ fromJSON(needs.plan.outputs.native) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -74,6 +99,8 @@ jobs:
   # variable that CMake reads.
   termux:
     name: termux (Android)
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -99,6 +126,8 @@ jobs:
   # a single mindstone.exe that runs without installing anything else.
   windows:
     name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -133,6 +162,8 @@ jobs:
   # containers. Slower, but catches 32-bit and big-endian (s390x) problems.
   emulated:
     name: linux-${{ matrix.arch }} (QEMU)
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -216,6 +247,8 @@ jobs:
   # in Chromium, and must save to IndexedDB as tests/bundle asks.
   web:
     name: web (WebAssembly)
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-24.04
     env:
       EMSDK_VERSION: "7.0.5"

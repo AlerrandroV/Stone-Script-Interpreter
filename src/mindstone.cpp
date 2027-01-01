@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -30,7 +31,7 @@ using namespace stone;
 namespace {
 
 int usage(std::ostream& os, int code) {
-    os << "uso: mindstone [opções] [arquivo.ss]\n"
+    os << "uso: mindstone [opções] [arquivo.ss] [argumentos]\n"
           "\n"
           "  mindstone                abre o console\n"
           "  mindstone jogo.ss        roda o script no terminal (Esc sai)\n"
@@ -42,6 +43,10 @@ int usage(std::ostream& os, int code) {
           "\n"
           "opções:\n"
           "  --window                 abre o jogo numa janela em vez do terminal\n"
+          "  --text                   roda uma vez, sem tela: cada > é uma linha na saída\n"
+          "  --files PASTA            pasta em que o script lê e grava com file (padrão:\n"
+          "                           uma dele, junto do storage)\n"
+          "  --                       o que vem depois é do script, em sys.args\n"
           "  --screenshot ARQ         com --window e --frames: salva o último frame (BMP)\n"
           "  --audio ARQ              com --frames: salva o som do jogo (WAV)\n"
           "  --check                  só verifica a sintaxe\n"
@@ -71,6 +76,7 @@ int build_usage(std::ostream& os, int code) {
           "  -o ARQUIVO               onde salvar (padrão: o nome do script, na mesma pasta)\n"
           "  --name NOME              nome do jogo e da pasta do storage (padrão: o do script)\n"
           "  --terminal               o jogo abre no terminal (padrão: numa janela)\n"
+          "  --text                   um programa sem tela, que roda uma vez e termina\n"
           "  --app                    gera Nome.app (o padrão para macOS, exceto com --terminal)\n"
           "  --runtime ARQUIVO        mindstone de outro sistema, para gerar o jogo para ele\n"
           "                           (padrão: este mindstone, para este sistema)\n"
@@ -171,6 +177,7 @@ int build_main(int argc, char** argv) {
         else if (a == "--name") b.name = need("um nome");
         else if (a == "--runtime") b.runtime = need("um arquivo");
         else if (a == "--terminal") b.terminal = true;
+        else if (a == "--text") b.text = b.terminal = true;
         else if (a == "--app") b.app = true;
         else if (a == "-I") b.search_paths.push_back(need("uma pasta"));
         else if (a == "--add") b.add.push_back(need("um arquivo ou uma pasta"));
@@ -337,6 +344,15 @@ int play(Runtime& rt, bool window, long frames, const std::vector<Runtime::Press
     return run_in_terminal(rt);
 }
 
+// A program without a screen: what it prints goes to the output, and can go to
+// a file or to another program.
+int run_text(Runtime& rt) {
+    CurlTransport network(rt.http());
+    rt.set_network(true);
+    rt.serve_http = [&] { network.serve(); };
+    return rt.run_text(std::cerr);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -378,9 +394,19 @@ int main(int argc, char** argv) {
     std::optional<bool> window_flag;  // --window / --terminal
     std::string screenshot;
     std::string audio;
+    bool text_mode = bundled && bundle.mode == "text", plain = false;  // plain: after "--"
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
+        if (plain || a.empty() || a[0] != '-' || a == "-") {
+            if (!bundled && path.empty()) path = a;
+            else opts.args.push_back(a);
+            continue;
+        }
+        if (a == "--") {
+            plain = true;
+            continue;
+        }
         auto need = [&](const char* what) -> const char* {
             if (i + 1 >= argc) {
                 std::cerr << "mindstone: " << a << " precisa de " << what << "\n";
@@ -402,15 +428,16 @@ int main(int argc, char** argv) {
             bool allowed = a == "--help" || a == "-h" || a == "--version" || a == "--frames" || a == "--press" ||
                            a == "--width" || a == "--height" || a == "--fps" || a == "--seed" ||
                            a == "--storage" || a == "--no-storage" || a == "--window" || a == "--terminal" ||
-                           a == "--screenshot" || a == "--audio";
+                           a == "--screenshot" || a == "--audio" || a == "--text" || a == "--files";
             if (a == "--help" || a == "-h") {
                 std::cout << bundle.name << ": jogo feito com mindstone " << kVersion
                           << "\n\nopções: --window, --terminal, --frames N, --press F:AÇÃO, --seed N,\n"
-                             "        --width N, --height N, --fps N, --storage PASTA, --no-storage, --version\n";
+                             "        --width N, --height N, --fps N, --storage PASTA, --no-storage, --version,\n"
+                             "        --text, --files PASTA\nas outras palavras, e o que vem depois de --, são do jogo\n";
                 return 0;
             }
             if (!allowed) {
-                std::cerr << bundle.name << ": opção desconhecida '" << a << "' (veja --help)\n";
+                std::cerr << bundle.name << ": opção desconhecida '" << a << "' (para o jogo, escreva depois de --; veja --help)\n";
                 return 2;
             }
         }
@@ -422,7 +449,9 @@ int main(int argc, char** argv) {
         }
         if (a == "--check" || a == "--ast" || a == "--tokens") mode = a.substr(2);
         else if (a == "--window") window_flag = true;
-        else if (a == "--terminal") window_flag = false;
+        else if (a == "--terminal") window_flag = text_mode = false;
+        else if (a == "--text") text_mode = true;
+        else if (a == "--files") opts.files_dir = need("uma pasta");
         else if (a == "--screenshot") screenshot = need("um arquivo");
         else if (a == "--audio") audio = need("um arquivo");
         else if (a == "--frames") frames = number("um número de frames");
@@ -449,15 +478,20 @@ int main(int argc, char** argv) {
                 return 2;
             }
             presses.push_back(Runtime::Press{f, action});
-        } else if (!a.empty() && a[0] == '-') {
-            std::cerr << "mindstone: opção desconhecida '" << a << "'\n";
-            return usage(std::cerr, 2);
-        } else if (path.empty()) {
-            path = a;
         } else {
-            return usage(std::cerr, 2);
+            std::cerr << "mindstone: opção desconhecida '" << a << "'" << (path.empty() ? "" : " (para o script, escreva depois de --)") << "\n";
+            return path.empty() ? usage(std::cerr, 2) : 2;
         }
     }
+    if (text_mode && (window_flag.value_or(false) || frames >= 0 || !screenshot.empty() || !audio.empty())) {
+        std::cerr << "mindstone: --text não combina com --window, --frames, --screenshot e --audio\n";
+        return 2;
+    }
+    if (std::error_code ec; !opts.files_dir.empty() && !std::filesystem::is_directory(opts.files_dir, ec)) {
+        std::cerr << "mindstone: --files: '" << opts.files_dir << "' não é uma pasta\n";
+        return 1;
+    }
+    if (text_mode) opts.text_out = [](const std::string& line) { std::cout << line << '\n'; };
 
     // A packaged game opens in a window unless it was built for the terminal;
     // with --frames (tests) it runs headless unless --window is given.
@@ -473,12 +507,17 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (rt.config().title.empty() || rt.config().title == bundle.main) rt.config().title = bundle.name;
-        return play(rt, window, frames, presses, screenshot, audio, bundled);
+        return text_mode ? run_text(rt) : play(rt, window, frames, presses, screenshot, audio, bundled);
     }
 
     // Packages installed with -g, after the script's own packages/ folder.
     if (std::string g = global_packages_dir(); !g.empty()) opts.search_paths.push_back(g);
 
+    if (path.empty() && text_mode) {
+        std::cerr << "mindstone: --text precisa de um script\n";
+        return 2;
+    }
+    if (mode != "run" && !opts.args.empty()) return usage(std::cerr, 2);
     if (path.empty()) {
         if (mode != "run" || frames >= 0) return usage(std::cerr, 2);
         opts.search_paths.insert(opts.search_paths.begin(), "packages");  // the console's folder is the current one
@@ -509,5 +548,5 @@ int main(int argc, char** argv) {
         diags.print(std::cerr);
         return 1;
     }
-    return play(rt, window, frames, presses, screenshot, audio, false);
+    return text_mode ? run_text(rt) : play(rt, window, frames, presses, screenshot, audio, false);
 }

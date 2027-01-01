@@ -1,6 +1,7 @@
 // What both sides of the bridge need: the player and the IDE's tools.
 #pragma once
 #include <string>
+#include <vector>
 
 #include "jni_text.hpp"
 #include "stone/diagnostic.hpp"
@@ -18,6 +19,16 @@ inline stone::Runtime::Options project_options(JNIEnv* env, jstring project_dir,
     o.os = "Android";
     o.mobile = true;
     return o;
+}
+
+inline std::vector<std::string> to_strings(JNIEnv* env, jobjectArray list) {
+    std::vector<std::string> out;
+    for (jsize i = 0, n = env->GetArrayLength(list); i < n; ++i) {
+        auto item = static_cast<jstring>(env->GetObjectArrayElement(list, i));
+        out.push_back(to_utf8(env, item));
+        env->DeleteLocalRef(item);
+    }
+    return out;
 }
 
 // One "line\tcol\tmessage" per error; see parseDiagnostics in ScreenTools.kt.

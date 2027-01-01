@@ -9,6 +9,8 @@ mindstone build game.ss --name "My Game" -o MyGame
 Out comes a single file, with the game inside. Whoever gets it opens it and
 plays, without installing `mindstone`. The game opens in a window, with
 keyboard, mouse, touch and gamepad; with `--terminal`, it opens in the terminal.
+With `--text`, you get a program
+[without a screen](ferramentas.md#programs-without-a-screen).
 
 The build takes the script and everything it imports with `import`, `new`,
 `lua.Import("…")` and `require("…")`, packages included. A syntax error cancels

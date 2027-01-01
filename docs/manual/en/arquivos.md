@@ -77,7 +77,7 @@ asciiend
 var level = string.Split(file.Read("levels/1.txt"), NL)
 ```
 
-The path uses `/`, is relative and cannot have `..`. It is read-only: to write,
-use [storage](dados.md). When you build the game, files whose whole path is
+The path uses `/`, is relative and cannot have `..`. To write, see
+[Tools and files](ferramentas.md#reading-and-writing). When you build the game, files whose whole path is
 written in the script go along by themselves; for the others, see
 [Text files](distribuir.md#text-files).

@@ -68,8 +68,10 @@ e `storage.Keys`: veja [Salvar dados](dados.md).
 
 ## file
 
-`file.Read(caminho)` e `file.Exists(caminho)`: veja
-[Vários arquivos](arquivos.md#ler-arquivos-de-texto).
+Ler e gravar arquivos, e cuidar de pastas: `file.Read`, `file.Write`, `file.Append`,
+`file.Exists`, `file.Size`, `file.Modified`, `file.List`, `file.IsFolder`,
+`file.MakeFolder`, `file.Copy`, `file.Move`, `file.Delete` e `file.Export`. Veja
+[Ferramentas e arquivos](ferramentas.md#ler-e-gravar).
 
 ## Type
 

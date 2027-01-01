@@ -6,6 +6,8 @@
 mindstone                 # открывает консоль
 mindstone game.ss         # запускает в терминале
 mindstone --window game.ss
+mindstone game.ss level3  # с аргументом, в sys.args
+mindstone --text sum.ss 1 2
 ```
 
 | Параметр | Что делает |
@@ -18,6 +20,9 @@ mindstone --window game.ss
 | `-I ПАПКА` | ещё одна папка для поиска импортируемых файлов |
 | `--storage ПАПКА` | где хранится storage |
 | `--no-storage` | storage только в памяти |
+| `--text` | выполняет один раз, [без экрана](ferramentas.md#программы-без-экрана) |
+| `--files ПАПКА` | [папка](ferramentas.md#папка-программы), в которой скрипт читает и записывает файлы |
+| `--` | всё, что дальше, относится к скрипту, даже если начинается с `-` |
 | `--version`, `--help` | версия и справка |
 
 ## Проверка без экрана
@@ -47,6 +52,7 @@ mindstone --seed 1 --frames 40 --press 10:down examples/snake.ss
 | `--name НАЗВАНИЕ` | название игры и её папки storage |
 | `--runtime ФАЙЛ` | `mindstone` другой системы |
 | `--terminal` | игра открывается в терминале, а не в окне |
+| `--text` | программа [без экрана](ferramentas.md#программы-без-экрана), которая выполняется один раз |
 | `--app` | собирает `.app` для macOS |
 | `-I ПАПКА` | ещё одна папка для поиска импортируемых файлов |
 | `--add ПУТЬ` | берёт ещё один файл или папку для [`file.Read`](distribuir.md#текстовые-файлы) |
@@ -90,4 +96,5 @@ mindstone image walk1.png walk2.png -o walk.ss --width 12
 
 Собранная программа принимает `--frames`, `--press`, `--seed`, `--width`,
 `--height`, `--fps`, `--storage`, `--no-storage`, `--window`, `--terminal`,
-`--screenshot` и `--audio`.
+`--screenshot`, `--audio`, `--text` и `--files`. Остальные слова и всё, что идёт
+после `--`, — [аргументы](ferramentas.md#аргументы) игры.

@@ -8,10 +8,15 @@
 | `tools/check.sh tidy` | nenhum defeito das regras de `.clang-tidy` no motor | aqui e no CI |
 | `tools/check.sh android` | lint sem erros e testes de unidade do app | aqui, com Android SDK, e no CI |
 | Sanitizers (ASan, UBSan) | nenhum erro de memória ou conta indefinida nos testes | CI |
-| Outros sistemas | Windows, macOS, Termux e outras arquiteturas | CI |
-| Navegador | uma página gerada roda no Chromium | CI |
+| Outros sistemas | Windows, macOS, Termux e outras arquiteturas | CI, só nas versões |
+| Navegador | uma página gerada roda no Chromium | CI, só nas versões; o site, sempre |
 | Emuladores | as telas do app no Android 7, 11 e 16, e um jogo gerado instalado de verdade | CI |
 | Tamanho | jogo abaixo de 1.000.000 bytes, 1.200.000 com Lua | CI do Android |
+
+"Só nas versões" quer dizer: quando o `CMakeLists.txt` traz uma versão ainda não
+publicada, ou quando alguém roda o workflow `CI` à mão. Um erro que só existe no
+Windows ou no macOS aparece nessa hora. Antes de mudar código próprio de um
+sistema, rode o workflow à mão no seu ramo.
 
 Nenhuma delas mede o atraso do som em fones, o toque num aparelho real ou o
 visual: isso se confere à mão.

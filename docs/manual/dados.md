@@ -27,6 +27,8 @@ var visitas = 0
 Só guarda números, textos, booleanos e `null`. Cada script tem o próprio
 espaço: um arquivo importado não vê as chaves do outro.
 
+Para textos grandes e arquivos, veja [Ferramentas e arquivos](ferramentas.md).
+
 ## Guardar listas e objetos
 
 Junte os itens num texto com o [JSON](json.md):

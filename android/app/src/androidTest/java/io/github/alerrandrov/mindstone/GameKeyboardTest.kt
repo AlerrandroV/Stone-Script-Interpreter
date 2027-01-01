@@ -157,7 +157,7 @@ class GameKeyboardTest : UiTest() {
         }
     }
 
-    private val waiting get() = File(context.cacheDir, "exportar.wav")
+    private val waiting get() = File(context.cacheDir, "exportar")
 
     @Test
     fun aSoundIsExportedWhereTheUserChooses() {

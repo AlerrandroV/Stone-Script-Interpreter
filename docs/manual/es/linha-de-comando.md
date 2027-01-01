@@ -6,6 +6,8 @@
 mindstone                 # abre la consola
 mindstone juego.ss        # se ejecuta en la terminal
 mindstone --window juego.ss
+mindstone juego.ss nivel3 # con un argumento, en sys.args
+mindstone --text suma.ss 1 2
 ```
 
 | Opción | Hace |
@@ -18,6 +20,9 @@ mindstone --window juego.ss
 | `-I CARPETA` | otra carpeta donde buscar los archivos importados |
 | `--storage CARPETA` | dónde se guarda el storage |
 | `--no-storage` | storage solo en memoria |
+| `--text` | se ejecuta una vez, [sin pantalla](ferramentas.md#programas-sin-pantalla) |
+| `--files CARPETA` | la [carpeta](ferramentas.md#la-carpeta-del-programa) en la que el script lee y escribe archivos |
+| `--` | lo que viene después es del script, aunque empiece con `-` |
 | `--version`, `--help` | versión y ayuda |
 
 ## Probar sin pantalla
@@ -48,6 +53,7 @@ Genera un ejecutable con el juego dentro. Mira
 | `--name NOMBRE` | nombre del juego y de su carpeta de storage |
 | `--runtime ARCHIVO` | el `mindstone` de otro sistema |
 | `--terminal` | el juego se abre en la terminal, no en una ventana |
+| `--text` | un programa [sin pantalla](ferramentas.md#programas-sin-pantalla), que se ejecuta una vez |
 | `--app` | genera un `.app` de macOS |
 | `-I CARPETA` | otra carpeta donde buscar los archivos importados |
 | `--add RUTA` | lleva un archivo o una carpeta más para [`file.Read`](distribuir.md#archivos-de-texto) |
@@ -91,4 +97,5 @@ Instala [paquetes](pacotes.md).
 
 Un ejecutable generado acepta `--frames`, `--press`, `--seed`, `--width`,
 `--height`, `--fps`, `--storage`, `--no-storage`, `--window`, `--terminal`,
-`--screenshot` y `--audio`.
+`--screenshot`, `--audio`, `--text` y `--files`. Las otras palabras, y lo que viene
+después de `--`, son los [argumentos](ferramentas.md#argumentos) del juego.

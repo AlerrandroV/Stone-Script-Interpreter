@@ -103,7 +103,7 @@ class NetworkTest : UiTest() {
             var r = http.Get("https://127.0.0.1:1/")
             ?r.done & time > 90
               loc.Leave()
-              file.Read("" + http.available + " " + r.error)
+              file.Size("" + http.available + " " + r.error)
         """.trimIndent()).file("main.ss")
         play(file)
         waitFor("erro no console") { "true sem conexão com o site" in ConsoleSession.transcript.text.toString() }

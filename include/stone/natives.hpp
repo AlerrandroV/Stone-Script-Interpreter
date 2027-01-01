@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,10 @@ class Interpreter;
 // Registers the standard library globals: Type, int, math, string, color,
 // storage and file.
 void register_stdlib(Interpreter& in);
+
+void register_file(Interpreter& in);  // src/file_library.cpp
+
+std::tm local_time(std::time_t t);
 
 // "pasta/nome.txt": relative, without "..", as file.Read and build --add take.
 bool is_script_relative_path(const std::string& path);

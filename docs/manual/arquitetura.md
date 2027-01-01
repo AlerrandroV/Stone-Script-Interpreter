@@ -21,12 +21,13 @@ Não há bytecode: a árvore é executada direto.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `src/natives.cpp` | `math`, `string`, `color`, `storage`, `file` |
+| `src/natives.cpp` | `math`, `string`, `color`, `storage` |
 | `src/runtime.cpp` | `draw`, `config`, `mouse`, `keyboard`, `touch`, `web`… |
 | `src/ui.cpp` | a `ui` |
 | `src/advanced_math.cpp` | a [matemática](matematica.md) avançada |
 | `src/audio_library.cpp` | o objeto `audio`, com `src/synth.cpp` (ondas e timbres) e `src/audio.cpp` (WAV e mixer) |
 | `src/image.cpp` | o objeto `image`. Quem converte as [imagens](imagens.md) é `src/image_convert.cpp`, que não vai nos jogos |
+| `src/file_library.cpp` | o objeto [`file`](ferramentas.md): a pasta do programa, de onde um script não sai |
 | `src/http_library.cpp` | o objeto [`http`](rede.md) e a fila de pedidos (`src/http.cpp`). Quem fala com a rede é cada sistema: `src/http_curl.cpp` nos computadores, `web/shell.html` no navegador e `GameNetwork.kt` no Android |
 | `src/json_library.cpp` | os objetos do [JSON](json.md) |
 | `src/lua_bridge.cpp` | a ponte com o Lua |

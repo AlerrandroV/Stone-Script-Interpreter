@@ -105,7 +105,8 @@ do Android, aberto na pasta do projeto, com estes comandos a mais:
 
 | Comando | Faz |
 |---|---|
-| `mindstone run ARQUIVO` | roda o script |
+| `mindstone run ARQUIVO [ARGUMENTOS]` | roda o script, com os [argumentos](ferramentas.md) em `sys.args` |
+| `mindstone run --text ARQUIVO [ARGUMENTOS]` | roda sem tela e mostra no terminal o que ele escreve; `--files PASTA` escolhe a pasta dos arquivos |
 | `mindstone check ARQUIVO` | procura erros |
 | `mindstone edit ARQUIVO` | abre no editor |
 | `mindstone console` | vai para o console |

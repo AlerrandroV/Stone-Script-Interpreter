@@ -163,6 +163,27 @@ class ToolsTest : UiTest() {
         shot("18-console-relatorio")
     }
 
+    @Test
+    fun aTextProgramTakesArgumentsAndWorksInTheFolderGiven() {
+        val p = project("P", "soma.ss" to """
+            var total = 0
+            for a : sys.args
+              total = total + int.Parse(a)
+            file.Write("total.txt", total)
+            >`1,1,#red,total é @total@
+            Boom()
+        """.trimIndent())
+        open(p)
+        tab("Terminal")
+        typeLine("mindstone run --text --files . soma.ss 20 -- 25 -3")
+        find(By.textContains("total é 42"), "o que o programa escreveu")
+        find(By.textContains("Boom"), "o erro do programa")
+        assertEquals("42", p.file("total.txt").readText())
+        typeLine("mindstone run --text soma.ss 1")
+        waitFor("sem --files, nos dados do projeto") { File(p.saves, "files/total.txt").isFile }
+        assertEquals("42", p.file("total.txt").readText())
+    }
+
     private fun open(p: Project?) =
         if (p == null) launch(ToolsActivity::class.java) else launch(ToolsActivity::class.java, "project" to p.name)
 
