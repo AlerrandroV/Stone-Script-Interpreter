@@ -57,7 +57,8 @@ class Linux(files: File, private val cache: File, private val programs: File) {
         erase(fresh)
         fresh.mkdirs()
         try {
-            val tar = ProcessBuilder("tar", "-xf", "-", "-C", fresh.path).redirectErrorStream(true).start()
+            // -o: Android 7's fails when it cannot give the files to root.
+            val tar = ProcessBuilder("tar", "-x", "-o", "-f", "-", "-C", fresh.path).redirectErrorStream(true).start()
             tar.outputStream.use { out -> GZIPInputStream(base()).use { it.copyTo(out) } }
             val said = tar.inputStream.bufferedReader().readText()
             if (tar.waitFor() != 0 || !File(fresh, "etc/alpine-release").isFile) throw IOException(said.trim())
