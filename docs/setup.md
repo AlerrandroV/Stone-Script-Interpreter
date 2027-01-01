@@ -97,7 +97,6 @@ falhou, as instruções não mudaram (método do prompt 15, sem a CLI do Harness
 
 ## Pendências
 
-- O script está gravado no ambiente desde 28/12/2026, mas só uma sessão nova mostra
-  o ambiente em uso. Nela, confira: `rtk --version`,
-  `rtk telemetry status` (deve dizer `enabled: no`), `graphify --version` e
-  `claude plugin list`.
+- Nenhuma na preparação. Em 01/01/2027 uma sessão nova já trouxe o RTK 1.4.0 com
+  `telemetry: enabled: no`, o Graphify 0.9.137 e os plugins Superpowers, Ponytail,
+  Caveman e Context7.
