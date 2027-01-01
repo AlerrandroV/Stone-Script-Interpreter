@@ -67,7 +67,9 @@ abstract class UiTest {
         closeScreens()
         for (dir in listOf("scripts", "projects", "saves", "storage", "packages", "builds", "keys", "github", "tmp-clone")) File(context.filesDir, dir).deleteRecursively()
         File(context.filesDir, "git-autor").delete()
-        Linux.of(context).remove()
+        instrumentation.runOnMainSync(LinuxTerminal::reset)
+        // The terminal that most tests use is the simple one: its text can be found on the screen.
+        Linux.of(context).apply { remove(); on = false }
         for (name in listOf("tabs", "folders")) context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         ProjectStore.reset()
         GitHub.instead = null

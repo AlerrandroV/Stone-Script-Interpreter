@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -13,17 +14,20 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 
 /**
- * The console (StoneScript, line by line) and the terminal (the Android
- * shell plus `mindstone`), in two tabs. Both sessions live as long as the
- * app, so leaving this screen keeps them.
+ * The console (StoneScript, line by line) and the terminal, in two tabs. The
+ * terminal is a Linux, or Android's shell where that does not open or the
+ * person prefers it. The sessions live as long as the app, so leaving this
+ * screen keeps them.
  */
 class ToolsActivity : IdeActivity() {
     private lateinit var console: TermPanel
-    private lateinit var terminal: TermPanel
+    private val terminal by lazy { FrameLayout(this) }
+    private var simple: TermPanel? = null
+    private var linux: LinuxPanel? = null
+    private var project: Project? = null
     private lateinit var tabs: List<TextView>
     private var current = TAB_CONSOLE
-    private val onPromptChanged: () -> Unit = { terminal.setPrompt(ShellSession.prompt()) }
-    private val onSwitchToConsole: () -> Unit = { show(TAB_CONSOLE) }
+    private val onPromptChanged: () -> Unit = { simple?.setPrompt(ShellSession.prompt()) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,7 +44,7 @@ class ToolsActivity : IdeActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // In the editor, what is on the screen could be saved over the files that are coming.
-                if (ShellSession.receiving) toast(getString(R.string.wait_or_stop)) else finish()
+                if (AppCommand.receiving) toast(getString(R.string.wait_or_stop)) else finish()
             }
         })
         root.addView(toolbar)
@@ -65,19 +69,6 @@ class ToolsActivity : IdeActivity() {
             addKey(".vars") { ConsoleSession.submit(this@ToolsActivity, ".vars") }
             for (s in listOf("(", ")", "[", "]", "\"", "=", "?", ":", "@", ">")) addKey(s) { insert(s) }
         }
-        terminal = TermPanel(this).apply {
-            onSubmit = { line -> ShellSession.submit(this@ToolsActivity, line) }
-            onCtrlKey = { code ->
-                when (code) {
-                    KeyEvent.KEYCODE_C -> { ShellSession.interrupt(this@ToolsActivity); true }
-                    KeyEvent.KEYCODE_L -> { ShellSession.transcript.clear(); true }
-                    else -> false
-                }
-            }
-            addKey("^C") { ShellSession.interrupt(this@ToolsActivity) }
-            addKey(getString(R.string.key_clear)) { ShellSession.transcript.clear() }
-            for (s in listOf("ls", "cd ..", "mindstone ", "/", "-", "|", ">", "~", "*")) addKey(s.trim()) { insert(s) }
-        }
         val content = FrameLayout(this)
         content.addView(console)
         content.addView(terminal)
@@ -85,16 +76,13 @@ class ToolsActivity : IdeActivity() {
         setContentView(root)
         fitSystemBars(root, withIme = true)
 
-        val project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore.open(this).get(it) }
+        project = intent.getStringExtra(EXTRA_PROJECT)?.let { ProjectStore.open(this).get(it) }
         toolbar.subtitle = project?.name
         ConsoleSession.ensure(this, project)
-        ShellSession.ensure(this, project)
         console.bind(ConsoleSession.transcript, ConsoleSession.history)
-        terminal.bind(ShellSession.transcript, ShellSession.history)
         console.setPrompt(ConsoleSession.prompt)
-        terminal.setPrompt(ShellSession.prompt())
-        ShellSession.onPromptChanged = onPromptChanged
-        ShellSession.onSwitchToConsole = onSwitchToConsole
+        addTerminalMenu(toolbar.menu)
+        openTerminal()
 
         show(savedInstanceState?.getInt(STATE_TAB) ?: intent.getIntExtra(EXTRA_TAB, TAB_CONSOLE))
     }
@@ -112,21 +100,94 @@ class ToolsActivity : IdeActivity() {
     override fun onDestroy() {
         super.onDestroy()
         console.unbind()
-        terminal.unbind()
+        simple?.unbind()
+        linux?.let(LinuxTerminal::hide)
         // A newer tools screen may be using the sessions already.
         if (ShellSession.onPromptChanged === onPromptChanged) ShellSession.onPromptChanged = null
-        if (ShellSession.onSwitchToConsole === onSwitchToConsole) ShellSession.onSwitchToConsole = null
     }
+
+    private fun openTerminal() {
+        val linux = Linux.of(this)
+        when {
+            !linux.on -> openSimple()
+            LinuxTerminal.broken != null -> openSimple(LinuxTerminal.broken)
+            linux.installed -> openLinux()
+            else -> inBackground({
+                try {
+                    linux.install { Linux.base(applicationContext) }
+                    null
+                } catch (e: ProjectException) {
+                    e.message
+                }
+            }) { problem -> if (problem == null) openLinux() else openSimple(problem) }
+        }
+    }
+
+    private fun openLinux() {
+        val panel = LinuxPanel(this, project)
+        panel.onBroken = {
+            terminal.removeView(panel)
+            linux = null
+            openSimple(LinuxTerminal.broken)
+            if (current == TAB_TERMINAL) show(current)
+        }
+        linux = panel
+        terminal.addView(panel)
+        LinuxTerminal.show(panel)
+        if (current == TAB_TERMINAL) show(current)  // the keyboard is for it
+    }
+
+    private fun openSimple(problem: String? = null) {
+        if (problem != null) ShellSession.transcript.append(Transcript.red("o Linux não abriu:\n${problem.trim()}") + "\n")
+        val panel = TermPanel(this).apply {
+            onSubmit = { line -> ShellSession.submit(this@ToolsActivity, line) }
+            onCtrlKey = { code ->
+                when (code) {
+                    KeyEvent.KEYCODE_C -> { ShellSession.interrupt(this@ToolsActivity); true }
+                    KeyEvent.KEYCODE_L -> { ShellSession.transcript.clear(); true }
+                    else -> false
+                }
+            }
+            addKey("^C") { ShellSession.interrupt(this@ToolsActivity) }
+            addKey(getString(R.string.key_clear)) { ShellSession.transcript.clear() }
+            for (s in listOf("ls", "cd ..", "mindstone ", "/", "-", "|", ">", "~", "*")) addKey(s.trim()) { insert(s) }
+        }
+        simple = panel
+        terminal.addView(panel)
+        ShellSession.ensure(this, project)
+        panel.bind(ShellSession.transcript, ShellSession.history)
+        panel.setPrompt(ShellSession.prompt())
+        ShellSession.onPromptChanged = onPromptChanged
+    }
+
+    private fun addTerminalMenu(menu: Menu) {
+        val linux = Linux.of(this)
+        menu.add(R.string.simple_terminal).setCheckable(true).setChecked(!linux.on).setOnMenuItemClickListener {
+            linux.on = !linux.on
+            LinuxTerminal.reset()  // and one that did not open gets another chance
+            recreate()
+            true
+        }
+        menu.add(R.string.reset_linux).setOnMenuItemClickListener {
+            confirm(getString(R.string.confirm_reset_linux), getString(R.string.reset_linux)) {
+                LinuxTerminal.reset()
+                inBackground(linux::remove) { recreate() }
+            }
+            true
+        }
+    }
+
+    fun showConsole() = show(TAB_CONSOLE)
 
     private fun show(tab: Int) {
         current = tab
         console.visibility = if (tab == TAB_CONSOLE) View.VISIBLE else View.GONE
         terminal.visibility = if (tab == TAB_TERMINAL) View.VISIBLE else View.GONE
         tabs.forEachIndexed { i, t -> t.setTextColor(themeColor(if (i == tab) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant)) }
-        val panel = if (tab == TAB_CONSOLE) console else terminal
-        panel.input.requestFocus()
+        val typing = (if (tab == TAB_CONSOLE) console.input else linux?.view ?: simple?.input) ?: return
+        typing.requestFocus()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .showSoftInput(panel.input, InputMethodManager.SHOW_IMPLICIT)
+            .showSoftInput(typing, InputMethodManager.SHOW_IMPLICIT)
     }
 
     companion object {

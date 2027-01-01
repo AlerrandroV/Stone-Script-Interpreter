@@ -76,7 +76,12 @@ target_include_directories(proot PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/include ${S
 target_link_options(proot PRIVATE -Wl,--gc-sections -Wl,-z,noexecstack)
 add_dependencies(proot proot_loader)
 
-set_target_properties(proot proot_loader PROPERTIES PREFIX lib SUFFIX .so)
+# `mindstone` and `git` in there. Static: Android's libraries are not inside.
+add_executable(mindstone_command mindstone.c)
+target_compile_options(mindstone_command PRIVATE -Wall -Wextra -Oz)
+target_link_options(mindstone_command PRIVATE -static -Wl,--gc-sections)
+
+set_target_properties(proot proot_loader mindstone_command PROPERTIES PREFIX lib SUFFIX .so)
 if(CMAKE_LIBRARY_OUTPUT_DIRECTORY)
-  set_target_properties(proot proot_loader PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
+  set_target_properties(proot proot_loader mindstone_command PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
 endif()

@@ -24,8 +24,7 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     private val scroll = ScrollView(context)
     private val promptView = TextView(context)
     val input = EditText(context)
-    private val keys = LinearLayout(context)
-    private val keyBar = HorizontalScrollView(context)
+    private val keys = KeyBar(context)
     private var transcript: Transcript? = null
     private var history: MutableList<String> = mutableListOf()
     private var historyIndex = 0
@@ -100,17 +99,14 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
         row.addView(input, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(row)
 
-        keys.setBackgroundColor(context.themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
-        keyBar.isHorizontalScrollBarEnabled = false
-        keyBar.addView(keys)
-        addView(keyBar)
+        addView(keys)
         addKey("↑") { historyStep(-1) }
         addKey("↓") { historyStep(1) }
     }
 
     /** On its side under a tall keyboard, the extra keys give their room to the output. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        keyBar.visibility = if (MeasureSpec.getSize(heightMeasureSpec) < context.dp(180)) GONE else VISIBLE
+        keys.fit(heightMeasureSpec)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -121,7 +117,7 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
     }
 
     fun addKey(label: String, action: () -> Unit) {
-        keys.addView(context.barButton(label, action))
+        keys.add(label, action)
     }
 
     fun bind(t: Transcript, history: MutableList<String>) {
@@ -176,5 +172,24 @@ class TermPanel(context: Context) : LinearLayout(context), Transcript.Listener {
 
     private fun scrollToEnd() {
         scroll.post { scroll.scrollTo(0, output.height) }
+    }
+}
+
+/** The keys that a phone's keyboard lacks, in a row that slides. */
+class KeyBar(context: Context) : HorizontalScrollView(context) {
+    private val row = LinearLayout(context)
+
+    init {
+        row.setBackgroundColor(context.themeColor(com.google.android.material.R.attr.colorSurfaceContainer))
+        isHorizontalScrollBarEnabled = false
+        isFillViewport = true
+        addView(row)
+    }
+
+    fun add(label: String, action: () -> Unit): TextView = context.barButton(label, action).also(row::addView)
+
+    /** Gone when the panel around it, which is being measured, is too short. */
+    fun fit(panelHeight: Int) {
+        visibility = if (MeasureSpec.getSize(panelHeight) < context.dp(180)) GONE else VISIBLE
     }
 }

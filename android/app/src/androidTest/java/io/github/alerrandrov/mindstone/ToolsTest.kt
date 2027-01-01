@@ -11,7 +11,11 @@ import android.view.InputEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import androidx.core.view.children
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -19,6 +23,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.termux.view.TerminalView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -241,63 +246,141 @@ class ToolsTest : UiTest() {
         device.executeShellCommand("rm /sdcard/Download/$name")
     }
 
-    /** Downloads Alpine and Python from their site: nothing else shows that Android lets them run. */
+    /** Installs Python and others from Alpine's site: nothing else shows that Android lets them run. */
     @Test
-    fun theTerminalHasALinuxWithPackages() {
+    fun theTerminalIsALinuxWithPackages() {
+        Linux.of(context).on = true
         val p = project("P", "a.txt" to "do projeto\n", "soma.py" to "print('python', 6 * 7)\n",
-            "args.ss" to ">args @sys.args.Count()@ @file.Exists(\"a.txt\")@\n")
+            "args.ss" to ">args @sys.args.Count()@ @file.Exists(\"a.txt\")@\n",
+            "nome.ss" to "var nome = sys.ReadLine(\"Nome? \")\n>Oi, @nome@!\n", "quebrado.ss" to "?a < b < c\n  x()\n")
         open(p)
         tab("Terminal")
-        prompt("/P")
-        typeLine("mindstone linux")
-        findLate(By.textContains("alpine ~/projects/P $"), "prompt do Alpine")
-        typeLine("cat /etc/alpine-release a.txt; echo uid_\$(id -u); uname -s")
-        findLate(By.textContains("${Linux.VERSION}\ndo projeto\nuid_0\nLinux\n"), "programas do Alpine na pasta do projeto")
+        shows("Alpine Linux 3.", "a saudação")
+        shows("~/projects/P #", "o prompt na pasta do projeto")
+        enter("cat /etc/alpine-release a.txt; echo uid_\$(id -u); uname -s")
+        shows("\ndo projeto\nuid_0\nLinux\n", "programas do Alpine na pasta do projeto")
+        enter("test -t 1 && echo \"terminal \$TERM\"; stty size")
+        shows("terminal xterm-256color\n${size()}\n", "um terminal de verdade, com o tamanho da tela")
         // proot makes a hard link out of hidden files, which must not stay in a project.
-        typeLine("ln a.txt b.txt; echo um > /tmp/x; ln /tmp/x /tmp/y && cat /tmp/y; ls -A")
-        findLate(By.textContains("not permitted\num\na.txt\nargs.ss\nmain.ss\nproject.cfg\nsoma.py\n"), "um arquivo com dois nomes")
-        shot("36-terminal-alpine")
+        enter("ln a.txt b.txt; echo um > /tmp/x; ln /tmp/x /tmp/y && cat /tmp/y; ls -A | grep -c l2s")
+        shows("not permitted\num\n0\n", "um arquivo com dois nomes")
+        shot("36-terminal-linux")
 
-        typeLine("apk add python3 git && python3 soma.py")
-        findLate(By.textContains("python 42"), "Python instalado e rodando")
-        shot("37-terminal-python")
-        typeLine("git init -q r && git -C r -c user.name=Ana -c user.email=ana@example.com commit -q --allow-empty -m oi; " +
-            "git -C r log --format=veio_%s; find r -type l | wc -l")
-        findLate(By.textContains("veio_oi\n0\n"), "o git do Alpine, sem deixar links no projeto")
-        typeLine("wget -q -O site.txt https://dl-cdn.alpinelinux.org/alpine/MIRRORS.txt && wc -l < site.txt")
-        waitFor("o wget do Alpine, com HTTPS") { p.file("site.txt").length() > 0 }
-
-        typeLine("clear")
-        typeLine("mindstone run --text --files . args.ss um dois")
-        findLate(By.textContains("args 2 true"), "o mindstone na mesma pasta")
-        typeLine("cd /etc && mindstone check nada.ss")
-        typeLine("mindstone check /root/projects/P/args.ss")
-        findLate(By.textContains("args.ss: sem erros"), "um caminho de dentro do Alpine")
-
-        typeLine("sleep 4321")
-        waitFor("o sleep rodando") { "sleep" in processes() }
+        // The keys of the bar, and Tab and Ctrl+C.
+        type("cat so")
+        tap(action("TAB"), "TAB")
+        shows("cat soma.py", "o Tab completa o nome")
         tap(action("^C"), "^C")
+        enter("sleep 4321")
+        waitFor("o sleep rodando") { "sleep" in processes() }
+        tap(action("CTRL"), "CTRL")
+        type("c")
         waitFor("o sleep encerrado") { "sleep" !in processes() }
-        findLate(By.textContains("alpine /etc $"), "o mesmo lugar depois do ^C")
+        enter("echo \"saiu \$?\"")
+        shows("saiu 130", "o mesmo shell depois do Ctrl+C")
 
-        // The choice stays for the next time.
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(ShellSession::reset)
+        // The app's commands, which now work with | and && too.
+        enter("clear; mindstone run --text --files . args.ss um dois | tr a-z A-Z")
+        shows("ARGS 2 TRUE", "o mindstone na mesma pasta, com |")
+        enter("cd /etc && mindstone check /root/projects/P/args.ss; cd -")
+        shows("args.ss: sem erros", "um caminho de dentro do Linux")
+        enter("mindstone check quebrado.ss || echo \"falhou \$?\"")
+        shows("falhou 1", "o resultado do comando")
+        enter("mindstone run --text nome.ss")
+        shows("Nome? ", "a pergunta")
+        enter("Zoé")
+        shows("Oi, Zoé!", "a resposta")
+        enter("git status")
+        shows("comece em Versões", "o git do app, sem o do Alpine")
+
+        enter("clear; apk add python3 git nano && python3 soma.py")
+        shows("python 42", "Python instalado e rodando", 240_000)
+        enter("git init -q r && git -C r -c user.name=Ana -c user.email=ana@example.com commit -q --allow-empty -m oi; " +
+            "git -C r log --format=veio_%s; find r -type l | wc -l")
+        shows("veio_oi\n0\n", "o git do Alpine, sem deixar links no projeto")
+        enter("wget -q -O site.txt https://dl-cdn.alpinelinux.org/alpine/MIRRORS.txt && wc -l < site.txt")
+        waitFor("o wget do Alpine, com HTTPS") { p.file("site.txt").length() > 0 }
+        enter("nano a.txt")
+        shows("GNU nano", "um programa de tela cheia")
+        shot("37-terminal-nano")
+        tap(action("CTRL"), "CTRL")
+        type("x")
+        val before = linuxView()!!.mTermSession
+        enter("exit")
+        waitFor("o exit abre outro") { linuxView()?.mTermSession !== before }
+        shows("~/projects/P #", "o prompt do outro")
+
+        enter("mindstone run args.ss")
+        waitFor("o jogo na tela") { frontActivity() is GameActivity }
+        device.pressBack()
+        waitFor("o terminal de volta") { linuxView() != null }
+        enter("mindstone console")
+        find(By.textContains("console StoneScript"), "a aba do console")
+    }
+
+    @Test
+    fun theLinuxStartsOverAndTheSimpleTerminalTakesItsPlace() {
+        Linux.of(context).on = true
+        val p = project("P", "a.txt" to "meu\n")
         open(p)
         tab("Terminal")
-        findLate(By.textContains("Alpine Linux ${Linux.VERSION}"), "o terminal já abre no Alpine")
-        typeLine("mindstone linux off")
-        find(By.textStartsWith("~/projects/P $"), "o shell do Android")
-        typeLine("mindstone linux remove")
-        find(By.textContains("Alpine removido"), "a remoção")
-        assertFalse(File(context.filesDir, "linux/alpine").exists())
-        assertTrue(p.file("a.txt").isFile)
+        enter("touch /root/marca && ls /root")
+        shows("marca", "um arquivo do Linux")
+        menu(context.getString(R.string.reset_linux))
+        find(By.textStartsWith("Apagar os programas"), "a pergunta")
+        tap(By.res("android:id/button1"), "Refazer")
+        waitFor("outro Linux") { Linux.of(context).installed && !File(context.filesDir, "linux/alpine/root/marca").exists() }
+        assertEquals("meu\n", p.read("a.txt"))
+        shows("~/projects/P #", "o terminal de volta")
+
+        menu(context.getString(R.string.simple_terminal))
+        find(By.textContains("Terminal do Android"), "o terminal simples")
+        prompt("/P")
+        menu(context.getString(R.string.simple_terminal))
+        shows("~/projects/P #", "o Linux de novo")
     }
 
     private fun processes() = device.executeShellCommand(if (Build.VERSION.SDK_INT >= 26) "ps -A" else "ps")
 
-    /** What comes from the internet, on a slow emulator. */
-    private fun findLate(selector: BySelector, what: String): UiObject2 =
-        device.wait(Until.findObject(selector), 240_000) ?: find(selector, what)
+    /** What the Linux shows, which is drawn, and not made of text views. */
+    private fun screenText(): String {
+        val view = linuxView()
+        var text = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            text = view?.mEmulator?.screen?.transcriptTextWithFullLinesJoined.orEmpty()
+        }
+        return text.lines().joinToString("\n") { it.trimEnd() } + "\n"
+    }
+
+    private fun size(): String {
+        val emulator = linuxView()!!.mEmulator
+        return "${emulator.mRows} ${emulator.mColumns}"
+    }
+
+    private fun linuxView(): TerminalView? {
+        fun inside(v: View): TerminalView? =
+            v as? TerminalView ?: (v as? ViewGroup)?.children?.firstNotNullOfOrNull(::inside)
+        return frontActivity()?.window?.decorView?.let(::inside)
+    }
+
+    private fun shows(text: String, what: String, patience: Long = 30_000) {
+        val end = SystemClock.uptimeMillis() + patience
+        while (text !in screenText()) {
+            if (SystemClock.uptimeMillis() > end) {
+                shot("FALHA-terminal")
+                fail("$what: \"$text\" não apareceu em:\n${screenText()}")
+            }
+            SystemClock.sleep(200)
+        }
+    }
+
+    /** As the phone's keyboard does. */
+    private fun type(text: String) {
+        val view = linuxView()!!
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { view.onCreateInputConnection(EditorInfo()).commitText(text, 1) }
+    }
+
+    private fun enter(line: String) = type(line + "\n")
 
     private fun open(p: Project?) =
         if (p == null) launch(ToolsActivity::class.java) else launch(ToolsActivity::class.java, "project" to p.name)

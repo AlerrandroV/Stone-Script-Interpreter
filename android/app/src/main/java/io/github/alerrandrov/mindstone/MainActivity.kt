@@ -167,6 +167,7 @@ class MainActivity : IdeActivity() {
             if (renamed.name != project.name) {
                 ConsoleSession.leave(project)
                 ShellSession.leave(project)
+                LinuxTerminal.leave(project)
                 Builds.forget(project.name)
             }
             ScreenMemory.renamed(this, project.name, renamed.name)
@@ -177,6 +178,7 @@ class MainActivity : IdeActivity() {
         confirm(getString(R.string.confirm_delete_project, project.name), getString(R.string.action_delete)) {
             ConsoleSession.leave(project)
             ShellSession.leave(project)
+            LinuxTerminal.leave(project)
             Builds.forget(project.name)
             inBackground({ store.delete(project) }) {
                 ScreenMemory.deleted(this, project.name)

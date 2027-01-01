@@ -45,6 +45,7 @@ The manual's test reads these maps to know what has to be documented.
 | Android, the game's screen | `android/player/` (Kotlin, with the core through JNI) |
 | Android, the games built | `android/game/`: only the game's screen |
 | Android, the IDE | `android/app/`: projects, editor, versions, GitHub and terminal |
+| Android, the terminal's screen | `android/terminal/`: compiles Termux's terminal libraries |
 
 Each one hands the input to the `Runtime`, asks for a frame and shows the
 resulting grid. The window and the browser draw with the same bitmap font, a

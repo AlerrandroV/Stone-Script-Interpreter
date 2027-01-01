@@ -263,7 +263,6 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `mindstone console` | vai para a aba do console |
 | `mindstone pkg …` | instala pacotes em `packages/` da pasta atual (veja o README principal) |
 | `mindstone build` | gera o app do projeto da pasta atual; com `--web`, a página |
-| `mindstone linux` | instala o Alpine Linux e passa o terminal para ele; `off` volta ao shell do Android, `remove` apaga |
 | `mindstone storage` | pede acesso aos arquivos do celular, em `/sdcard` |
 | `mindstone version` | mostra a versão |
 | `git status` / `git diff [ARQUIVO]` | mostra os arquivos ou as linhas que mudaram |
@@ -274,9 +273,8 @@ comando esteja rodando. Nomes com espaço vão entre aspas. Comandos como `ls`, 
 | `git clone LINK` | baixa um repositório do GitHub como projeto |
 | `clear` / `exit` | limpa a tela / reinicia o shell |
 
-Os comandos `mindstone` e `git` são do app, não do shell: não funcionam com `|`,
-`>` nem `&&`. O `git` só tem os comandos acima e, fora o `git clone`, vale para
-projetos que já guardam versões. `^C` cancela o que está usando a internet.
+O `git` do app só tem os comandos acima e, fora o `git clone`, vale para projetos que
+já guardam versões. `^C` cancela o que está usando a internet.
 
 Os pacotes instalados na pasta do projeto funcionam nos scripts e no
 console dele com `import nome`; com `mindstone pkg -g`, vão para `~/packages` e
@@ -288,12 +286,13 @@ leitura e escrita até o Android 10). O app só pede quando a pessoa usa esse co
 porque os scripts rodados aqui passam a alcançar os mesmos arquivos. Os jogos gerados
 não têm a permissão.
 
-### Alpine no terminal
+### O Linux do terminal
 
-`mindstone linux` baixa a base do [Alpine](https://alpinelinux.org) do site dele,
-confere o SHA-256 gravado em `Linux.kt` e a descompacta em `linux/alpine`. Daí em
-diante o terminal abre nela, e `apk add` instala programas. Para trocar a versão,
-mude `VERSION` e os quatro SHA-256, publicados ao lado de cada arquivo.
+O terminal é o [Alpine](https://alpinelinux.org). A base dele vai no APK, uma para cada
+tipo de processador, e é descompactada em `linux/alpine` na primeira vez. Para trocar a
+versão, mude em `app/build.gradle.kts` o número e os quatro SHA-256, publicados ao lado
+de cada arquivo. Quem já tem o Linux instalado continua com o que tem, e pode usar
+`apk upgrade`.
 
 Um app só pode executar os arquivos que vieram na instalação, na pasta das
 bibliotecas. Por isso o [`proot`](https://github.com/termux/proot) e o carregador
@@ -302,20 +301,25 @@ Alpine na memória e traduzem os caminhos. Dentro do Alpine aparecem `/root/proj
 `/root/builds`, `/sdcard` e `/storage`. As pastas `keys/` e `github/` não aparecem,
 mas isso não é uma proteção: o que roda ali tem as permissões do app.
 
-O site do Alpine usa um certificado da Let's Encrypt, que o Android 7.0 não conhece:
-por isso a raiz dela, a ISRG Root X1, vai no app e vale só para esse site.
+A tela e o pseudo-terminal são os do Termux, no módulo `terminal/`. Cada projeto tem uma
+sessão (`LinuxTerminal.kt`), que dura enquanto o app estiver aberto.
+
+`mindstone` e `git` dentro do Linux são um programa pequeno, `linux/mindstone.c`: ele
+pede ao app por um soquete local, que só aceita processos do próprio app, e mostra a
+resposta. Os comandos estão em `AppCommand.kt` e valem para os dois terminais. Se o `git`
+do Alpine estiver instalado, é ele que roda.
 
 Os servidores de DNS são os da rede do celular, e para lê-los o app usa a permissão
 `ACCESS_NETWORK_STATE`, que o Android dá sem perguntar.
 
-### Limites do terminal
+### Terminal simples
 
-O terminal não é um terminal de verdade (o Android não dá um pseudo-terminal
-ao app): os programas veem a saída como arquivo, então não há cores nem
-programas de tela cheia, como `vi` ou `top`. Enquanto um comando roda, o que
-você digita vai para a entrada dele. O botão `^C` (ou Ctrl+C num teclado
-físico) interrompe o comando reiniciando o shell, na mesma pasta. ↑ e ↓ andam
-pelo histórico.
+Se o Linux não abrir, ou se a pessoa escolher no menu ⋮, o terminal é o shell do Android,
+linha por linha (`ShellSession`, em `Sessions.kt`). Nele os programas veem a saída como
+arquivo, então não há cores nem programas de tela cheia, e os comandos do app não
+funcionam com `|`, `>` nem `&&`. Enquanto um comando roda, o que você digita vai para a
+entrada dele. O botão `^C` (ou Ctrl+C num teclado físico) interrompe o comando
+reiniciando o shell, na mesma pasta. ↑ e ↓ andam pelo histórico.
 
 Os exemplos viram projetos só na primeira abertura. Depois de atualizar o app,
 **Exemplos**, no menu ⋮ da lista, cria um projeto novo com o que você escolher.
@@ -463,6 +467,12 @@ arquivos ocultos nos projetos:
 | Código | <https://github.com/termux/proot/archive/refs/tags/v5.1.107.107.tar.gz> | <https://www.samba.org/ftp/talloc/talloc-2.6.0.tar.gz> |
 | SHA-256 | `ed0dbddc810ec2fab480c0f31b93aeba1623b7e7965a493245477bba9cec5696` | `26e4cfaaf37ef924b453079fcc08ef5deb612caf6579b11fe29ebedd6f60d93d` |
 | Licença | GPL 2 ou mais nova; `assets/licenses/proot.txt` | LGPL 3 ou mais nova; `assets/licenses/talloc.txt` |
+
+Do [termux-app](https://github.com/termux/termux-app) 0.118.3 são usadas só as duas
+bibliotecas de terminal, sem mudanças, compiladas pelo módulo `terminal/`. Elas têm a
+licença Apache 2.0 (`assets/licenses/termux.txt`), e o resto daquele projeto, que não é
+usado, a GPL 3. Os programas da base do Alpine e as licenças deles estão em
+`assets/licenses/alpine.txt`.
 
 A libgit2 é usada sem mudanças e não abre conexões: quem fala com o GitHub é o app,
 pelo HTTPS do Android. Os jogos gerados não a levam. No PC, os

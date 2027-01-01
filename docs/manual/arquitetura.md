@@ -46,6 +46,7 @@ documentado.
 | Android, a tela do jogo | `android/player/` (Kotlin, com o núcleo por JNI) |
 | Android, os jogos gerados | `android/game/`: só a tela do jogo |
 | Android, a IDE | `android/app/`: projetos, editor, versões, GitHub e terminal |
+| Android, a tela do terminal | `android/terminal/`: compila as bibliotecas de terminal do Termux |
 
 Cada um entrega a entrada ao `Runtime`, pede um frame e mostra a grade
 resultante. A janela e o navegador desenham com a mesma fonte bitmap, um

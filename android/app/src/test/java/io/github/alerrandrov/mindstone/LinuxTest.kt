@@ -1,11 +1,6 @@
 package io.github.alerrandrov.mindstone
 
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,40 +55,59 @@ class LinuxTest {
     }
 
     @Test
-    fun installsWhatTheHashSaysAndRemovesOnlyThat() {
+    fun itIsUnpackedOnceAndStartsOverWithoutTouchingTheProjects() {
         val project = File(files, "projects/P/main.ss").apply { parentFile!!.mkdirs(); writeText("meu") }
         val base = archive()
         assertFalse(linux.installed)
-        linux.install(site(base), Linux.Base("https://a.example/alpine.tar.gz", sha256(base)))
-        assertTrue(linux.installed && linux.on)
-        assertEquals("3.25.1", linux.version)
-        assertTrue(linux.has("git"))
-        assertTrue("a link that only works inside", linux.has("wget"))
-        assertFalse(linux.has("curl"))
-
-        linux.on = false
+        linux.install { base.inputStream() }
         assertTrue(linux.installed)
-        assertFalse(Linux(files, File("/x"), File("/lib")).on)
-        linux.on = true
+        // What proot puts the app's own commands over.
+        for (name in listOf("mindstone", "git")) assertTrue(name, File(files, "linux/alpine/usr/local/bin/$name").isFile)
+
+        val mine = File(files, "linux/alpine/root/nota").apply { writeText("fica") }
+        linux.install { throw AssertionError("unpacked again") }
+        assertEquals("fica", mine.readText())
 
         linux.remove()
-        assertFalse(linux.installed || linux.on)
-        assertEquals("meu", project.readText())
-        assertEquals("the link was followed", "meu", File(files, "projects/P/main.ss").readText())
+        assertFalse(linux.installed)
+        assertEquals("the link was followed", "meu", project.readText())
     }
 
     @Test
-    fun aBaseThatIsNotTheRightOneIsRefused() {
+    fun aBaseThatIsNotWholeLeavesNothing() {
         val base = archive()
-        val wrong = assertThrows(ProjectException::class.java) {
-            linux.install(site(base + 0), Linux.Base("https://a.example/alpine.tar.gz", sha256(base)))
+        for (bad in listOf(base.copyOf(base.size / 2), "nada".toByteArray())) {
+            val wrong = assertThrows(ProjectException::class.java) { linux.install { bad.inputStream() } }
+            assertTrue(wrong.message, "não foi possível preparar o Linux" in wrong.message!!)
+            assertFalse(linux.installed)
+            assertFalse(File(files, "linux/novo").exists())
         }
-        assertTrue(wrong.message, "não é o esperado" in wrong.message!!)
-        val missing = assertThrows(ProjectException::class.java) {
-            linux.install(site(base, 404), Linux.Base("https://a.example/alpine.tar.gz", sha256(base)))
-        }
-        assertTrue(missing.message, "404" in missing.message!!)
-        assertFalse(linux.installed)
+        linux.install { base.inputStream() }
+        assertTrue(linux.installed)
+    }
+
+    @Test
+    fun theTerminalOpensInItUnlessTheSimpleOneWasChosen() {
+        assertTrue(linux.on)
+        linux.on = false
+        assertFalse(Linux(files, File("/x"), File("/lib")).on)
+        linux.on = true
+        assertTrue(linux.on)
+    }
+
+    @Test
+    fun theShellOpensInTheProjectWithTheAppsCommands() {
+        linux.install { archive().inputStream() }
+        val command = linux.shell(File(files, "projects/Meu jogo")).toList()
+        assertEquals("/lib/libproot.so", command[0])
+        assertEquals("/root/projects/Meu jogo", command[command.indexOf("-w") + 1])
+        assertEquals(listOf("/bin/sh", "-l"), command.takeLast(2))
+        assertTrue("/lib/libmindstone_command.so:/usr/local/bin/mindstone" in command)
+        assertTrue("$files/projects:/root/projects" in command)
+        assertFalse("the key and the account", command.any { "/keys" in it || "/github" in it })
+        val env = linux.environment(File(files, "projects/Meu jogo"), "x.terminal")
+        assertTrue("MINDSTONE_PROJECT=/root/projects/Meu jogo" in env)
+        assertTrue("MINDSTONE_SOCKET=x.terminal" in env)
     }
 
     @Test
@@ -111,31 +125,12 @@ class LinuxTest {
         val from = folder.newFolder()
         File(from, "etc").mkdirs()
         File(from, "etc/alpine-release").writeText("3.25.1\n")
-        File(from, "usr/bin").mkdirs()
-        File(from, "usr/bin/git").writeText("")
+        File(from, "etc/profile.d").mkdirs()
         val out = File(folder.root, "base-${System.nanoTime()}.tar.gz")
         fun run(vararg command: String) =
             assertEquals(0, ProcessBuilder(*command).directory(from).inheritIO().start().waitFor())
-        run("ln", "-s", "/bin/busybox", "usr/bin/wget")
         run("ln", "-s", File(files, "projects").path, "projetos")
         run("tar", "-czf", out.path, ".")
         return out.readBytes()
     }
-
-    private fun sha256(data: ByteArray) =
-        MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
-
-    private fun site(body: ByteArray, code: Int = 200) = HttpExchange({ url: URL ->
-        object : HttpURLConnection(url) {
-            override fun getResponseCode() = code
-            override fun getHeaderField(name: String): String? = null
-            override fun getHeaderFields() = emptyMap<String, List<String>>()
-            override fun getInputStream() = ByteArrayInputStream(body)
-            override fun getErrorStream() = ByteArrayInputStream(body)
-            override fun getOutputStream() = ByteArrayOutputStream()
-            override fun connect() = Unit
-            override fun usingProxy() = false
-            override fun disconnect() = Unit
-        }
-    })
 }

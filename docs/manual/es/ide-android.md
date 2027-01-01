@@ -106,8 +106,8 @@ consérvala bien: quien tenga las dos puede hacer actualizaciones de tus juegos.
 
 ## Terminal y consola
 
-La [consola](console.md) ejecuta StoneScript línea por línea. La terminal es el
-shell de Android, o un [Linux de verdad](#linux-en-la-terminal), abierto en la carpeta
+La [consola](console.md) ejecuta StoneScript línea por línea. La terminal es un
+[Linux de verdad](#linux-en-la-terminal), que ya viene en la app y se abre en la carpeta
 del proyecto, con estos comandos de más:
 
 | Comando | Hace |
@@ -119,45 +119,60 @@ del proyecto, con estos comandos de más:
 | `mindstone console` | va a la consola |
 | `mindstone pkg …` | instala [paquetes](pacotes.md) |
 | `mindstone build` | genera la app; con `--web`, la página |
-| `mindstone linux` | instala [Alpine Linux](#linux-en-la-terminal) y pasa la terminal a él; `off` vuelve, `remove` lo borra |
 | `mindstone storage` | pide acceso a los [archivos del móvil](#archivos-del-móvil) |
 | `git status`, `git diff`, `git log` | qué cambió, y las versiones |
 | `git commit -m "TEXTO"` | guarda una versión con todo lo que cambió |
 | `git restore ARCHIVO` | deshace los cambios de un archivo |
 | `git push`, `git pull`, `git clone ENLACE` | envía, recibe y descarga de GitHub |
-| `wget ENLACE` | descarga un archivo a la carpeta actual; `-O NOMBRE` elige el nombre |
-| `curl ENLACE` | muestra la respuesta de un sitio; `-o ARCHIVO` la guarda, y `-X`, `-H`, `-d` e `-I` funcionan como en el ordenador |
 
-Son de la app, no del shell: no funcionan con `|`, `>` ni `&&`.
-
-`wget` y `curl` solo aceptan enlaces `https://`, y guardan solo dentro del proyecto
-de la carpeta actual. El botón `^C` cancela.
+El `git` de la tabla es el de la app, con tu cuenta de GitHub. Si instalas el de Alpine,
+`git` pasa a ser ese, y el de la app sigue en `mindstone git`.
 
 ### Linux en la terminal
 
-`mindstone linux` descarga [Alpine Linux](https://alpinelinux.org) (4 MB) y pasa la
-terminal a él. A partir de entonces la terminal se abre ahí. `apk` instala los
-programas, sin root:
+La terminal es [Alpine Linux](https://alpinelinux.org), un Linux pequeño que ya viene dentro
+de la app: no necesita internet para abrirse ni root. La primera vez tarda unos segundos en
+prepararse. Hay colores, `Tab` completa los nombres, `Ctrl+C` interrumpe y los programas de
+pantalla completa funcionan. `apk` instala otros programas:
 
 ```sh
 apk search python      # busca
-apk add python3        # instala
+apk add python3 nano   # instala
 python3 mi_script.py
+nano main.ss           # un editor de pantalla completa
 apk add build-base     # compiladores de C y C++
 ```
 
-Los proyectos están en `~/projects` y los juegos generados en `~/builds`. Los comandos
-de la tabla siguen funcionando; `git`, `wget` y `curl` pasan a ser los de Alpine, si
-los tiene. `mindstone linux off` vuelve al shell de Android, y `mindstone linux remove`
-borra Alpine y todo lo instalado en él, pero no los proyectos.
+Los proyectos están en `~/projects` y los juegos generados en `~/builds`. Cada proyecto tiene
+su propia terminal, que sigue abierta cuando sales de la pantalla; `exit` abre otra.
+
+La barra tiene las teclas que faltan en el teclado del móvil. `CTRL` y `ALT` valen para la
+tecla siguiente: toca `CTRL` y escribe `c`. Con dos dedos cambias el tamaño de las letras, y
+manteniendo el dedo sobre el texto copias y pegas.
 
 - Los programas van más lentos que en Termux, porque cada acceso a un archivo pasa por
   un traductor, `proot`.
-- Todavía no hay colores ni programas de pantalla completa, como `vim` y `top`.
-- Alpine no es una protección: lo que instalas en él se ejecuta con los permisos de la
+- El Linux no es una protección: lo que instalas en él se ejecuta con los permisos de la
   app. Instala solo lo que conoces.
+- Android puede cerrar la app, con lo que esté en marcha, cuando queda en segundo plano.
 - En los proyectos y en `/sdcard`, `ln` solo funciona con `-s`: Android no acepta enlaces físicos.
 - No entra en la copia de seguridad de Android.
+- **Refazer o Linux** (rehacer el Linux), en el menú ⋮, borra todo lo instalado y empieza de
+  nuevo, sin tocar los proyectos.
+
+### Terminal simple
+
+Si el Linux no se abre en tu móvil, la app usa una terminal simple, con el shell de Android.
+También puedes elegirla en **Terminal simples, sem o Linux** (terminal simple, sin el Linux),
+en el menú ⋮. No tiene colores ni programas de pantalla completa, y los comandos de la tabla no
+funcionan con `|`, `>` ni `&&`. `^C` reinicia el shell. Tiene dos comandos más:
+
+| Comando | Hace |
+|---|---|
+| `wget ENLACE` | descarga un archivo a la carpeta actual; `-O NOMBRE` elige el nombre |
+| `curl ENLACE` | muestra la respuesta de un sitio; `-o ARCHIVO` la guarda, y `-X`, `-H`, `-d` e `-I` funcionan como en el ordenador |
+
+Los dos solo aceptan enlaces `https://`, y guardan solo dentro del proyecto de la carpeta actual.
 
 ### Archivos del móvil
 

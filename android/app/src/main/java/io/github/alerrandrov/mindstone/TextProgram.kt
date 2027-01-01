@@ -3,7 +3,7 @@ package io.github.alerrandrov.mindstone
 import android.content.Context
 import android.os.SystemClock
 import java.io.File
-import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.BlockingQueue
 
 /**
  * A script that runs without a screen, for the terminal: once, or until the
@@ -15,21 +15,20 @@ class TextProgram(
     private val script: File,
     private val args: List<String>,
     private val folder: File?,
+    private val typed: BlockingQueue<Typed>,
     private val show: (String) -> Unit,
 ) : TextScreen {
+    /** A line for the script, now or when it asks; null if no more will come. */
+    class Typed(val line: String?)
+
     @Volatile private var stopped = false
-    private val typed = LinkedBlockingQueue<String>()
+    private var ended = false
     private val waiting = StringBuilder()  // printed and not shown yet
     private var shownAt = 0L
 
     fun stop() {
         stopped = true
-        typed.add("")  // wakes up [ask]
-    }
-
-    /** A line for the script, now or when it asks. */
-    fun type(line: String) {
-        typed.add(line)
+        typed.add(Typed(null))  // wakes up [ask]
     }
 
     /** Many lines at once are shown together, or the screen would fall behind. */
@@ -41,8 +40,9 @@ class TextProgram(
     override fun ask(question: String): String? {
         waiting.append(question)
         flush()
-        if (stopped) return null
-        val line = typed.take()
+        if (stopped || ended) return null
+        val line = typed.take().line
+        if (line == null) ended = true
         return if (stopped) null else line
     }
 

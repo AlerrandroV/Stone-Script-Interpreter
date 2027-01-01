@@ -77,9 +77,62 @@ abstract class CopyGameBase : DefaultTask() {
     }
 }
 
+abstract class Fetch : DefaultTask() {
+    protected fun fetch(url: String, sha256: String, to: File) {
+        for (attempt in 1..4) {
+            try {
+                URI(url).toURL().openStream().use { input -> to.outputStream().use { input.copyTo(it) } }
+                break
+            } catch (e: IOException) {
+                if (attempt == 4) throw GradleException("não foi possível baixar $url", e)
+                Thread.sleep(attempt * 5_000L)
+            }
+        }
+        val got = MessageDigest.getInstance("SHA-256").digest(to.readBytes()).joinToString("") { "%02x".format(it) }
+        if (got != sha256) throw GradleException("$url: SHA-256 $got, esperado $sha256")
+    }
+}
+
+// The Linux of the terminal, which the app unpacks: one for each kind of processor.
+abstract class FetchLinux : Fetch() {
+    @get:Input
+    abstract val version: Property<String>
+
+    /** By Android's name of the processor, Alpine's name and the SHA-256, which is published beside each file. */
+    @get:Input
+    abstract val files: MapProperty<String, List<String>>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun fetchAll() {
+        val target = outputDir.get().asFile.resolve("linux")
+        target.deleteRecursively()
+        target.mkdirs()
+        val v = version.get()
+        for ((abi, file) in files.get()) {
+            val (arch, hash) = file
+            // Not .gz, which the Android build would unpack.
+            fetch("https://dl-cdn.alpinelinux.org/alpine/v${v.substringBeforeLast('.')}/releases/$arch/alpine-minirootfs-$v-$arch.tar.gz",
+                hash, target.resolve("$abi.tgz"))
+        }
+    }
+}
+
+val fetchLinux = tasks.register<FetchLinux>("fetchLinux") {
+    version.set("3.25.1")
+    files.set(mapOf(
+        "arm64-v8a" to listOf("aarch64", "ec3045bc27d4fdb0a6f4405f7f8a71058477832225c03f853f062e949d442964"),
+        "armeabi-v7a" to listOf("armv7", "8613f913a130001b88e2477f6c032da5c170eb7854aff9a5f3e25c6225235469"),
+        "x86_64" to listOf("x86_64", "b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53"),
+        "x86" to listOf("x86", "791a9ba30055c227a16aa05a0a21fc8c5c25c148861b0ce238c6082ca892d17e"),
+    ))
+}
+
 // Code that the app compiles in. It is downloaded once, here, instead of once
 // for each kind of processor.
-abstract class FetchSource : DefaultTask() {
+abstract class FetchSource : Fetch() {
     @get:Input
     abstract val url: Property<String>
 
@@ -90,19 +143,9 @@ abstract class FetchSource : DefaultTask() {
     abstract val outputDir: DirectoryProperty
 
     @TaskAction
-    fun fetch() {
+    fun fetchCode() {
         val archive = temporaryDir.resolve("source.tar.gz")
-        for (attempt in 1..4) {
-            try {
-                URI(url.get()).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
-                break
-            } catch (e: IOException) {
-                if (attempt == 4) throw GradleException("não foi possível baixar ${url.get()}", e)
-                Thread.sleep(attempt * 5_000L)
-            }
-        }
-        val got = MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).joinToString("") { "%02x".format(it) }
-        if (got != sha256.get()) throw GradleException("${url.get()}: SHA-256 $got, esperado ${sha256.get()}")
+        fetch(url.get(), sha256.get(), archive)
         // By tar: one of libgit2's tests has a name that Java cannot write
         // where the system's language is not in UTF-8.
         val target = outputDir.get().asFile
@@ -135,6 +178,9 @@ val proot = fetchSource("proot", "https://github.com/termux/proot/archive/refs/t
     "ed0dbddc810ec2fab480c0f31b93aeba1623b7e7965a493245477bba9cec5696")
 val talloc = fetchSource("talloc", "https://www.samba.org/ftp/talloc/talloc-2.6.0.tar.gz",
     "26e4cfaaf37ef924b453079fcc08ef5deb612caf6579b11fe29ebedd6f60d93d")
+// Its terminal: only the libraries in ../terminal, which are under another license than the rest.
+val termux = fetchSource("termux", "https://github.com/termux/termux-app/archive/refs/tags/v0.118.3.tar.gz",
+    "5511ed1b9470be051181173d7571b6b66faea56c79a5fe7e2fc613cc432dd394")
 
 android {
     namespace = "io.github.alerrandrov.mindstone"
@@ -160,7 +206,8 @@ android {
             cmake {
                 arguments += listOf("-DANDROID_STL=c++_static",
                     "-DFETCHCONTENT_SOURCE_DIR_LIBGIT2=${libgit2.get().asFile.path}",
-                    "-DPROOT_SOURCE=${proot.get().asFile.path}", "-DTALLOC_SOURCE=${talloc.get().asFile.path}")
+                    "-DPROOT_SOURCE=${proot.get().asFile.path}", "-DTALLOC_SOURCE=${talloc.get().asFile.path}",
+                    "-DTERMUX_SOURCE=${termux.get().asFile.path}")
             }
         }
     }
@@ -220,8 +267,9 @@ android {
     }
 }
 
-// The app's only library: Material 3, for the IDE screens.
+// The libraries: Material 3, for the IDE screens, and Termux's terminal.
 dependencies {
+    implementation(project(":terminal"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")  // Android has its own, which tests on a PC only have the names of
     implementation("com.google.android.material:material:1.14.0")
@@ -233,6 +281,7 @@ dependencies {
 
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchLinux, FetchLinux::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(copyExamples, CopyExamples::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(copyWebRuntime, CopyWebRuntime::outputDir)
         val name = variant.name.replaceFirstChar { it.uppercase() }
