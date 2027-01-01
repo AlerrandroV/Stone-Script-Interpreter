@@ -237,7 +237,7 @@ public:
     // The host lets the user choose where to save a file: it asks for it
     // after each step (sound.Export, file.Export).
     void set_export(bool available) { export_ = available; }
-    bool export_file(std::string name, std::string bytes) override;  // false if the host cannot
+    bool export_file(const std::string& name, const std::string& bytes) override;  // false if the host cannot
     bool take_export(std::string& name, std::string& bytes);
     std::vector<std::pair<std::string, std::string>> take_requests() { return std::exchange(requests_, {}); }
 

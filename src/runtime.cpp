@@ -350,8 +350,8 @@ void Runtime::key_event(const std::string& name, bool down) {
     else keyboard_.release(key);
 }
 
-bool Runtime::export_file(std::string name, std::string bytes) {
-    if (export_) exported_ = {std::move(name), std::move(bytes)};
+bool Runtime::export_file(const std::string& name, const std::string& bytes) {
+    if (export_) exported_ = {name, bytes};
     return export_;
 }
 

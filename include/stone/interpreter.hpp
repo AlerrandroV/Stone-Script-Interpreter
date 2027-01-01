@@ -31,7 +31,7 @@ public:
     // equip, loadout, activate, brew, play, disable, enable.
     virtual void command(Interpreter&, const std::string& name, const std::string& args, SourceLoc loc) = 0;
     // Lets the user choose where to save a file; false if there is no way.
-    virtual bool export_file(std::string, std::string) { return false; }
+    virtual bool export_file(const std::string&, const std::string&) { return false; }
 };
 
 // A parsed script file. The console appends several chunks to one module.
