@@ -45,7 +45,9 @@ precisión. Los botones aparecen con el primer toque.
 El primer nivel de [Freedoom](https://freedoom.github.io) para recorrerlo por
 dentro: el mapa de verdad, con alturas, escaleras, puertas, ascensores, texturas
 y luz. Cada letra es un cuadrado de color lleno, como en la Cripta, y los monstruos,
-objetos y armas están dibujados con letras, en `figuras.ss`. El motor está escrito entero en
+objetos y armas están dibujados con letras, en `figuras.ss`. Sobre las paredes, el
+suelo y el techo van signos al azar, en un tono distinto del fondo: braille, letras o
+ninguno. El motor está escrito entero en
 StoneScript. Encuentra la llave azul y la salida, con cuatro tipos de monstruo,
 cuatro armas, objetos y barriles que explotan. Pide 120 columnas y 36 filas:
 
@@ -61,6 +63,7 @@ mindstone --window examples/freedoom/main.ss
 | Correr | Shift | | L1 |
 | Disparar | F o Ctrl | mantén ATIRAR (disparar) y arrastra para apuntar | R2 |
 | Cambiar de arma | 1 a 4, o Tab | ARMA | Y |
+| Cambiar el fondo | V | FUNDO (fondo) | X |
 
 El mapa y el color de las paredes vienen del archivo de Freedoom, mediante el conversor
 `tools/freedoom.py`, y siguen su licencia, que está en la carpeta del juego.

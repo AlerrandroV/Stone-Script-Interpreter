@@ -1,15 +1,17 @@
 // Freedoom: a primeira fase, em quadrados de cor cheia. Ache a chave azul e a saída.
 //
 // Teclado: WASD ou setas andam, Q e E ou as setas giram, Shift corre, Espaço abre,
-//          F ou Ctrl atira, 1 a 4 escolhem a arma, Tab troca
-// Controle: alavancas andam e giram, L1 corre, A abre, R2 atira, Y troca a arma
+//          F ou Ctrl atira, 1 a 4 escolhem a arma, Tab troca,
+//          V muda o fundo: braille, letras ou cor lisa
+// Controle: alavancas andam e giram, L1 corre, A abre, R2 atira, Y troca a arma, X o fundo
 // Toque: a esquerda da tela anda, a direita gira; segure ATIRAR e arraste para mirar
 //
 // O motor e as figuras são próprios. O mapa e a cor das paredes são do Freedoom:
 // veja LICENCA.txt. A tela é desenhada da frente para trás, pela árvore BSP do
 // mapa: cada coluna guarda o que ainda está livre entre o alto e o baixo. Como na
 // Cripta, cada letra é um quadrado de uma cor só, e a parede escurece com a
-// distância e leva as juntas dos blocos.
+// distância e leva as juntas dos blocos. Por cima dos fundos, um braille ou uma
+// letra ao acaso.
 config.title = "Freedoom"
 config.width = 120
 config.height = 36
@@ -41,6 +43,15 @@ var CEU = []             // de cada linha
 // De cada parede: a largura e a altura dos blocos, e o quanto cada fileira anda.
 var BLOCO = []
 var tela = []            // a cor de cada letra da vista
+// As letras dos fundos: presas ao mapa, para andarem com ele, e de um tom só um
+// pouco diferente do fundo. "#" deixa a casa vazia.
+var ESTILOS = ["", "⠁⠂⠃⠄⠅⠆⠇⠈⠉⠊⠋⠌⠍⠎⠏⠐⠑⠒⠓⠔⠕⠖⠗⠘⠙⠚⠛⠜⠝⠞⠟⠠⠡⠢⠣⠤⠥⠦⠧⠨⠩⠪⠫⠬⠭⠮⠯⠰⠱⠲⠳⠴⠵⠶⠷⠸⠹⠺⠻⠼⠽⠾⠿⡀⡁⡂⡃⡄⡅⡆⡇⡈⡉⡊⡋⡌⡍⡎⡏⡐⡑⡒⡓⡔⡕⡖⡗⡘⡙⡚⡛⡜⡝⡞⡟⡠⡡⡢⡣⡤⡥⡦⡧⡨⡩⡪⡫⡬⡭⡮⡯⡰⡱⡲⡳⡴⡵⡶⡷⡸⡹⡺⡻⡼⡽⡾⡿⢀⢁⢂⢃⢄⢅⢆⢇⢈⢉⢊⢋⢌⢍⢎⢏⢐⢑⢒⢓⢔⢕⢖⢗⢘⢙⢚⢛⢜⢝⢞⢟⢠⢡⢢⢣⢤⢥⢦⢧⢨⢩⢪⢫⢬⢭⢮⢯⢰⢱⢲⢳⢴⢵⢶⢷⢸⢹⢺⢻⢼⢽⢾⢿⣀⣁⣂⣃⣄⣅⣆⣇⣈⣉⣊⣋⣌⣍⣎⣏⣐⣑⣒⣓⣔⣕⣖⣗⣘⣙⣚⣛⣜⣝⣞⣟⣠⣡⣢⣣⣤⣥⣦⣧⣨⣩⣪⣫⣬⣭⣮⣯⣰⣱⣲⣳⣴⣵⣶⣷⣸⣹⣺⣻⣼⣽⣾⣿", "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-*/=<>?!&%$@[]{}()~^:;"]
+var NOMES = ["cor lisa", "braille", "letras"]
+var estilo = 1
+var SORTE = []           // de cada estilo, 4096 letras sorteadas
+var LETRA = []           // de cada cor de fundo, a da letra
+var GRAO = []            // de cada distância, o lado da casa de uma letra no mapa
+var sinal = []           // de cada letra da vista: a posição em SORTE, ou -1
 var alto = []            // de cada coluna: a primeira linha livre
 var baixo = []           // e a primeira que já não é
 var abertas = 0
@@ -177,6 +188,7 @@ func Init()
   InitCores()
   for i = 1 .. W * H
     tela.Add(0)
+    sinal.Add(-1)
   for i = 1 .. W
     alto.Add(0)
     baixo.Add(0)
@@ -273,7 +285,28 @@ func Tinta(c, k)
 
 func InitCores()
   for i = 0 .. 32767
-    TINTA.Add(color.FromRGB(i / 1024 * 33 / 4, i / 32 % 32 * 33 / 4, i % 32 * 33 / 4))
+    var v = i / 1024 * 33 / 4
+    var d = i / 32 % 32 * 33 / 4
+    var a = i % 32 * 33 / 4
+    TINTA.Add(color.FromRGB(v, d, a))
+    ?v + d + a > 540
+      LETRA.Add(color.FromRGB(v * 3 / 4, d * 3 / 4, a * 3 / 4))
+    :
+      LETRA.Add(color.FromRGB(v * 3 / 2 + 18, d * 3 / 2 + 18, a * 3 / 2 + 18))
+  for e : ESTILOS
+    var l = []
+    ?string.Size(e) > 0
+      for i = 0 .. 4095
+        ?rng < 6000
+          l.Add(string.Sub(e, rng * string.Size(e) / 10000, 1))
+        :
+          l.Add("#")
+    SORTE.Add(l)
+  var g = 1
+  for i = 0 .. 4095
+    ?i > g * 60
+      g = g * 2
+    GRAO.Add(g)
   // Cinza com cinza se confunde: o metal puxa para o azul, e o concreto, para o bege.
   var paredes = []
   for p : ARTE.PAREDES
@@ -396,6 +429,19 @@ func InitMoveis()
 
 // ---------------------------------------------------------------- desenho
 
+// Põe as letras de uma tira de parede, menos nas juntas.
+func Salpica(x, y0, y1, u, v, passo, junta)
+  var g = GRAO[math.Min(4095, math.FloorToInt(passo * FV))]
+  var c = math.FloorToInt(u / g) * 73
+  var o = y0 * W + x
+  for y = y0 .. y1 - 1
+    ?tela[o] = junta
+      sinal[o] = -1
+    :
+      sinal[o] = (c + math.FloorToInt(v / g / 2) * 151) % 4096
+    v = v + passo
+    o = o + W
+
 // Uma tira de parede na coluna x, de y0 até antes de y1. (u, v) é o lugar na
 // parede, em unidades do mapa, no meio da linha y0; `passo` é o que v anda por linha.
 func Tira(x, y0, y1, i, u, v, passo, luz)
@@ -420,6 +466,8 @@ func Tira(x, y0, y1, i, u, v, passo, luz)
           tela[o] = TOM[15][7]
         v = v + passo
         o = o + W
+      v = v - (y1 - y0) * passo
+    Salpica(x, y0, y1, u, v, passo, TOM[15][7])
     return
   // A junta tem 4 unidades, e nunca menos de uma letra.
   var j = JUNTA[luz][i]
@@ -450,22 +498,33 @@ func Tira(x, y0, y1, i, u, v, passo, luz)
     n = m
     v = v + passo
     o = o + W
+  Salpica(x, y0, y1, u, v - (y1 - y0) * passo, passo, j)
 
 func Vazio(x, y0, y1)
   ?y0 < y1
     for y = y0 .. y1 - 1
       tela[y * W + x] = 0
+      sinal[y * W + x] = -1
 
 // O chão ou o teto, na altura h a partir dos olhos: mais escuro longe.
 func Plano(x, y0, y1, i, h, luz)
   ?y0 < y1
+    var s = (x + 0.5 - W / 2) / FOCO
+    var dx = co + se * s
+    var dy = se - co * s
     for y = y0 .. y1 - 1
-      tela[y * W + x] = PLANO[math.Clamp(luz - math.FloorToInt(math.Abs(h * FV / (y + 0.5 - MEIO)) * 0.012), 0, 15)][i]
+      var z = math.Abs(h * FV / (y + 0.5 - MEIO))
+      var g = GRAO[math.Min(4095, math.FloorToInt(z))]
+      var o = y * W + x
+      tela[o] = PLANO[math.Clamp(luz - math.FloorToInt(z * 0.012), 0, 15)][i]
+      sinal[o] = (math.FloorToInt((px + z * dx) / g) * 73 + math.FloorToInt((py + z * dy) / g) * 151) % 4096
 
 func Ceu(x, y0, y1)
   ?y0 < y1
+    var c = (x - math.RoundToInt(ang * FOCO)) * 73
     for y = y0 .. y1 - 1
       tela[y * W + x] = CEU[y]
+      sinal[y * W + x] = (c + y * 151) % 4096
 
 func Seg(i)
   var ax = X1[i] - px
@@ -752,6 +811,7 @@ func Pinta(fundo, lado, z, f, luz, branca)
           ?branca
             k = 3
           tela[y * W + x] = s[k]
+          sinal[y * W + x] = -1
 
 // Um desenho já no tamanho da tela, com o pé na linha `y`: a arma e o clarão.
 func Cola(f, x, y)
@@ -764,6 +824,7 @@ func Cola(f, x, y)
       for i = 0 .. w - 1
         ?p[j * w + i] > 0
           tela[(y + j) * W + x + i] = TOM[15][p[j * w + i]]
+          sinal[(y + j) * W + x + i] = -1
 
 func Mao()
   var dx = W / 2
@@ -786,17 +847,30 @@ func Mao()
 
 // As letras vizinhas de mesma cor são pintadas de uma vez.
 func Mostra()
+  var letras = SORTE[estilo]
   var i = 0
   for y = 0 .. H - 1
     var x0 = 0
     var cor = tela[i]
+    var t = ""
     for x = 0 .. W - 1
       ?tela[i] ! cor
-        draw.Bg(x0, y, TINTA[cor], x - x0, 1)
+        Faixa(x0, y, x - x0, cor, t)
         x0 = x
         cor = tela[i]
+        t = ""
+      ?estilo > 0
+        ?sinal[i] < 0
+          t = t + "#"
+        :
+          t = t + letras[sinal[i]]
       i++
-    draw.Bg(x0, y, TINTA[cor], W - x0, 1)
+    Faixa(x0, y, W - x0, cor, t)
+
+func Faixa(x, y, w, cor, t)
+  draw.Bg(x, y, TINTA[cor], w, 1)
+  ?estilo > 0
+    >`@x@,@y@,@LETRA[cor]@,@t@
 
 // ---------------------------------------------------------------- mundo
 
@@ -1479,6 +1553,8 @@ func TocaEm(som, volume, x, y)
 var B_ATIRA = [W - 18, H - 9, 18, 9, "ATIRAR"]
 var B_ABRE = [W - 18, H - 15, 18, 5, "ABRIR"]
 var B_ARMA = [W - 18, H - 21, 18, 5, "ARMA"]
+var B_FUNDO = [W - 18, H - 27, 18, 5, "FUNDO"]
+var mudou = false        // o botão do fundo já estava apertado?
 
 func NoBotao(b, x, y)
   return x >= b[0] & y >= b[1] & x < b[0] + b[2] & y < b[1] + b[3]
@@ -1490,10 +1566,11 @@ func Botao(b)
   for y = b[1] + 1 .. b[1] + b[3] - 2
     >`@b[0]@,@y@,#ffe0a0,│
     >`@b[0] + b[2] - 1@,@y@,#ffe0a0,│
-  var n = string.Size(b[4]) + 2
+  var rotulo = " " + b[4] + " "
+  var n = string.Size(rotulo)
   var x = b[0] + (b[2] - n) / 2
   draw.Bg(x, b[1] + b[3] / 2, #202020, n, 1)
-  >`@x@,@b[1] + b[3] / 2@,#ffe0a0, @b[4]@ 
+  >`@x@,@b[1] + b[3] / 2@,#ffe0a0,@rotulo@
 
 func Le()
   fwd = 0.0
@@ -1521,6 +1598,7 @@ func Le()
   abre = keyboard.Down("space") | keyboard.Down("enter") | gamepad.Down("a")
   atira = keyboard.Down("f") | keyboard.Down("ctrl") | gamepad.Down("r2")
   var pede = 0
+  var fundo = keyboard.Down("v") | gamepad.Down("x")
   ?keyboard.Down("tab") | gamepad.Down("y")
     pede = -1
   for i = 1 .. 4
@@ -1538,6 +1616,8 @@ func Le()
         abre = true
       :?NoBotao(B_ARMA, sx, sy)
         pede = -1
+      :?NoBotao(B_FUNDO, sx, sy)
+        fundo = true
       :?sx < W / 2
         lado = lado + math.Clamp((touch.X(i) - sx) / 8.0, -1, 1)
         fwd = fwd - math.Clamp((touch.Y(i) - sy) / 4.0, -1, 1)
@@ -1556,6 +1636,10 @@ func Le()
   ?!trocou
     troca = pede
   trocou = pede ! 0
+  ?fundo & !mudou
+    estilo = (estilo + 1) % 3
+    Avisa("Fundo: " + NOMES[estilo])
+  mudou = fundo
 
 // ---------------------------------------------------------------- painel
 
@@ -1569,6 +1653,7 @@ func Painel()
     Botao(B_ATIRA)
     Botao(B_ABRE)
     Botao(B_ARMA)
+    Botao(B_FUNDO)
   // A mira.
   ?modo = 0
     >`60,17,#ffffff,+

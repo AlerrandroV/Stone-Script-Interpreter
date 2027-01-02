@@ -731,6 +731,12 @@ void test_freedoom_with_fingers() {
     g.up(0, 100, 30);
     g.press("ARMA");
     CHECK_EQ(g.num("arma"), 1.0);
+
+    // Each background: braille, letters, and plain colour.
+    for (const double next : {2.0, 0.0, 1.0}) {
+        g.press("FUNDO");
+        CHECK_EQ(g.num("estilo"), next);
+    }
     stand(g, 832, 472, M_PI / 2);
     g.press("ABRIR");
     g.step(40);

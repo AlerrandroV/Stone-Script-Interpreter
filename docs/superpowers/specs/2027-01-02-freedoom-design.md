@@ -110,3 +110,12 @@ pedido, o desenho agora é o da Cripta, e substitui o das seções anteriores:
 - Um quadro caiu de 8 a 12 ms para uns 4 ms, e o jogo, de 990 KB para 300 KB.
 
 Os monstros só têm a vista de frente, como na Cripta.
+
+### Sinais no fundo
+
+A pedido, as paredes, o chão, o teto e o céu levam um sinal ao acaso em seis de cada
+dez letras, num tom mais claro que o fundo (ou mais escuro, num fundo claro). São
+dois conjuntos para comparar, braille e letras, mais a cor lisa: V, FUNDO ou X alterna.
+
+- O sinal é sorteado pelo lugar no mapa, e não na tela: ele anda com a parede.
+- As juntas, as figuras e a arma ficam lisas, e por isso se destacam.
