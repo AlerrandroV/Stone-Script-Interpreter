@@ -1,10 +1,9 @@
-O motor deste jogo (main.ss) é do projeto MindStone.
+O motor (main.ss) e as figuras (figuras.ss) são do projeto MindStone.
 
-O mapa (mapa.ss), as texturas e as figuras (arte.ss) são do Freedoom 0.13.0,
-convertidos por tools/freedoom.py: as imagens foram reduzidas e simplificadas, e
-as cores, que são as das imagens do Freedoom, ficaram mais vivas e juntas em 256.
-Os arquivos da paleta e do mapa de cores dele, que têm outra licença, não fazem
-parte do jogo. Os autores estão em CREDITOS.txt, e o projeto, em
+O mapa (mapa.ss) e a cor principal das paredes e dos pisos (arte.ss) são do
+Freedoom 0.13.0, convertidos por tools/freedoom.py. As cores são as das imagens do
+Freedoom, mais vivas. Os arquivos da paleta e do mapa de cores dele, que têm outra
+licença, não fazem parte do jogo. Os autores estão em CREDITOS.txt, e o projeto, em
 https://freedoom.github.io
 
 O Freedoom é distribuído sob a licença abaixo.

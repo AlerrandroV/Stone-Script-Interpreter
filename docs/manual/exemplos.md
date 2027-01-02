@@ -43,9 +43,10 @@ ela gira pela metade, com mais precisão. Os botões aparecem no primeiro toque.
 
 A primeira fase do [Freedoom](https://freedoom.github.io) para andar por dentro: o
 mapa de verdade, com alturas, escadas, portas, elevadores, texturas e luz. Cada
-letra junta 2×4 pontos [braille](imagens.md) em duas cores, a dos pontos e a do fundo. O motor é todo em StoneScript.
+letra é um quadrado de cor cheia, como na Cripta, e os monstros, itens e armas são
+desenhados em letras, em `figuras.ss`. O motor é todo em StoneScript.
 Ache a chave azul e a saída, com quatro tipos de monstro, quatro armas, itens e
-barris que explodem. Pede 120 colunas e 35 linhas:
+barris que explodem. Pede 120 colunas e 36 linhas:
 
 ```sh
 mindstone --window examples/freedoom/main.ss
@@ -60,7 +61,7 @@ mindstone --window examples/freedoom/main.ss
 | Atirar | F ou Ctrl | segure ATIRAR e arraste para mirar | R2 |
 | Trocar de arma | 1 a 4, ou Tab | ARMA | Y |
 
-O mapa, as texturas e as figuras vêm do arquivo do Freedoom, pelo conversor
+O mapa e a cor das paredes vêm do arquivo do Freedoom, pelo conversor
 `tools/freedoom.py`, e seguem a licença dele, que está na pasta do jogo.
 
 [Código do Freedoom](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/freedoom/main.ss)

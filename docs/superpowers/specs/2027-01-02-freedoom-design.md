@@ -95,3 +95,18 @@ passar pelas portas azuis. Um quadro leva de 8 a 12 ms num computador.
 
 De fora: segredos contados, luzes que piscam, música, escolha de dificuldade e
 bola de fogo que fere outros monstros. Falta a terceira entrega: outras fases.
+
+## Gráficos desenhados, como na Cripta
+
+Mesmo simplificadas, as imagens convertidas em braille continuaram confusas. A
+pedido, o desenho agora é o da Cripta, e substitui o das seções anteriores:
+
+- Cada letra é um quadrado de uma cor só, pintado com `draw.Bg`: 120x34, sem braille.
+- Uma parede tem a cor principal da textura do Freedoom e um tipo (`bloco`,
+  `tijolo`, `metal`, `porta`, `caixa`, `luz`, `botao` ou `liso`), que diz as juntas.
+  Ela escurece com a distância, e o chão e o teto são um degradê.
+- Monstros, itens, cenário e armas são desenhados à mão, em letras, em
+  `figuras.ss`. Nenhuma imagem do Freedoom é usada. Quem é ferido pisca em branco.
+- Um quadro caiu de 8 a 12 ms para uns 4 ms, e o jogo, de 990 KB para 300 KB.
+
+Os monstros só têm a vista de frente, como na Cripta.

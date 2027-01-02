@@ -89,9 +89,6 @@ def compose(wad, texture):
     return columns
 
 
-LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-"
-
-
 def vivid(r, g, b):
     """Lighter and stronger: the game has few dots, and two colours in each letter."""
     grey = (r * 30 + g * 59 + b * 11) / 100
@@ -102,202 +99,26 @@ def vivid(r, g, b):
     return tuple(out)
 
 
-def shrink(columns, colours, w, h):
-    """The colour of each point of a w x h version, row by row."""
-    sw, sh = len(columns), len(columns[0])
-    out = []
-    for y in range(h):
-        for x in range(w):
-            spot = [columns[i][j] for i in range(x * sw // w, max((x + 1) * sw // w, x * sw // w + 1))
-                    for j in range(y * sh // h, max((y + 1) * sh // h, y * sh // h + 1))]
-            spot = [colours[v] for v in spot if v is not None] or [(0, 0, 0)]
-            out.append(tuple(int(sum(c[i] for c in spot) / len(spot)) & 0xF8 for i in range(3)))
-    return out
+def main_colour(columns, colours):
+    """What most of a picture is: the mean of what is close to its middle tone."""
+    def light(c):
+        return c[0] * 30 + c[1] * 59 + c[2] * 11
+
+    points = sorted((colours[v] for column in columns for v in column if v is not None), key=light) or [(0, 0, 0)]
+    base = points[len(points) // 2]
+    near = [c for c in points if max(abs(x - y) for x, y in zip(c, base)) < 50]
+    return "#%02x%02x%02x" % tuple(round(sum(c[i] for c in near) / len(near)) for i in range(3))
 
 
-def common(count, size):
-    """The colours that stand for all: the widest group is cut in two at its middle, until there are enough."""
-    def width(group):
-        return max((max(c[i] for c in group) - min(c[i] for c in group), i) for i in range(3))
-
-    groups = [sorted(count)]
-    while len(groups) < size:
-        widest = max(groups, key=lambda g: width(g)[0] * sum(count[c] for c in g) ** 0.3)
-        reach, axis = width(widest)
-        if not reach:
-            break
-        widest.sort(key=lambda c: (c[axis], c))
-        half, seen, at = sum(count[c] for c in widest) / 2, 0, 0
-        while at < len(widest) - 1 and seen < half:
-            seen += count[widest[at]]
-            at += 1
-        groups.remove(widest)
-        groups += [widest[:at], widest[at:]]
-    return [tuple(round(sum(c[i] * count[c] for c in g) / sum(count[c] for c in g)) for i in range(3)) for g in groups]
+# How the game draws a wall, by the start of the texture's name; the others are slabs of concrete.
+KINDS = (("BIGDOOR DOOR1 DOOR3 EXITDOOR AQDOOR", "porta"), ("SW1 SW2", "botao"),
+         ("LITE AQLITE COMPLIT EXITSIGN DOORBLU", "luz"), ("CRAT", "caixa"),
+         ("MC AQTILE BROWN1 STONE BRICK", "tijolo"), ("METAL AQMETL AQSUPP SHAWN COMP AQCOMP AQPANL DOORSTOP DOORTRAK PLAT", "metal"),
+         ("ASHWALL SP_ROCK ZIMMER CEILVINE A-MUD NUKE SFALL WFALL SKY STEP", "liso"))
 
 
-def nearest(colours, c):
-    return min(range(len(colours)), key=lambda i: sum((a - b) ** 2 for a, b in zip(colours[i], c)))
-
-
-def around(points, w, h, pick):
-    """Each point becomes what `pick` takes from it and the eight around it; a picture goes on at its other side."""
-    out = []
-    for y in range(h):
-        up, here, down = (y - 1) % h * w, y * w, (y + 1) % h * w
-        for x in range(w):
-            a, b = (x - 1) % w, (x + 1) % w
-            out.append(pick([points[here + x], points[up + a], points[up + x], points[up + b], points[here + a],
-                             points[here + b], points[down + a], points[down + x], points[down + b]]))
-    return out
-
-
-def middle(spot):
-    return sorted(spot, key=lambda c: c[0] * 30 + c[1] * 59 + c[2] * 11)[4]
-
-
-def most(spot):
-    return max(spot, key=spot.count)
-
-
-def away(a, b):
-    return math.sqrt(sum((x - y) ** 2 * k for x, y, k in zip(a, b, (0.3, 0.59, 0.11))) * 1.5)
-
-
-def specks(points, w, h, size, base):
-    """Marks with fewer points than `size` go."""
-    seen = [False] * len(points)
-    for start, mark in enumerate(points):
-        if seen[start] or mark == base:
-            continue
-        seen[start] = True
-        group = [start]
-        for at in group:
-            x, y = at % w, at // w
-            for n in (y * w + (x + 1) % w, y * w + (x - 1) % w, (y + 1) % h * w + x, (y - 1) % h * w + x):
-                if not seen[n] and points[n] == mark:
-                    seen[n] = True
-                    group.append(n)
-        if len(group) < size:
-            for at in group:
-                points[at] = base
-
-
-def simple(points, w, h):
-    """One colour, and the big marks that differ a lot from it: grain would be noise in so few dots."""
-    for _ in range(2):
-        points = around(points, w, h, middle)
-    base = sorted(points, key=lambda c: c[0] * 30 + c[1] * 59 + c[2] * 11)[len(points) // 2]
-    near = [c for c in points if away(c, base) < 40]
-    base = tuple(sum(c[i] for c in near) // len(near) for i in range(3))
-    far = [away(c, base) for c in points]
-    limit = max(34, sum(far) / len(far) * 1.1)
-    count = {}
-    for c, d in zip(points, far):
-        if d > limit:
-            count[c] = count.get(c, 0) + 1
-    flat = [base] + (common(count, 3) if count else [])
-    place = {c: 1 + nearest(flat[1:], c) for c in count}
-    points = [place[c] if d > limit else 0 for c, d in zip(points, far)]
-    for _ in range(2):
-        points = around(points, w, h, most)
-    specks(points, w, h, w * h // 150, 0)
-    return [flat[n] for n in points]
-
-
-def smaller(points, w, h):
-    """Half the size, without new colours."""
-    return [most([points[y * w + x], points[y * w + min(x + 1, w - 1)], points[min(y + 1, h - 1) * w + x],
-                  points[min(y + 1, h - 1) * w + min(x + 1, w - 1)]])
-            for y in range(0, max(h // 2 * 2, 1), 2) for x in range(0, max(w // 2 * 2, 1), 2)]
-
-
-def sizes(points, w, h):
-    levels = [(w, h, points)]
-    for _ in range(2):
-        w, h, points = levels[-1]
-        levels.append((max(w // 2, 1), max(h // 2, 1), smaller(points, w, h)))
-    return levels
-
-
-def tiles(points, w, h):
-    """A floor: its colour in big squares of two tones, which show distance and movement. Plain from afar."""
-    mean = [sum(c[i] for c in points) / len(points) for i in range(3)]
-    light, dark, plain = (tuple(min(255, round(v * k)) for v in mean) for k in (1.08, 0.9, 0.99))
-    levels = []
-    for n in range(2):
-        a, b = w >> n, h >> n
-        levels.append((a, b, [light if (x * 2 // a + y * 2 // b) % 2 else dark for y in range(b) for x in range(a)]))
-    return levels + [(w >> 2, h >> 2, [plain] * ((w >> 2) * (h >> 2)))]
-
-
-# What stands on the map, by half; and what is held, in the size of the screen, which has 3/4 of Doom's 320 columns.
-BODIES = ("POSS:A135 B135 C135 D135 E1 F1 G1 H0 I0 J0 K0 L0", "SPOS:A135 B135 C135 D135 E1 F1 G1 H0 I0 J0 K0 L0",
-          "TROO:A135 B135 C135 D135 E1 F1 G1 H1 I0 J0 K0 L0 M0",
-          "SARG:A135 B135 C135 D135 E1 F1 G1 H1 I0 J0 K0 L0 M0 N0", "BAL1:A0 B0 C0 D0 E0", "BAR1:A0", "BEXP:A0 B0 C0 D0 E0",
-          "PUFF:A0 B0 C0", "BLUD:A0 B0 C0", "CLIP:A0", "AMMO:A0", "SHEL:A0", "SBOX:A0", "STIM:A0", "MEDI:A0", "BON1:A0",
-          "BON2:A0", "ARM1:A0", "BKEY:A0", "SHOT:A0", "CSAW:A0", "PSTR:A0", "PLAY:N0 W0", "POL5:A0", "POL6:A0",
-          "TRE1:A0", "TRE2:A0", "SMIT:A0", "ELEC:A0", "GOR4:A0", "COLU:A0")
-HELD = ("PUNG:A0 B0 C0 D0", "SAWG:A0 C0 D0", "PISG:A0 B0 C0", "PISF:A0", "SHTG:A0 B0 C0 D0", "SHTF:A0 B0")
-
-
-def every(lists):
-    for entry in lists:
-        prefix, frames = entry.split(":")
-        for frame in frames.split():
-            for side in frame[1:]:
-                yield prefix + frame[0] + side
-
-
-def figure(wad, name, colours, scale):
-    """(name, width, height, left, top, points) of a figure in a few flat colours; None where there is nothing."""
-    turned = [n for n, _, _ in wad.lumps if n[:6] == name or len(n) == 8 and n[:4] + n[6:] == name]
-    if not turned:
-        return None
-    raw = wad.get(turned[0])
-    columns = picture(raw)
-    sw, sh = len(columns), len(columns[0])
-    left, top = struct.unpack_from("<2h", raw, 4)
-    w, h = max(round(sw * scale), 1), max(round(sh * scale), 1)
-    points, count = [], {}
-    for y in range(h):
-        for x in range(w):
-            spot = [columns[i][j] for i in range(x * sw // w, max((x + 1) * sw // w, x * sw // w + 1))
-                    for j in range(y * sh // h, max((y + 1) * sh // h, y * sh // h + 1))]
-            full = [colours[v] for v in spot if v is not None]
-            c = None
-            if len(full) * 2 >= len(spot):
-                c = tuple(int(sum(f[i] for f in full) / len(full)) & 0xF8 if scale < 1 else full[0][i] for i in range(3))
-                count[c] = count.get(c, 0) + 1
-            points.append(c)
-    flat = common(count, 8)
-    place = {c: flat[nearest(flat, c)] for c in count}
-    return name, w, h, round(left * scale), round(top * scale), [c and place[c] for c in points]
-
-
-def drawn(found, palette, near):
-    """["NAME", w, h, left, top, its colours, rows...]; a dot is a hole."""
-    name, w, h, left, top, points = found
-    kept = sorted({near[c] for c in points if c})
-    letters = "".join(LETTERS[kept.index(near[c])] if c else "." for c in points)
-    return '["%s", %d, %d, %d, %d, [%s], %s]' % (name, w, h, left, top, ", ".join(map(str, kept)), rows(letters, w))
-
-
-def image(levels, palette, near):
-    """[w, h, its colours, rows...], in three sizes: whole, half and a quarter."""
-    count = {}
-    for _, _, points in levels:
-        for c in points:
-            count[near[c]] = count.get(near[c], 0) + 1
-    kept = sorted(count, key=lambda n: (-count[n], n))[:len(LETTERS)]
-    letter = {n: LETTERS[nearest([palette[k] for k in kept], palette[n])] for n in count}
-    lines = ", ".join(rows("".join(letter[near[c]] for c in points), w) for w, _, points in levels)
-    return "[%d, %d, [%s], %s]" % (levels[0][0], levels[0][1], ", ".join(map(str, kept)), lines)
-
-
-def rows(values, w):
-    """In short texts: StoneScript counts letters from the start of a text."""
-    return ", ".join('"%s"' % values[i:i + w] for i in range(0, len(values), w))
+def kind(name):
+    return next((k for starts, k in KINDS if name.startswith(tuple(starts.split()))), "bloco")
 
 
 def numbers(name, rows):
@@ -325,31 +146,10 @@ def export(wad, level):
     game += numbers("NOS", wad.table(level, "NODES"))
     game += numbers("COISAS", wad.table(level, "THINGS"))
 
-    pictures = []
-    for name in walls:
-        w, h = (max(size // 2, 1) for size in known[name][:2])
-        pictures.append(sizes(simple(shrink(compose(wad, known[name]), colours, w, h), w, h), w, h))
-    for name in flats:
-        raw = wad.get(name)
-        columns = [[raw[y * 64 + x] for y in range(64)] for x in range(64)]
-        pictures.append(tiles(shrink(columns, colours, 32, 32), 32, 32))
-    lighter = [tuple(44 + c * 0.83 for c in colour) for colour in colours]  # a body shows in the dark
-    figures = [figure(wad, name, colours, scale) for lists, colours, scale in ((BODIES, lighter, 0.5), (HELD, colours, 0.75)) for name in every(lists)]
-    figures = [f for f in figures if f]
-    count = {}
-    for points in [points for levels in pictures for _, _, points in levels] + [f[5] for f in figures]:
-        for c in points:
-            if c:
-                count[c] = count.get(c, 0) + 1
-    palette = common(count, 256)
-    near = {c: nearest(palette, c) for c in count}
-
-    art = "// Texturas e figuras do Freedoom. As cores são as das imagens dele. Ver LICENCA.txt.\n"
-    art += "var CORES = [%s]\n" % ", ".join('"#%02x%02x%02x"' % c for c in palette)
-    art += "var PAREDES = []\nvar PISOS = []\n"
-    for i, levels in enumerate(pictures):
-        art += "%s.Add(%s)\n" % ("PAREDES" if i < len(walls) else "PISOS", image(levels, palette, near))
-    art += "var FIGURAS = []\n" + "".join("FIGURAS.Add(%s)\n" % drawn(f, palette, near) for f in figures)
+    art = "// As paredes e os pisos: a cor principal de cada textura do Freedoom, e como o jogo a desenha.\n"
+    art += "// Ver LICENCA.txt.\nvar PAREDES = [%s]\n" % ", ".join(
+        '["%s", "%s", %d, %d]' % (main_colour(compose(wad, known[name]), colours), kind(name), *known[name][:2]) for name in walls)
+    art += "var PISOS = [%s]\n" % ", ".join('"%s"' % main_colour([wad.get(name)], colours) for name in flats)
     return game, art
 
 

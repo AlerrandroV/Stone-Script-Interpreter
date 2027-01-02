@@ -44,10 +44,10 @@ first touch.
 
 The first level of [Freedoom](https://freedoom.github.io), to walk through: the
 real map, with heights, stairs, doors, lifts, textures and light. Each
-letter joins 2×4 [braille](imagens.md) dots in two colours, one for the dots and one
-for the background. The engine is all StoneScript.
+letter is a square of solid colour, as in Cripta, and the monsters, items and weapons
+are drawn with letters, in `figuras.ss`. The engine is all StoneScript.
 Find the blue key and the exit, with four kinds of monster, four weapons, items
-and barrels that explode. It asks for 120 columns and 35 rows:
+and barrels that explode. It asks for 120 columns and 36 rows:
 
 ```sh
 mindstone --window examples/freedoom/main.ss
@@ -62,7 +62,7 @@ mindstone --window examples/freedoom/main.ss
 | Fire | F or Ctrl | hold ATIRAR (fire) and drag to aim | R2 |
 | Change weapon | 1 to 4, or Tab | ARMA (weapon) | Y |
 
-The map, the textures and the figures come from Freedoom's file, through the converter
+The map and the colour of the walls come from Freedoom's file, through the converter
 `tools/freedoom.py`, and follow its licence, which is in the game's folder.
 
 [Code of Freedoom](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/freedoom/main.ss)

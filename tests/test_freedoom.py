@@ -69,45 +69,17 @@ class Convert(unittest.TestCase):
         self.assertIn("32768, 32769]\n", self.map)  # the leaves keep their high bit
 
     def test_art(self):
-        lines = self.art.splitlines()
-        colours = re.findall(r"#[0-9a-f]{6}", next(line for line in lines if line.startswith("var CORES")))
-        lines = [line for line in lines if "Add" in line]
-        self.assertEqual(len(lines), 3)
-        # Half of its size, then half of that twice: two rows, one and one.
-        size, kept, points = re.fullmatch(r"PAREDES\.Add\(\[(2, 2), \[([\d, ]+)\], (.*)\]\)", lines[1]).groups()
-        self.assertEqual([len(t) for t in re.findall(r'"([^"]*)"', points)], [2, 2, 1, 1])
-        kept = [colours[int(n)] for n in kept.split(", ")]
-        top, bottom = (kept[freedoom.LETTERS.index(t[0])] for t in re.findall(r'"([^"]*)"', points)[:2])
-        self.assertLess(int(top[1:3], 16), int(bottom[1:3], 16))  # from dark to light
-        self.assertGreater(int(bottom[1:3], 16), int(bottom[5:7], 16))  # and brown stays brown
-        self.assertEqual(len(re.findall(r'"([^"]*)"', lines[2])), 32 + 16 + 8)
+        walls = re.search(r"var PAREDES = (.*)", self.art).group(1)
+        self.assertRegex(walls, r'^\[\["#[0-9a-f]{6}", "liso", 4, 4\], \["#[0-9a-f]{6}", "bloco", 4, 4\]\]$')
+        self.assertRegex(self.art, r'var PISOS = \["#[0-9a-f]{6}"\]')
 
-    def test_simple_walls(self):
-        grey, light, red = (80, 80, 80), (96, 96, 96), (200, 0, 0)
-        points = [light if (x + y) % 3 == 0 else grey for y in range(16) for x in range(16)]
-        points[5 * 16 + 5] = red  # a grain
-        for y in range(8, 14):
-            points[y * 16 + 2:y * 16 + 12] = [red] * 10  # and a mark
-        flat = freedoom.simple(points, 16, 16)
-        self.assertEqual(len(set(flat)), 2)
-        self.assertEqual(flat[11 * 16 + 6], red)
-        self.assertEqual(flat[5 * 16 + 5], flat[0])
+    def test_main_colour(self):
+        colours = [(80, 80, 80), (90, 90, 90), (255, 0, 0)]
+        self.assertEqual(freedoom.main_colour([[0, 0, 1, 1, None, 2]], colours), "#555555")  # the red is a detail
 
-    def test_figures(self):
-        colours = [(10, 10, 10), (100, 0, 0), (200, 200, 0)]
-        name, w, h, left, top, points = freedoom.figure(freedoom.Wad(wad(TROOA2A8=patch())), "TROOA2", colours, 1)
-        self.assertEqual((name, w, h, left, top), ("TROOA2", 2, 4, 1, 3))
-        self.assertEqual(points, [(100, 0, 0), (200, 200, 0), (100, 0, 0), None, (200, 200, 0), None, (200, 200, 0), (200, 200, 0)])
-        half = freedoom.figure(freedoom.Wad(wad(TROOA2A8=patch())), "TROOA2", colours, 0.5)
-        self.assertEqual(half[1:3], (1, 2))
-        self.assertIsNone(freedoom.figure(freedoom.Wad(wad()), "TROOA2", colours, 1))
-        art = freedoom.export(freedoom.Wad(wad(POSSA1=patch())), "E1M1")[1]
-        self.assertRegex(art, r'FIGURAS\.Add\(\["POSSA1", 1, 2, 0, 2, \[[\d, ]+\], "."(, "."){1}\]\)')
-
-    def test_common_colours(self):
-        count = {(0, 0, 0): 5, (8, 0, 0): 1, (248, 248, 248): 4, (248, 0, 0): 2}
-        self.assertEqual(sorted(freedoom.common(count, 9)), sorted(count))  # never more than there are
-        self.assertEqual(sorted(freedoom.common(count, 3)), [(1, 0, 0), (248, 0, 0), (248, 248, 248)])
+    def test_kinds(self):
+        for name, kind in (("BIGDOOR2", "porta"), ("SW1BRN1", "botao"), ("MC17", "tijolo"), ("BASE2", "bloco")):
+            self.assertEqual(freedoom.kind(name), kind)
 
     def test_picture_with_a_hole(self):
         self.assertEqual(freedoom.picture(patch()), [[1, 1, 2, 2], [2, None, None, 2]])
