@@ -39,6 +39,29 @@ ela gira pela metade, com mais precisão. Os botões aparecem no primeiro toque.
 
 [Código da Cripta](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 
+## Freedoom
+
+A primeira fase do [Freedoom](https://freedoom.github.io) para andar por dentro: o
+mapa de verdade, com alturas, escadas, portas, elevadores, texturas e luz, em
+pontos [braille](imagens.md). O motor é todo em StoneScript. Ainda não há armas
+nem monstros, e a porta azul abre sem chave. Pede 96 colunas e 28 linhas:
+
+```sh
+mindstone --window examples/freedoom/main.ss
+```
+
+| Ação | Teclado | Toque | Controle |
+|---|---|---|---|
+| Andar | WASD ou ↑ ↓ | arraste à esquerda | analógico esquerdo |
+| Girar | ← → ou Q, E | arraste à direita | analógico direito |
+| Abrir, chamar o elevador | Espaço | ABRIR | A |
+| Correr | Shift | | L1 |
+
+O mapa e as texturas vêm do arquivo do Freedoom, pelo conversor
+`tools/freedoom.py`, e seguem a licença dele, que está na pasta do jogo.
+
+[Código do Freedoom](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/freedoom/main.ss)
+
 ## Blocos
 
 Encaixe as peças que caem e complete linhas. Tudo na tela é desenhado com

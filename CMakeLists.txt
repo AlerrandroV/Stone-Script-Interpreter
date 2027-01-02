@@ -343,6 +343,9 @@ if(PYTHON3 AND OPENSSL AND CURL AND UNIX AND NOT APPLE)
   add_test(NAME http_site COMMAND ${CMAKE_COMMAND} -DMINDSTONE=$<TARGET_FILE:mindstone> -DDIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/http
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/http_site -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/http/run.cmake)
 endif()
+if(PYTHON3)
+  add_test(NAME freedoom_tool COMMAND ${PYTHON3} ${CMAKE_SOURCE_DIR}/tests/test_freedoom.py)
+endif()
 add_executable(test_json tests/test_json.cpp)
 target_link_libraries(test_json PRIVATE stone_core)
 target_compile_options(test_json PRIVATE ${MINDSTONE_WARNINGS})
@@ -381,7 +384,7 @@ foreach(script ${SAMPLE_SCRIPTS})
 endforeach()
 
 # The examples must run without runtime errors.
-foreach(example hello snake cripta ilha sons piano blocos)
+foreach(example hello snake cripta ilha sons piano blocos freedoom/main)
   add_test(NAME example_${example}
            COMMAND mindstone --no-storage --seed 3 --frames 300 --press 20:down --press 60:left --press 100:primary
                    ${CMAKE_SOURCE_DIR}/examples/${example}.ss)

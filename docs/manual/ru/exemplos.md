@@ -40,6 +40,30 @@ mindstone --window examples/cripta.ss
 
 [Код склепа](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 
+## Freedoom
+
+Первый уровень [Freedoom](https://freedoom.github.io), по которому можно пройтись:
+настоящая карта с высотами, лестницами, дверями, лифтами, текстурами и светом,
+нарисованная точками [Брайля](imagens.md). Движок целиком написан на StoneScript.
+Оружия и монстров пока нет, а синяя дверь открывается без ключа. Нужно 96 столбцов
+и 28 строк:
+
+```sh
+mindstone --window examples/freedoom/main.ss
+```
+
+| Действие | Клавиатура | Касание | Геймпад |
+|---|---|---|---|
+| Идти | WASD или ↑ ↓ | ведите пальцем слева | левый стик |
+| Поворачиваться | ← → или Q, E | ведите пальцем справа | правый стик |
+| Открыть, вызвать лифт | Пробел | ABRIR (открыть) | A |
+| Бежать | Shift | | L1 |
+
+Карта и текстуры взяты из файла Freedoom с помощью конвертера `tools/freedoom.py`
+и распространяются по его лицензии, которая лежит в папке игры.
+
+[Код Freedoom](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/freedoom/main.ss)
+
 ## Блоки
 
 Укладывайте падающие фигуры и заполняйте ряды. Всё на экране нарисовано точками

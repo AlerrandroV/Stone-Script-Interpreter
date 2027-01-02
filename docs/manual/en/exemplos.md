@@ -40,6 +40,30 @@ first touch.
 
 [Code of Crypt](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/cripta.ss)
 
+## Freedoom
+
+The first level of [Freedoom](https://freedoom.github.io), to walk through: the
+real map, with heights, stairs, doors, lifts, textures and light, in
+[braille](imagens.md) dots. The engine is all StoneScript. There are no weapons
+or monsters yet, and the blue door opens without a key. It asks for 96 columns
+and 28 rows:
+
+```sh
+mindstone --window examples/freedoom/main.ss
+```
+
+| Action | Keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Walk | WASD or ↑ ↓ | drag on the left | left stick |
+| Turn | ← → or Q, E | drag on the right | right stick |
+| Open, call the lift | Space | ABRIR (open) | A |
+| Run | Shift | | L1 |
+
+The map and the textures come from Freedoom's file, through the converter
+`tools/freedoom.py`, and follow its licence, which is in the game's folder.
+
+[Code of Freedoom](https://github.com/AlerrandroV/Stone-Script-Interpreter/blob/main/examples/freedoom/main.ss)
+
 ## Blocks
 
 Fit the falling pieces together and complete lines. Everything on the screen is

@@ -565,7 +565,95 @@ void test_noticias_asks_shows_and_tries_again() {
     CHECK(seen.find("v0.3.0") != std::string::npos && seen.find("endereço não encontrado") != std::string::npos);
 }
 
+// A place of E1M1, looking at `ang`: the floor there is part of the map.
+void stand(Game& g, double x, double y, double ang) {
+    for (const auto& [name, v] : {std::pair<const char*, double>{"px", x}, {"py", y}, {"ang", ang}}) {
+        CHECK(g.rt->main().set_member(g.rt->interpreter(), name, Value::number(v), SourceLoc{}));
+    }
+    g.step(40);  // the eyes come to 41 above the floor
+}
+
+// Moves until nothing changes, and says how far it went.
+double walk(Game& g, int frames) {
+    const double x = g.num("px"), y = g.num("py");
+    g.key("w", frames);
+    return std::hypot(g.num("px") - x, g.num("py") - y);
+}
+
+void test_freedoom_walks_and_opens() {
+    Game g("freedoom/main");
+    CHECK(walk(g, 10) > 60);
+    stand(g, -560, 256, M_PI);  // the wall behind the start
+    g.key("w", 60);
+    CHECK_EQ(walk(g, 5), 0.0);
+
+    // A door: shut, open, and shut again by itself.
+    stand(g, 832, 472, M_PI / 2);
+    g.key("w", 30);
+    CHECK(g.num("py") < 512);
+    g.key("space", 1);
+    g.step(40);
+    CHECK(walk(g, 20) > 100);
+    stand(g, 832, 400, M_PI / 2);
+    g.step(200);
+    g.key("w", 60);
+    CHECK(g.num("py") < 512);
+
+    // The lift goes down when touched, and brings up who stands on it.
+    stand(g, 232, 256, M_PI);
+    CHECK_EQ(g.num("pz"), -128.0 + 41);
+    g.key("space", 1);
+    g.step(40);
+    g.key("w", 10);
+    g.step(200);
+    CHECK_EQ(g.num("pz"), 12.0 + 41);
+
+    // The switch at the end.
+    stand(g, -360, 1296, M_PI);
+    g.key("space", 1);
+    CHECK(g.shows("fim da E1M1"));
+}
+
+void test_freedoom_with_fingers() {
+    Game g("freedoom/main");
+    const double x = g.num("px"), ang = g.num("ang");
+    g.down(0, 20, 14);
+    g.move(0, 20, 8);
+    g.step(5);
+    CHECK(g.num("px") > x + 20);
+    g.down(1, 70, 10);
+    g.move(1, 76, 10);
+    CHECK(g.num("ang") < ang);
+    g.up(1, 76, 10);
+    g.up(0, 20, 8);
+    stand(g, 832, 472, M_PI / 2);
+    g.press("ABRIR");
+    g.step(40);
+    CHECK(walk(g, 20) > 100);
+}
+
+// From everywhere something stands on the map.
+void test_freedoom_draws_everywhere() {
+    Game g("freedoom/main");
+    Value map, things;
+    g.rt->main().get_member(g.rt->interpreter(), "MAPA", map, SourceLoc{});
+    map.as_object()->get_member(g.rt->interpreter(), "COISAS", things, SourceLoc{});
+    const auto& list = things.as_object()->as_array()->items;
+    CHECK(list.size() > 1000);
+    for (std::size_t i = 0; i < list.size(); i += 5) {
+        Interpreter& in = g.rt->interpreter();
+        g.rt->main().set_member(in, "px", Value::number(list[i].as_double()), SourceLoc{});
+        g.rt->main().set_member(in, "py", Value::number(list[i + 1].as_double()), SourceLoc{});
+        g.rt->main().set_member(in, "ang", Value::number(static_cast<double>(i / 5 % 4) * M_PI / 2 + 0.1), SourceLoc{});
+        g.step();
+        CHECK_EQ(g.num("abertas"), 0.0);  // no column was left without a wall
+    }
+}
+
 int main() {
+    test_freedoom_walks_and_opens();
+    test_freedoom_with_fingers();
+    test_freedoom_draws_everywhere();
     test_noticias_asks_shows_and_tries_again();
     test_blocos_with_fingers();
     test_blocos_clears_lines();
