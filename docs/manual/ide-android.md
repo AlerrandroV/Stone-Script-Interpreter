@@ -100,8 +100,9 @@ as duas pode fazer atualizações dos seus jogos.
 
 ## Terminal e console
 
-O [console](console.md) roda StoneScript linha por linha. O terminal é o shell
-do Android, aberto na pasta do projeto, com estes comandos a mais:
+O [console](console.md) roda StoneScript linha por linha. O terminal é um
+[Linux de verdade](#linux-no-terminal), que já vem no app e abre na pasta do projeto,
+com estes comandos a mais:
 
 | Comando | Faz |
 |---|---|
@@ -112,17 +113,70 @@ do Android, aberto na pasta do projeto, com estes comandos a mais:
 | `mindstone console` | vai para o console |
 | `mindstone pkg …` | instala [pacotes](pacotes.md) |
 | `mindstone build` | gera o app; com `--web`, a página |
+| `mindstone storage` | pede acesso aos [arquivos do celular](#arquivos-do-celular) |
 | `git status`, `git diff`, `git log` | o que mudou e as versões |
 | `git commit -m "TEXTO"` | salva uma versão com tudo que mudou |
 | `git restore ARQUIVO` | desfaz as mudanças de um arquivo |
 | `git push`, `git pull`, `git clone LINK` | envia, recebe e baixa do GitHub |
+
+O `git` da tabela é o do app, com a sua conta do GitHub. Se você instalar o do Alpine, `git`
+passa a ser ele, e o do app continua em `mindstone git`.
+
+### Linux no terminal
+
+O terminal é o [Alpine Linux](https://alpinelinux.org), um Linux pequeno que já vem dentro
+do app: não precisa de internet para abrir nem de root. Na primeira vez ele leva alguns
+segundos para se preparar. Há cores, `Tab` completa nomes, `Ctrl+C` interrompe e os
+programas de tela cheia funcionam. O `apk` instala outros programas:
+
+```sh
+apk search python      # procura
+apk add python3 nano   # instala
+python3 meu_script.py
+nano main.ss           # um editor de tela cheia
+apk add build-base     # compiladores de C e C++
+```
+
+Os projetos ficam em `~/projects` e os jogos gerados em `~/builds`. Cada projeto tem o
+próprio terminal, que continua aberto quando você sai da tela; `exit` abre outro.
+
+A barra tem as teclas que faltam no teclado do celular. `CTRL` e `ALT` valem para a
+próxima tecla: toque em `CTRL` e digite `c`. Com dois dedos você muda o tamanho das
+letras, e segurando o dedo no texto você copia e cola.
+
+- Os programas rodam mais devagar que no Termux, porque cada acesso a arquivo passa
+  por um tradutor, o `proot`.
+- O Linux não é uma proteção: o que você instala nele roda com as permissões do app.
+  Instale só o que você conhece.
+- O Android pode fechar o app, com o que estiver rodando, quando ele fica em segundo plano.
+- Nos projetos e em `/sdcard`, `ln` só funciona com `-s`: o Android não aceita links físicos.
+- Ele não entra no backup do Android.
+- **Refazer o Linux**, no menu ⋮, apaga tudo que foi instalado e começa de novo, sem tocar
+  nos projetos.
+
+### Terminal simples
+
+Se o Linux não abrir no seu celular, o app usa um terminal simples, com o shell do Android.
+Você também pode escolhê-lo em **Terminal simples, sem o Linux**, no menu ⋮. Nele não há
+cores nem programas de tela cheia, e os comandos da tabela não funcionam com `|`, `>` nem
+`&&`. O `^C` reinicia o shell. Ele tem dois comandos a mais:
+
+| Comando | Faz |
+|---|---|
 | `wget LINK` | baixa um arquivo para a pasta atual; `-O NOME` escolhe o nome |
 | `curl LINK` | mostra a resposta de um site; `-o ARQUIVO` guarda, e `-X`, `-H`, `-d` e `-I` funcionam como no PC |
 
-Eles são do app, não do shell: não funcionam com `|`, `>` nem `&&`.
+Os dois só aceitam links `https://`, e guardam só dentro do projeto da pasta atual.
 
-O `wget` e o `curl` só aceitam links `https://`, e guardam só dentro do projeto da
-pasta atual. O botão `^C` cancela.
+### Arquivos do celular
+
+O Android esconde do app os arquivos que não são dele, como os de `/sdcard/Download`.
+Para liberar, digite `mindstone storage`, permita o acesso na tela que se abre e volte.
+Depois disso, `ls`, `cp` e `--files` funcionam em `/sdcard`.
+
+Cuidado: com esse acesso, qualquer script que você rodar no app também pode ler,
+mudar e apagar esses arquivos. Os jogos que você gera não recebem a permissão. Para
+tirá-la, use as configurações do Android.
 
 Quando um jogo aberto pela IDE termina, o console mostra os erros dele e o atraso
 do som: quanto espera na fila, quanto leva até ser ouvido, se o Android souber

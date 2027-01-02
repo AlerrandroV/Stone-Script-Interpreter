@@ -6,5 +6,6 @@
     <exclude domain="file" path="keys/" />
     <exclude domain="file" path="github/" />
     <exclude domain="file" path="tmp-import/" />
+    <exclude domain="file" path="linux/" />
     <exclude domain="file" path="tmp-clone/" />
 </full-backup-content>

@@ -323,7 +323,7 @@ struct StoneRoot : Object {
     bool set_member(Interpreter& in, const std::string& name, const Value& value, SourceLoc) override {
         ScriptInstance* inst = in.current_instance();
         if (!inst) return false;
-        inst->vars[name] = value;
+        inst->vars.set(name, value);
         return true;
     }
 

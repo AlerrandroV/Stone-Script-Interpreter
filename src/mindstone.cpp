@@ -491,7 +491,13 @@ int main(int argc, char** argv) {
         std::cerr << "mindstone: --files: '" << opts.files_dir << "' não é uma pasta\n";
         return 1;
     }
-    if (text_mode) opts.text_out = [](const std::string& line) { std::cout << line << '\n'; };
+    if (text_mode) {
+        opts.text_out = [](const std::string& line) { std::cout << line << '\n'; };
+        opts.text_in = [](const std::string& question, std::string& line) {
+            std::cout << question << std::flush;
+            return static_cast<bool>(std::getline(std::cin, line));
+        };
+    }
 
     // A packaged game opens in a window unless it was built for the terminal;
     // with --frames (tests) it runs headless unless --window is given.

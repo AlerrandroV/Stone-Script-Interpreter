@@ -32,6 +32,15 @@ endif()
 expect(1 "não é uma pasta" ${M} --text --files pasta/a.txt ${SOURCE}/soma.ss)
 expect(1 "has no folder for its files" ${M} --text ${SOURCE}/juntar.ss x soma.ss)
 
+# What is typed: text, an empty line, the word null, a line from Windows, and a last one without its end.
+file(WRITE ${WORK}/digitado.txt "Zoé 😀\n\nnull\na = b\r\nsem fim")
+execute_process(COMMAND ${M} --text ${SOURCE}/conversa.ss INPUT_FILE ${WORK}/digitado.txt OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT "${out}${err}" STREQUAL "Nome? Oi, Zoé 😀\n1: []\n2: [null]\n3: [a = b]\n4: [sem fim]\nmais? fim, true\n")
+  message(SEND_ERROR "conversa.ss: ${out}${err}")
+endif()
+# A game has nobody typing lines.
+expect(0 "fim, true" ${M} --frames 1 ${SOURCE}/conversa.ss)
+
 # A built program takes the same.
 expect(0 "" ${MINDSTONE} build --text ${SOURCE}/soma.ss -o ${WORK}/soma${EXE})
 expect(0 "total 9 de 2\n" ${WORK}/soma${EXE} --no-storage 4 5)

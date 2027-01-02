@@ -25,12 +25,59 @@ struct Engine {
     std::mutex mutex;
     std::unique_ptr<stone::Runtime> rt;
     std::string load_errors;
-    std::string text;  // what a program without a screen printed
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
     double now() const {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     }
+};
+
+// The Kotlin side of a program without a screen: see TextScreen. Called only
+// from create and step, so always on a thread of Java's.
+class TextScreen {
+public:
+    TextScreen(JNIEnv* env, jobject screen) : screen_(env->NewGlobalRef(screen)) {
+        env->GetJavaVM(&vm_);
+        const jclass cls = env->GetObjectClass(screen);
+        print_ = env->GetMethodID(cls, "print", "(Ljava/lang/String;)V");
+        ask_ = env->GetMethodID(cls, "ask", "(Ljava/lang/String;)Ljava/lang/String;");
+        env->DeleteLocalRef(cls);
+    }
+    ~TextScreen() { env()->DeleteGlobalRef(screen_); }
+    TextScreen(const TextScreen&) = delete;
+    TextScreen& operator=(const TextScreen&) = delete;
+
+    void print(const std::string& line) {
+        JNIEnv* e = env();
+        const jstring text = to_jstring(e, line + "\n");
+        e->CallVoidMethod(screen_, print_, text);
+        if (e->ExceptionCheck()) e->ExceptionClear();
+        e->DeleteLocalRef(text);
+    }
+
+    bool ask(const std::string& question, std::string& line) {
+        JNIEnv* e = env();
+        const jstring text = to_jstring(e, question);
+        auto answer = static_cast<jstring>(e->CallObjectMethod(screen_, ask_, text));
+        if (e->ExceptionCheck()) e->ExceptionClear(), answer = nullptr;
+        e->DeleteLocalRef(text);
+        if (!answer) return false;
+        line = to_utf8(e, answer);
+        e->DeleteLocalRef(answer);
+        return true;
+    }
+
+private:
+    JNIEnv* env() const {
+        JNIEnv* e = nullptr;
+        vm_->GetEnv(reinterpret_cast<void**>(&e), JNI_VERSION_1_6);
+        return e;
+    }
+
+    JavaVM* vm_ = nullptr;
+    jobject screen_;
+    jmethodID print_ = nullptr;
+    jmethodID ask_ = nullptr;
 };
 
 Engine* engine(jlong handle) { return reinterpret_cast<Engine*>(handle); }
@@ -61,16 +108,20 @@ JNIEXPORT jlong JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_create
                                                                                    jstring storage_base,
                                                                                    jstring global_packages,
                                                                                    jobjectArray args, jstring files_dir,
-                                                                                   jboolean text) {
+                                                                                   jobject text_screen) {
     auto* e = new Engine;
     try {
         stone::Runtime::Options o = project_options(env, project_dir, storage_dir, storage_base, global_packages);
         o.args = to_strings(env, args);
         if (files_dir) o.files_dir = to_utf8(env, files_dir);
-        if (text) o.text_out = [e](const std::string& line) { e->text += line + "\n"; };
+        if (text_screen) {
+            auto screen = std::make_shared<TextScreen>(env, text_screen);
+            o.text_out = [screen](const std::string& line) { screen->print(line); };
+            o.text_in = [screen](const std::string& question, std::string& line) { return screen->ask(question, line); };
+        }
         e->rt = std::make_unique<stone::Runtime>(o);
         prepare(*e->rt);
-        if (text) {  // nobody is there to copy or to choose where a file goes
+        if (text_screen) {  // nobody is there to copy or to choose where a file goes
             e->rt->set_clipboard(false);
             e->rt->set_export(false);
         }
@@ -405,14 +456,6 @@ JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_titl
 }
 
 // Every runtime error of the run, one per line, for the IDE's console.
-// The lines printed since the last time.
-JNIEXPORT jstring JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_takeText(JNIEnv* env, jclass,
-                                                                                     jlong handle) {
-    Engine* e = engine(handle);
-    std::lock_guard<std::mutex> lock(e->mutex);
-    return to_jstring(env, std::exchange(e->text, {}));
-}
-
 JNIEXPORT jboolean JNICALL Java_io_github_alerrandrov_mindstone_NativeEngine_httpIdle(JNIEnv*, jclass, jlong handle) {
     Engine* e = engine(handle);
     std::lock_guard<std::mutex> lock(e->mutex);

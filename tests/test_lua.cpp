@@ -192,7 +192,7 @@ int main() {
             Diagnostics d("t.ss");
             auto inst = in.load_main("t.ss", "var t = lua.Eval(\"{a = 1}\")", d);
             in.run_frame(*inst);
-            kept = inst->vars.at("t").as_object();
+            kept = inst->vars.find("t")->as_object();
         }
         TestHost host;
         Interpreter in(host, {});

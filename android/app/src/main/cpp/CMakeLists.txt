@@ -38,3 +38,9 @@ endforeach()
 # --wrap: see git_no_network.cpp. The packed relocations need Android 6.
 target_link_options(mindstone_git PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,--pack-dyn-relocs=android
   -Wl,--wrap=git_smart_subtransport_http,--wrap=git_smart_subtransport_git,--wrap=git_transport_local)
+
+add_subdirectory(linux)
+
+# The pseudo-terminal of ../../../../terminal.
+add_library(termux SHARED ${TERMUX_SOURCE}/terminal-emulator/src/main/jni/termux.c)
+target_compile_options(termux PRIVATE -Oz -fvisibility=default)

@@ -14,8 +14,8 @@ Os comandos `equip`, `loadout`, `activate`, `brew`, `play`, `disable` e
 ## Só do mindstone
 
 Não funcionam dentro do jogo: `config`, `keyboard`, `gamepad`, `touch`,
-`mouse`, `lua`, `file`, `web`, `audio`, `sys.Copy` e as funções de `math` da página
-[Matemática para jogos](matematica.md). A `ui` existe nos dois, mas os componentes e
+`mouse`, `lua`, `file`, `web`, `audio`, `sys.args`, `sys.Copy`,
+`sys.ReadLine` e as funções de `math` da página [Matemática para jogos](matematica.md). A `ui` existe nos dois, mas os componentes e
 propriedades marcados com ◆ na [Referência da ui](referencia-ui.md) são só do
 `mindstone`.
 

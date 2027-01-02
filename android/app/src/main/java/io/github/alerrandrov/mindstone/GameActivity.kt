@@ -37,7 +37,7 @@ class GameActivity : GameScreen() {
         }
 
         /** Loads a script; [storage] has the saves of the ones that are not in a project. Returns the engine's handle. */
-        fun load(context: Context, file: File, storage: String, args: List<String>, folder: File?, text: Boolean = false): Long {
+        fun load(context: Context, file: File, storage: String, args: List<String>, folder: File?, text: TextScreen? = null): Long {
             val projects = ProjectStore.open(context)
             val packages = projects.globalPackages.path
             val words = args.toTypedArray()

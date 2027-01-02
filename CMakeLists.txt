@@ -61,6 +61,7 @@ add_library(stone_core STATIC
   src/audio_library.cpp
   src/bundle_format.cpp
   src/color.cpp
+  src/compiler.cpp
   src/crypto.cpp
   src/diagnostic.cpp
   src/file_library.cpp
@@ -82,6 +83,7 @@ add_library(stone_core STATIC
   src/synth.cpp
   src/ui.cpp
   src/value.cpp
+  src/vm.cpp
   src/zip.cpp
 )
 target_include_directories(stone_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -99,10 +101,12 @@ if(NOT MSVC)
     list(APPEND MINDSTONE_EXACT_MATH -msse2 -mfpmath=sse)
   endif()
   set_source_files_properties(src/advanced_math.cpp src/audio.cpp src/audio_library.cpp src/synth.cpp PROPERTIES COMPILE_OPTIONS "${MINDSTONE_EXACT_MATH}")
+  # The loop that runs the scripts: fast before small, and the same results everywhere.
+  set_source_files_properties(src/vm.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-O2")
 endif()
 # Four copies go in each APK: what does not run every frame is made small.
 if(ANDROID)
-  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/file_library.cpp src/http.cpp src/http_library.cpp src/image.cpp src/image_convert.cpp src/json_library.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
+  set_source_files_properties(src/apk.cpp src/audio_library.cpp src/bundle.cpp src/compiler.cpp src/file_library.cpp src/http.cpp src/http_library.cpp src/image.cpp src/image_convert.cpp src/json_library.cpp src/packages.cpp PROPERTIES COMPILE_OPTIONS -Oz)
 endif()
 set_target_properties(stone_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)

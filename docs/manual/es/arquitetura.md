@@ -12,10 +12,16 @@ cada lugar donde se ejecuta.
 | Líneas lógicas | `src/source.cpp` | une los `^`, quita comentarios, separa bloques `ascii` |
 | Lexer | `src/lexer.cpp` | convierte cada línea en tokens |
 | Parser | `src/parser.cpp` | monta el árbol (`include/stone/ast.hpp`) |
-| Intérprete | `src/interpreter.cpp` | recorre el árbol en cada frame |
+| Compilador | `src/compiler.cpp` | convierte el árbol en bytecode (`include/stone/bytecode.hpp`) |
+| Máquina virtual | `src/vm.cpp` | ejecuta el bytecode en cada frame |
+| Intérprete | `src/interpreter.cpp` | módulos, nombres globales, conversiones y comparaciones |
 | Runtime | `src/runtime.cpp` | pantalla, entrada y `config`; ejecuta los frames |
 
-No hay bytecode: el árbol se ejecuta directamente.
+Cada script y cada función se compilan una vez, en la memoria, la primera vez
+que se ejecutan. Los parámetros y las variables de función y de bucle se
+convierten en registros numerados, y las variables del script, en posiciones de
+la instancia: ninguna se busca por su nombre mientras el juego corre. Un paquete lleva
+el texto de los scripts, no el bytecode, que puede cambiar de una versión a otra.
 
 ## Bibliotecas nativas
 
@@ -45,6 +51,7 @@ La prueba del manual lee esos mapas para saber qué hay que documentar.
 | Android, la pantalla del juego | `android/player/` (Kotlin, con el núcleo por JNI) |
 | Android, los juegos generados | `android/game/`: solo la pantalla del juego |
 | Android, el IDE | `android/app/`: proyectos, editor, versiones, GitHub y terminal |
+| Android, la pantalla de la terminal | `android/terminal/`: compila las bibliotecas de terminal de Termux |
 
 Cada uno entrega la entrada al `Runtime`, pide un frame y muestra la cuadrícula
 que resulta. La ventana y el navegador dibujan con la misma fuente de mapa de

@@ -20,6 +20,13 @@
     <string name="tab_console">Console</string>
     <string name="tab_terminal">Terminal</string>
     <string name="key_clear">Limpar</string>
+    <string name="simple_terminal">Terminal simples, sem o Linux</string>
+    <string name="reset_linux">Refazer o Linux</string>
+    <string name="confirm_reset_linux">Apagar os programas instalados e os outros arquivos do Linux, e começar de novo? Os projetos, os jogos gerados e os arquivos do celular ficam como estão.</string>
+    <!-- Of Termux\'s terminal, which has them in English. -->
+    <string name="copy_text">Copiar</string>
+    <string name="paste_text">Colar</string>
+    <string name="text_selection_more">Mais…</string>
     <string name="back">Voltar</string>
 
     <string name="confirm_delete">Apagar %1$s? Isso não pode ser desfeito.</string>

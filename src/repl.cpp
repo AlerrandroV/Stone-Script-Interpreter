@@ -180,7 +180,7 @@ bool Repl::dot_command(const std::string& cmd, Result& r) {
     } else if (name == ".help") {
         out_ << help();
     } else if (name == ".vars") {
-        auto& vars = rt_->main().vars;
+        const auto vars = rt_->main().vars.list();
         if (vars.empty()) out_ << "(nenhuma variável)\n";
         for (const auto& [k, v] : vars) out_ << k << " = " << repr(rt_->interpreter(), v) << "\n";
     } else if (name == ".config") {
@@ -197,7 +197,7 @@ bool Repl::dot_command(const std::string& cmd, Result& r) {
         }
         // Runs inside the console's script, so stone.x sees its variables.
         auto& vars = rt_->main().vars;
-        vars["__lua_console"] = Value::string(arg);
+        vars.set("__lua_console", Value::string(arg));
         Interpreter& in = rt_->interpreter();
         Diagnostics d("<console>");
         ExprPtr expr = parse_expression("lua.Console(__lua_console)", d);

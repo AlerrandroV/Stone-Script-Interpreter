@@ -169,6 +169,29 @@ void functions() {
              std::string("hi you function"));
 }
 
+// What the compiler cannot decide when it turns names into numbers.
+void evaluation_order() {
+    // Until its `var` runs, a name is the one outside of the function.
+    CHECK_EQ(run("var x = 1\nfunc F()\n  >@x@\n  x = 5\n  var x = 2\n  >@x@\nF()\n>@x@").joined(), std::string("1|2|5"));
+    CHECK_EQ(run("var x = 1\nfunc F()\n  for i = 1..2\n    >@x@\n    var x = x + i * 10\n  >@x@\nF()").joined(),
+             std::string("1|11|31"));
+    CHECK_EQ(run("func F(a)\n  ?a\n    var v = 1\n  >@v@\nF(true)\nF(false)").joined(), std::string("1|v"));
+    CHECK_EQ(run("func F()\n  for i = 1..2\n    var i = 9\n    >@i@\n  >@i@\nF()").joined(), std::string("1|2|9"));
+    // ToString runs in the middle of an expression, and may change variables.
+    CHECK_EQ(run("var x = 1\nfunc ToString()\n  x = 2\n  return me\n>@this@ @x@").joined(), std::string("me 2"));
+    CHECK_EQ(run("var l = []\nvar was = l\nfunc ToString()\n  l = []\n  return me\n"
+                 "l.Add(\"\" + this)\n>@l.Count()@ @was.Count()@").joined(), std::string("0 1"));
+    // The function is looked for before its arguments run.
+    const Result r = run("func B()\n  >b\nfunc F()\n  Nope(B())\n  var Nope = 1\nF()");
+    CHECK_EQ(r.joined(), std::string(""));
+    CHECK(error_contains(r, "unknown function 'Nope'"));
+    // Copies of a text do not change with it.
+    CHECK_EQ(run("func F()\n  var s = \"x\"\n  var t = s\n  s = s + \"y\"\n  s = s + s\n  return s + t\n>@F()@").joined(),
+             std::string("xyxyx"));
+    // Names made by a later piece of code of the same script.
+    CHECK_EQ(run("func F()\n  return late\n>@F()@\nvar late = 3\n>@F()@", 2).joined(), std::string("late|3|3|3"));
+}
+
 void loops() {
     CHECK_EQ(run("var s = 0\nfor i = 1..5\n  s = s + i\n>@s@").joined(), std::string("15"));
     CHECK_EQ(run("var g = \"\"\nfor k = 5..-2\n  g = g + k\n>@g@").joined(), std::string("543210-1-2"));
@@ -385,6 +408,7 @@ int main() {
     arithmetic();
     comparisons();
     functions();
+    evaluation_order();
     loops();
     arrays();
     types_and_text();

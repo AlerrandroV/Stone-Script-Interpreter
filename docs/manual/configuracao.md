@@ -48,6 +48,7 @@ Android ainda não o implementa: lá valem `width` e `height`.
 | `sys.isMobile`, `sys.isPC` | celular ou computador |
 | `sys.fileUrl` | sempre `"local"` |
 | `sys.Copy(texto)` | copia para a área de transferência; `false` se não há uma. No terminal, depende do programa de terminal |
+| `sys.ReadLine(pergunta)` | espera uma linha digitada, em [programas sem tela](ferramentas.md#ler-o-que-se-digita); `null` se não há mais |
 
 ## web
 

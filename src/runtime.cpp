@@ -939,6 +939,13 @@ void Runtime::register_globals() {
             const bool can = options_.web || clipboard_;
             if (can) requests_.emplace_back("copy", in.to_text(a[0]));
             return Value::boolean(can);
+        })
+        .method("ReadLine", [this](Interpreter& in, Args& a, SourceLoc loc) {
+            check_arity(in, a, 0, 1, "sys.ReadLine", loc);
+            std::string line;
+            if (!options_.text_in || !options_.text_in(a.empty() ? "" : in.to_text(a[0]), line)) return Value::null();
+            if (!line.empty() && line.back() == '\r') line.pop_back();  // typed on Windows, or from a file made there
+            return Value::string(line);
         });
     in.set_global("sys", Value::object(sys));
 

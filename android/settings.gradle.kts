@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "MindStone"
-include(":app", ":game")
+include(":app", ":game", ":terminal")
