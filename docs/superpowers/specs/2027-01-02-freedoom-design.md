@@ -71,3 +71,27 @@ letra sobre o preto, em seis tons. O que mudou:
 
 No motor, guardar uma variável numa lista sempre passava pelo caminho dos
 objetos, mesmo com um número. Agora só os objetos passam.
+
+## Segunda entrega: texturas simples, armas e monstros
+
+Com as texturas inteiras, a cena parecia ruído: cada letra tem duas cores, e o
+grão da imagem ocupava as duas. O que mudou:
+
+- **Paredes chapadas.** O conversor guarda a cor principal de cada textura e só as
+  manchas grandes que diferem muito dela, em até três cores.
+- **Pisos em quadrados** de dois tons da cor média: mostram distância e movimento.
+- **Figuras** do Freedoom (BSD) pela metade do tamanho, em até oito cores e mais
+  claras que o cenário. As armas já saem no tamanho da tela.
+- **Atrás das paredes certas.** Cada coluna guarda, para cada parede, a distância e
+  o que ficou livre atrás dela. A figura usa a última parede à sua frente.
+- **Grade de 128 unidades** com as linhas do mapa, para a colisão e a linha de visão
+  olharem só o que está perto.
+
+São os 29 monstros da dificuldade média, de quatro tipos. Há punho, pistola e
+escopeta, que os sargentos largam, e os itens, a chave azul, os barris e o piso
+que queima. Os sons são sintetizados. A motosserra funciona, mas nesta fase fica
+num penhasco que o mapa não deixa alcançar. Uma varredura alcança a chave sem
+passar pelas portas azuis. Um quadro leva de 8 a 12 ms num computador.
+
+De fora: segredos contados, luzes que piscam, música, escolha de dificuldade e
+bola de fogo que fere outros monstros. Falta a terceira entrega: outras fases.

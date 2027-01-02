@@ -580,8 +580,24 @@ double walk(Game& g, int frames) {
     return std::hypot(g.num("px") - x, g.num("py") - y);
 }
 
+std::vector<Value>& list(Game& g, const std::string& name) {
+    Value v;
+    g.rt->main().get_member(g.rt->interpreter(), name, v, SourceLoc{});
+    return v.as_object()->as_array()->items;
+}
+
+void set(Game& g, const std::string& name, Value v) {
+    CHECK(g.rt->main().set_member(g.rt->interpreter(), name, v, SourceLoc{}));
+}
+
+// Nobody on the way.
+void alone(Game& g) {
+    for (const char* name : {"vivos", "solidos"}) list(g, name).clear();
+}
+
 void test_freedoom_walks_and_opens() {
     Game g("freedoom/main");
+    alone(g);
     CHECK(walk(g, 10) > 60);
     stand(g, -560, 256, M_PI);  // the wall behind the start
     g.key("w", 60);
@@ -614,8 +630,86 @@ void test_freedoom_walks_and_opens() {
     CHECK(g.shows("fim da E1M1"));
 }
 
+void test_freedoom_fights() {
+    Game g("freedoom/main");
+    const double all = g.num("total"), living = static_cast<double>(list(g, "vivos").size());
+    CHECK(all > 20 && living > all);
+    // An imp ahead: shots wake it up, and kill.
+    stand(g, 848, 900, M_PI / 2);
+    for (int i = 0; i < 400 && g.num("mortes") < 1; ++i) {
+        set(g, "vida", Value::number(100.0));
+        g.key("f", 1);
+    }
+    CHECK(g.num("mortes") >= 1);
+    CHECK(g.num("balas") < 50);
+
+    // The demon comes and bites, and the game starts again.
+    Game d("freedoom/main");
+    stand(d, 300, 1616, M_PI);
+    d.step(300);
+    CHECK(d.num("vida") < 100);
+    set(d, "vida", Value::number(1.0));
+    d.step(300);
+    CHECK_EQ(d.num("modo"), 1.0);
+    CHECK_EQ(d.num("vida"), 0.0);
+    CHECK(d.shows("VOCÊ MORREU"));
+    d.key("space", 2);
+    CHECK_EQ(d.num("modo"), 0.0);
+    CHECK_EQ(d.num("vida"), 100.0);
+    CHECK_EQ(static_cast<double>(list(d, "vivos").size()), living);
+}
+
+void test_freedoom_barrels_in_a_row() {
+    Game g("freedoom/main");
+    const auto barrels = [&] {
+        int n = 0;
+        for (const Value& i : list(g, "vivos")) n += list(g, "cn")[static_cast<std::size_t>(i.as_double())].as_double() == 2035;
+        return n;
+    };
+    const int before = barrels();
+    stand(g, 2400, -400, 0);
+    for (int i = 0; i < 200 && barrels() == before; ++i) {
+        set(g, "vida", Value::number(100.0));
+        g.key("f", 1);
+    }
+    for (int i = 0; i < 200; ++i) {
+        set(g, "vida", Value::number(100.0));
+        g.step();
+    }
+    CHECK(barrels() <= before - 8);
+}
+
+void test_freedoom_items_and_the_blue_key() {
+    Game g("freedoom/main");
+    alone(g);
+    stand(g, 832, 1440, M_PI / 2);
+    const std::string shut = g.text("TETO");
+    g.key("space", 1);
+    CHECK(g.shows("pede a chave azul"));
+    g.step(20);
+    CHECK_EQ(g.text("TETO"), shut);
+    stand(g, 2192, 576, 0);
+    CHECK_EQ(g.text("chave"), "true");
+    CHECK(g.num("pegos") >= 1);
+    stand(g, 832, 1440, M_PI / 2);
+    g.key("space", 1);
+    g.step(20);
+    CHECK(g.text("TETO") != shut);
+
+    // The saw goes to the hand, and the others are one key away.
+    stand(g, 3104, 2160, 0);
+    CHECK_EQ(g.num("arma"), 4.0);
+    g.key("2", 2);
+    CHECK_EQ(g.num("arma"), 2.0);
+    g.key("3", 2);  // not found yet
+    CHECK_EQ(g.num("arma"), 2.0);
+    g.key("tab", 2);
+    CHECK_EQ(g.num("arma"), 4.0);
+}
+
 void test_freedoom_with_fingers() {
     Game g("freedoom/main");
+    alone(g);
     const double x = g.num("px"), ang = g.num("ang");
     g.down(0, 20, 14);
     g.move(0, 20, 8);
@@ -626,6 +720,17 @@ void test_freedoom_with_fingers() {
     CHECK(g.num("ang") < ang);
     g.up(1, 76, 10);
     g.up(0, 20, 8);
+
+    // The finger that fires also aims.
+    const double ammo = g.num("balas"), before = g.num("ang");
+    g.down(0, 110, 30);
+    g.move(0, 100, 30);
+    g.step(20);
+    CHECK(g.num("ang") > before);
+    CHECK(g.num("balas") < ammo - 1);
+    g.up(0, 100, 30);
+    g.press("ARMA");
+    CHECK_EQ(g.num("arma"), 1.0);
     stand(g, 832, 472, M_PI / 2);
     g.press("ABRIR");
     g.step(40);
@@ -652,6 +757,9 @@ void test_freedoom_draws_everywhere() {
 
 int main() {
     test_freedoom_walks_and_opens();
+    test_freedoom_fights();
+    test_freedoom_barrels_in_a_row();
+    test_freedoom_items_and_the_blue_key();
     test_freedoom_with_fingers();
     test_freedoom_draws_everywhere();
     test_noticias_asks_shows_and_tries_again();

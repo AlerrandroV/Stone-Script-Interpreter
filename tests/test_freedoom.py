@@ -19,7 +19,7 @@ def patch():
     """2 x 4: the first column goes from dark to light, and the second a hole in the middle."""
     columns = [bytes([0, 4, 0, 1, 1, 2, 2, 0, 255]), bytes([0, 1, 0, 2, 0, 3, 1, 0, 2, 0, 255])]
     at = 8 + 4 * len(columns)
-    head = struct.pack("<4h", 2, 4, 0, 0)
+    head = struct.pack("<4h", 2, 4, 1, 3)
     for column in columns:
         head += struct.pack("<I", at)
         at += len(column)
@@ -81,6 +81,28 @@ class Convert(unittest.TestCase):
         self.assertLess(int(top[1:3], 16), int(bottom[1:3], 16))  # from dark to light
         self.assertGreater(int(bottom[1:3], 16), int(bottom[5:7], 16))  # and brown stays brown
         self.assertEqual(len(re.findall(r'"([^"]*)"', lines[2])), 32 + 16 + 8)
+
+    def test_simple_walls(self):
+        grey, light, red = (80, 80, 80), (96, 96, 96), (200, 0, 0)
+        points = [light if (x + y) % 3 == 0 else grey for y in range(16) for x in range(16)]
+        points[5 * 16 + 5] = red  # a grain
+        for y in range(8, 14):
+            points[y * 16 + 2:y * 16 + 12] = [red] * 10  # and a mark
+        flat = freedoom.simple(points, 16, 16)
+        self.assertEqual(len(set(flat)), 2)
+        self.assertEqual(flat[11 * 16 + 6], red)
+        self.assertEqual(flat[5 * 16 + 5], flat[0])
+
+    def test_figures(self):
+        colours = [(10, 10, 10), (100, 0, 0), (200, 200, 0)]
+        name, w, h, left, top, points = freedoom.figure(freedoom.Wad(wad(TROOA2A8=patch())), "TROOA2", colours, 1)
+        self.assertEqual((name, w, h, left, top), ("TROOA2", 2, 4, 1, 3))
+        self.assertEqual(points, [(100, 0, 0), (200, 200, 0), (100, 0, 0), None, (200, 200, 0), None, (200, 200, 0), (200, 200, 0)])
+        half = freedoom.figure(freedoom.Wad(wad(TROOA2A8=patch())), "TROOA2", colours, 0.5)
+        self.assertEqual(half[1:3], (1, 2))
+        self.assertIsNone(freedoom.figure(freedoom.Wad(wad()), "TROOA2", colours, 1))
+        art = freedoom.export(freedoom.Wad(wad(POSSA1=patch())), "E1M1")[1]
+        self.assertRegex(art, r'FIGURAS\.Add\(\["POSSA1", 1, 2, 0, 2, \[[\d, ]+\], "."(, "."){1}\]\)')
 
     def test_common_colours(self):
         count = {(0, 0, 0): 5, (8, 0, 0): 1, (248, 248, 248): 4, (248, 0, 0): 2}
