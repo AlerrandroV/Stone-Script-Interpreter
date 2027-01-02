@@ -12,10 +12,16 @@ where it runs.
 | Logical lines | `src/source.cpp` | joins `^`, removes comments, sets `ascii` blocks apart |
 | Lexer | `src/lexer.cpp` | turns each line into tokens |
 | Parser | `src/parser.cpp` | builds the tree (`include/stone/ast.hpp`) |
-| Interpreter | `src/interpreter.cpp` | walks the tree every frame |
+| Compiler | `src/compiler.cpp` | turns the tree into bytecode (`include/stone/bytecode.hpp`) |
+| Virtual machine | `src/vm.cpp` | runs the bytecode every frame |
+| Interpreter | `src/interpreter.cpp` | modules, global names, conversions and comparisons |
 | Runtime | `src/runtime.cpp` | screen, input and `config`; runs the frames |
 
-There is no bytecode: the tree is executed directly.
+Each script and each function is compiled once, in memory, the first time it
+runs. Parameters, function variables and loop variables become numbered
+registers, and script variables become positions of the instance: none is
+looked up by name while the game runs. A package carries the text of the scripts, not
+the bytecode, which may change from one version to the next.
 
 ## Native libraries
 

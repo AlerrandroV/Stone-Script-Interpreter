@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
-#include <variant>
+#include <utility>
 #include <vector>
 
 #include "stone/diagnostic.hpp"
@@ -20,34 +20,142 @@ using ObjectPtr = std::shared_ptr<Object>;
 // accidental conversion (const char* -> bool) can sneak in.
 class Value {
 public:
-    Value() = default;
+    Value() noexcept : raw_(0) {}
+    Value(const Value& o) : tag_(o.tag_) { copy(o); }
+    Value(Value&& o) noexcept : tag_(o.tag_) { take(o); }
+    Value& operator=(const Value& o) {
+        if (plain() && o.plain()) {
+            tag_ = o.tag_;
+            raw_ = o.raw_;
+        } else {
+            replace(Value(o));
+        }
+        return *this;
+    }
+    Value& operator=(Value&& o) noexcept {
+        if (plain() && o.plain()) {
+            tag_ = o.tag_;
+            raw_ = o.raw_;
+        } else {
+            replace(std::move(o));
+        }
+        return *this;
+    }
+    ~Value() {
+        if (!plain()) release();
+    }
 
-    static Value null() { return Value(); }
-    static Value boolean(bool b) { return Value(Storage(b)); }
-    static Value integer(std::int32_t i) { return Value(Storage(i)); }
-    static Value number(double d) { return Value(Storage(d)); }
-    static Value string(std::string s) { return Value(Storage(std::move(s))); }
-    static Value object(ObjectPtr o) { return Value(Storage(std::move(o))); }
+    static Value null() { return {}; }
+    static Value boolean(bool b) {
+        Value v;
+        v.tag_ = Tag::Bool;
+        v.raw_ = b ? 1 : 0;
+        return v;
+    }
+    static Value integer(std::int32_t i) {
+        Value v;
+        v.set_int(i);
+        return v;
+    }
+    static Value number(double d) {
+        Value v;
+        v.set_float(d);
+        return v;
+    }
+    static Value string(std::string s) {
+        Value v;
+        v.text_ = new Text{std::move(s), 1};
+        v.tag_ = Tag::String;
+        return v;
+    }
+    static Value object(ObjectPtr o) {
+        Value v;
+        new (&v.object_) ObjectPtr(std::move(o));
+        v.tag_ = Tag::Object;
+        return v;
+    }
+    // A variable whose `var` has not run yet. Scripts never see it.
+    static Value unset() {
+        Value v;
+        v.tag_ = Tag::Unset;
+        return v;
+    }
 
-    bool is_null() const { return std::holds_alternative<std::monostate>(v_); }
-    bool is_bool() const { return std::holds_alternative<bool>(v_); }
-    bool is_int() const { return std::holds_alternative<std::int32_t>(v_); }
-    bool is_float() const { return std::holds_alternative<double>(v_); }
+    bool is_null() const { return tag_ == Tag::Null; }
+    bool is_unset() const { return tag_ == Tag::Unset; }
+    bool is_bool() const { return tag_ == Tag::Bool; }
+    bool is_int() const { return tag_ == Tag::Int; }
+    bool is_float() const { return tag_ == Tag::Float; }
     bool is_number() const { return is_int() || is_float(); }
-    bool is_string() const { return std::holds_alternative<std::string>(v_); }
-    bool is_object() const { return std::holds_alternative<ObjectPtr>(v_); }
+    bool is_string() const { return tag_ == Tag::String; }
+    bool is_object() const { return tag_ == Tag::Object; }
 
-    bool as_bool() const { return std::get<bool>(v_); }
-    std::int32_t as_int() const { return std::get<std::int32_t>(v_); }
-    double as_float() const { return std::get<double>(v_); }
+    bool as_bool() const { return raw_ != 0; }
+    std::int32_t as_int() const { return static_cast<std::int32_t>(raw_); }
+    double as_float() const { return float_; }
     double as_double() const { return is_int() ? as_int() : as_float(); }
-    const std::string& as_string() const { return std::get<std::string>(v_); }
-    const ObjectPtr& as_object() const { return std::get<ObjectPtr>(v_); }
+    const std::string& as_string() const { return text_->chars; }
+    const ObjectPtr& as_object() const { return object_; }
+
+    void set_bool(bool b) {
+        if (!plain()) release();
+        tag_ = Tag::Bool;
+        raw_ = b ? 1 : 0;
+    }
+    void set_int(std::int32_t i) {
+        if (!plain()) release();
+        tag_ = Tag::Int;
+        raw_ = i;
+    }
+    void set_float(double d) {
+        if (!plain()) release();
+        tag_ = Tag::Float;
+        float_ = d;
+    }
+    // The text, to add to it, if no other value shares it. Null otherwise.
+    std::string* own_string() { return is_string() && text_->refs == 1 ? &text_->chars : nullptr; }
 
 private:
-    using Storage = std::variant<std::monostate, bool, std::int32_t, double, std::string, ObjectPtr>;
-    explicit Value(Storage s) : v_(std::move(s)) {}
-    Storage v_;
+    enum class Tag : std::uint8_t { Null, Unset, Bool, Int, Float, String, Object };
+    // Texts never change once shared, so copies of a value point to the same
+    // one. The count is not atomic: a script's values stay in its thread.
+    struct Text {
+        std::string chars;
+        std::uint32_t refs;
+    };
+
+    bool plain() const { return tag_ < Tag::String; }
+    void copy(const Value& o) {
+        if (o.plain()) {
+            raw_ = o.raw_;
+        } else if (o.tag_ == Tag::String) {
+            text_ = o.text_;
+            ++text_->refs;
+        } else {
+            copy_object(o);
+        }
+    }
+    void take(Value& o) noexcept {  // tag_ is already o's; leaves it null
+        if (tag_ == Tag::Object) {
+            take_object(o);
+        } else {
+            raw_ = o.raw_;
+        }
+        o.tag_ = Tag::Null;
+    }
+    // Apart, so that each library does not carry its own copies of them.
+    void copy_object(const Value& o);
+    void take_object(Value& o) noexcept;
+    void replace(Value&& o) noexcept;
+    void release() noexcept;  // of a text or an object
+
+    union {
+        std::int64_t raw_;  // bool, int and, to copy them, float and text
+        double float_;
+        Text* text_;
+        ObjectPtr object_;
+    };
+    Tag tag_ = Tag::Null;
 };
 
 // Thrown for errors while a script runs. Aborts the current frame (SPEC 11).
@@ -60,11 +168,18 @@ struct RuntimeError : std::runtime_error {
 
 using NativeFn = std::function<Value(Interpreter&, std::vector<Value>& args, SourceLoc loc)>;
 
+struct ArrayObject;
+struct HostObject;
+
 // Everything that is not a primitive: arrays, script instances, functions and
 // host objects. Member names are case-sensitive for script objects and
 // case-insensitive for host objects (SPEC 6.3).
 struct Object : std::enable_shared_from_this<Object> {
     virtual ~Object() = default;
+
+    // What it is, without the cost of a dynamic_cast.
+    virtual ArrayObject* as_array() { return nullptr; }
+    virtual HostObject* as_host() { return nullptr; }
 
     // The string Type() returns.
     virtual std::string type_name() const { return "object"; }
@@ -96,6 +211,7 @@ struct Object : std::enable_shared_from_this<Object> {
 struct ArrayObject : Object {
     std::vector<Value> items;
 
+    ArrayObject* as_array() override { return this; }
     std::string type_name() const override { return "array"; }
     bool call_method(Interpreter&, const std::string& name, std::vector<Value>& args, Value& out,
                      SourceLoc loc) override;
@@ -119,9 +235,13 @@ struct HostObject : Object {
     using Getter = std::function<Value()>;
     using Setter = std::function<void(Interpreter&, const Value&, SourceLoc)>;
 
-    explicit HostObject(std::string n) : name(std::move(n)) {}
+    explicit HostObject(std::string n);
+
+    HostObject* as_host() override { return this; }
 
     std::string name;
+    // Never repeated: a call keeps the method it found in the object of this id.
+    const std::uint32_t id;
     std::unordered_map<std::string, Getter> getters;
     std::unordered_map<std::string, Setter> setters;
     std::unordered_map<std::string, NativeFn> methods;

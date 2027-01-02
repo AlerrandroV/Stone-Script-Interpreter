@@ -1,12 +1,40 @@
 #include "stone/value.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 
 #include "stone/interpreter.hpp"
 
 namespace stone {
+
+// ------------------------------------------------------------------- Value
+
+void Value::copy_object(const Value& o) { new (&object_) ObjectPtr(o.object_); }
+
+void Value::take_object(Value& o) noexcept {
+    new (&object_) ObjectPtr(std::move(o.object_));
+    o.object_.~shared_ptr();
+}
+
+void Value::replace(Value&& o) noexcept {
+    if (this == &o) return;
+    // The old value goes last: freeing it may reach `o`, or this one.
+    Value old;
+    old.tag_ = tag_;
+    old.take(*this);
+    tag_ = o.tag_;
+    take(o);
+}
+
+void Value::release() noexcept {
+    if (tag_ == Tag::Object) {
+        object_.~shared_ptr();
+    } else if (--text_->refs == 0) {
+        delete text_;
+    }
+}
 
 // ------------------------------------------------------------------ Object
 
@@ -137,6 +165,15 @@ std::string ArrayObject::to_text(Interpreter& in) {
 }
 
 // -------------------------------------------------------------- HostObject
+
+namespace {
+std::uint32_t next_id() {
+    static std::atomic<std::uint32_t> last{0};
+    return ++last;
+}
+} // namespace
+
+HostObject::HostObject(std::string n) : name(std::move(n)), id(next_id()) {}
 
 HostObject& HostObject::value(const std::string& key, Value v) {
     getters[to_lower_ascii(key)] = [v = std::move(v)] { return v; };

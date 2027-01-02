@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "stone/ast.hpp"
+#include "stone/bytecode.hpp"
 #include "stone/value.hpp"
 
 namespace stone {
@@ -39,19 +40,58 @@ struct Module {
     std::string path;  // absolute file path, or a label such as "<console>"
     std::string name;  // as written in import, or the file name
     std::vector<std::unique_ptr<Script>> scripts;
-    std::unordered_map<std::string, const FuncDecl*> funcs;
+
+    // A name its code uses, numbered by its place here.
+    struct Symbol {
+        std::string name;
+        const FuncDecl* function = nullptr;
+        // Where the global of that name was, in the version of Interpreter::globals_.
+        std::uint32_t version = 0;
+        const Value* global = nullptr;
+        const std::function<Value()>* getter = nullptr;
+    };
+    std::vector<Symbol> symbols;
+    int declarations = 0;  // `var` statements outside of functions
 
     void add_script(std::unique_ptr<Script> s);  // also registers its functions
+    int symbol(const std::string& name);         // its number, a new one if needed
+    int find_symbol(const std::string& name) const;  // or -1
+    const FuncDecl* function(const std::string& name) const;  // or null
+
+private:
+    std::unordered_map<std::string, int> numbers_;
+};
+
+// The variables of an instance, by symbol of its module.
+class Variables {
+public:
+    explicit Variables(std::shared_ptr<Module> m) : module_(std::move(m)) {}
+
+    // Null if there is no such variable, or its `var` has not run yet.
+    Value* at(int symbol) {
+        const auto i = static_cast<std::size_t>(symbol);
+        return i < values_.size() && !values_[i].is_unset() ? &values_[i] : nullptr;
+    }
+    Value* find(const std::string& name);
+    void set(int symbol, Value value);
+    void set(const std::string& name, Value value) { set(module_->symbol(name), std::move(value)); }
+    void erase(const std::string& name);
+    void clear() { std::vector<Value>().swap(values_); }
+    std::vector<std::pair<std::string, Value>> list() const;  // in the order of the code
+
+private:
+    std::shared_ptr<Module> module_;
+    std::vector<Value> values_;
 };
 
 // One running copy of a module: the main script, an `import` singleton or a
 // `new` object (SPEC 10). Its members are its script variables and functions.
 struct ScriptInstance : Object {
-    explicit ScriptInstance(std::shared_ptr<Module> m) : module(std::move(m)) {}
+    explicit ScriptInstance(const std::shared_ptr<Module>& m) : module(m), vars(m) {}
 
     std::shared_ptr<Module> module;
-    std::unordered_map<std::string, Value> vars;
-    std::unordered_set<const VarDecl*> initialized;  // SPEC 6.1: var runs once
+    Variables vars;
+    std::vector<bool> declared;  // the `var` statements that ran (SPEC 6.1: once)
 
     bool get_member(Interpreter&, const std::string& name, Value& out, SourceLoc loc) override;
     bool set_member(Interpreter&, const std::string& name, const Value& value, SourceLoc loc) override;
@@ -155,13 +195,13 @@ public:
     Value call_function(ScriptInstance& instance, const FuncDecl& decl, std::vector<Value>& args, SourceLoc loc);
 
 private:
-    enum class Flow { Normal, Break, Continue, Return };
-    using Scope = std::unordered_map<std::string, Value>;
     struct Frame {
         ScriptInstance* instance;
-        bool in_function;
-        std::vector<Scope> scopes;
-        Value result;
+    };
+    // The registers of the running functions, in blocks that never move.
+    struct Registers {
+        std::vector<std::vector<Value>> blocks;
+        std::size_t block = 0, used = 0;
     };
 
     Host& host_;
@@ -169,6 +209,10 @@ private:
     std::unique_ptr<Storage> storage_;
     std::mt19937 rng_;
     std::vector<Frame> frames_;
+    Registers registers_;
+    std::vector<std::vector<Value>> spare_args_;  // kept to call natives without allocating
+    std::string text_;                            // the same, for prints
+    std::uint32_t globals_version_ = 1;           // changes with the two maps below
     std::unordered_map<std::string, Value> globals_;  // lower-case keys
     std::unordered_map<std::string, std::function<Value()>> dynamic_globals_;
     std::unordered_map<std::string, std::shared_ptr<Module>> modules_;            // by path
@@ -181,24 +225,24 @@ private:
     std::map<std::string, std::shared_ptr<void>> attachments_;
 
     struct FrameGuard;
+    struct Arguments;
+    struct Window;
 
     std::shared_ptr<ScriptInstance> make_instance(const std::shared_ptr<Module>& mod);
 
-    Flow exec_block(const Block& block);
-    Flow exec(const Stmt& stmt);
-    Flow exec_if(const IfStmt& s);
-    Flow exec_for_range(const ForRange& s);
-    Flow exec_for_each(const ForEach& s);
-    void exec_var(const VarDecl& s);
-    void assign(const Expr& target, Value value, SourceLoc loc);
-    std::string render(const Template& t);
-
-    Value eval(const Expr& e);
-    Value eval_stored(const Expr& e);  // for a variable, an argument or an array
-    Value eval_binary(const Binary& e);
-    Value eval_call(const Call& e);
-    Value lookup(const Ident& e);
-    bool resolve(const std::string& name, Value& out);
+    // vm.cpp. False if a `return` ended the script.
+    bool run(ScriptInstance& instance, const Code& code, Value* args, int count, Value& result);
+    Value call_script(ScriptInstance& instance, const FuncDecl& decl, Value* args, int count, SourceLoc loc);
+    Value run_site(ScriptInstance& instance, const Code& code, Site& site, Value* regs, SourceLoc loc);
+    void operate(Value& out, Op op, const Value& x, const Value& y, const Binary* from, SourceLoc loc);
+    void index(Value& out, const Value& object, const Value& index, SourceLoc loc);
+    void set_index(const Value& object, const Value& index, const Value& value, SourceLoc loc);
+    void assign(ScriptInstance& instance, int sym, Value value, SourceLoc loc);
+    Value increment(const Value& v, int delta, SourceLoc loc);
+    std::string render(const std::vector<TextPart>& parts, const Code& code, const Value* regs);
+    bool resolve(ScriptInstance& instance, int sym, Value& out);
+    Value lookup(ScriptInstance& instance, int sym);
+    void settle(Value& v);  // for a variable, an argument or an array
     Value arith(BinaryOp op, const Value& a, const Value& b, SourceLoc loc);
     int compare(const Value& a, const Value& b, SourceLoc loc);  // < > <= >=
 
@@ -208,9 +252,6 @@ private:
                                          SourceLoc loc);
     std::shared_ptr<ScriptInstance> import_module(const std::string& name, SourceLoc loc);
     std::shared_ptr<ScriptInstance> new_instance(const std::string& name, SourceLoc loc);
-    void run_body(ScriptInstance& instance);
-
-    Frame& frame() { return frames_.back(); }
     std::string display_path(const Module& m) const;
 };
 

@@ -151,6 +151,8 @@ struct IfStmt : Stmt {
     Block else_body;
 };
 
+struct Code;  // what the compiler makes of a body (bytecode.hpp)
+
 struct VarDecl : Stmt {
     VarDecl(SourceLoc l, std::string n) : Stmt(StmtKind::Var, l), name(std::move(n)) {}
     std::string name;
@@ -162,6 +164,7 @@ struct FuncDecl : Stmt {
     std::string name;
     std::vector<std::string> params;
     Block body;
+    mutable std::shared_ptr<const Code> code;  // made the first time it runs
 };
 
 struct ForRange : Stmt {
@@ -227,6 +230,7 @@ struct ExprStmt : Stmt {
 
 struct Script {
     Block body;
+    mutable std::shared_ptr<const Code> code;  // made the first time it runs
 };
 
 // Compact S-expression form, one top-level statement per line. Used by the
