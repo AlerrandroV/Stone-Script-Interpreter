@@ -1,4 +1,5 @@
 """tools/freedoom.py, with a small WAD made here."""
+import re
 import struct
 import sys
 import tempfile
@@ -68,11 +69,23 @@ class Convert(unittest.TestCase):
         self.assertIn("32768, 32769]\n", self.map)  # the leaves keep their high bit
 
     def test_art(self):
-        # Each picture at half its size, from dark (a) to light (p), and yellow (5).
-        lines = [line for line in self.art.splitlines() if "Add" in line]
+        lines = self.art.splitlines()
+        colours = re.findall(r"#[0-9a-f]{6}", next(line for line in lines if line.startswith("var CORES")))
+        lines = [line for line in lines if "Add" in line]
         self.assertEqual(len(lines), 3)
-        self.assertEqual(lines[1], 'PAREDES.Add([2, 2, 5, "aa", "pp"])')
-        self.assertRegex(lines[2], r'^PISOS.Add\(\[32, 32, \d, ("[a-p]{32}", ){31}"[a-p]{32}"\]\)$')
+        # Half of its size, then half of that twice: two rows, one and one.
+        size, kept, points = re.fullmatch(r"PAREDES\.Add\(\[(2, 2), \[([\d, ]+)\], (.*)\]\)", lines[1]).groups()
+        self.assertEqual([len(t) for t in re.findall(r'"([^"]*)"', points)], [2, 2, 1, 1])
+        kept = [colours[int(n)] for n in kept.split(", ")]
+        top, bottom = (kept[freedoom.LETTERS.index(t[0])] for t in re.findall(r'"([^"]*)"', points)[:2])
+        self.assertLess(int(top[1:3], 16), int(bottom[1:3], 16))  # from dark to light
+        self.assertGreater(int(bottom[1:3], 16), int(bottom[5:7], 16))  # and brown stays brown
+        self.assertEqual(len(re.findall(r'"([^"]*)"', lines[2])), 32 + 16 + 8)
+
+    def test_common_colours(self):
+        count = {(0, 0, 0): 5, (8, 0, 0): 1, (248, 248, 248): 4, (248, 0, 0): 2}
+        self.assertEqual(sorted(freedoom.common(count, 9)), sorted(count))  # never more than there are
+        self.assertEqual(sorted(freedoom.common(count, 3)), [(1, 0, 0), (248, 0, 0), (248, 248, 248)])
 
     def test_picture_with_a_hole(self):
         self.assertEqual(freedoom.picture(patch()), [[1, 1, 2, 2], [2, None, None, 2]])

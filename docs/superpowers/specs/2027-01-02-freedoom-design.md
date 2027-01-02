@@ -23,9 +23,10 @@ segundo tem 33 ms. Num celular falta medir.
   de desenho. Nenhum código do Doom ou de portes, que são GPL, é lido.
 - Mapa e texturas vêm do Freedoom 0.13.0 (BSD de 3 cláusulas). O aviso e os
   créditos acompanham o jogo.
-- `PLAYPAL` e `COLORMAP` são GPL no Freedoom e ficam de fora. As cores são
-  próprias: o conversor guarda de cada textura só a luz de cada ponto, e o jogo
-  dá a ela um tom escolhido por nós.
+- `PLAYPAL` e `COLORMAP` são GPL no Freedoom e ficam de fora. As cores do jogo
+  são as das imagens das texturas, que são BSD: comparado ponto a ponto com os
+  PNGs do código-fonte do Freedoom, 99,5% é idêntico, e o resto difere no máximo
+  5 em 255.
 
 ## Primeira entrega: andar pela E1M1
 
@@ -52,6 +53,21 @@ testes de exemplo, e a velocidade é medida de novo com a fase de verdade.
 - Uma varredura com as regras de andar do jogo, do início até onde dá para ir,
   chega à saída. O que fica de fora são nichos e áreas externas que o mapa só
   mostra.
-- Cada superfície tem um de seis tons, a luz fica na cor e os pontos vêm só da
-  textura: com a luz nos pontos, tudo parecia o mesmo cinza.
 - A porta azul abre sem chave até os itens existirem.
+
+## Depois do primeiro teste no celular
+
+Num celular rodou com fluidez, mas quase não se entendia a cena: uma cor por
+letra sobre o preto, em seis tons. O que mudou:
+
+- **Duas cores por letra.** Dos 2x4 pontos da letra, os mais claros que a média
+  são o braille e os outros são o fundo, cada lado com a média das suas cores.
+- **Cores de verdade,** mais vivas e com mais contraste, juntas em 256 para todas
+  as texturas. Testamos 3 dígitos (`#rgb`): o arquivo fica do mesmo tamanho, e os
+  tijolos e o chão ganham manchas rosa e verdes.
+- **Texturas em três tamanhos.** O que está longe usa a menor, e não chuvisca.
+- **Tela de 120x35,** com 57% mais pontos. O desenho faz as contas dos pontos só
+  com inteiros, e um quadro leva uns 11 ms num computador.
+
+No motor, guardar uma variável numa lista sempre passava pelo caminho dos
+objetos, mesmo com um número. Agora só os objetos passam.

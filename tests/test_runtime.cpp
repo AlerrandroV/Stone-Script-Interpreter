@@ -371,13 +371,13 @@ void time_is_kept_by_value() {
     Diagnostics d("t.ss");
     CHECK(rt.load_text("t.ss",
                        "var start = time\nvar list = [time]\nvar arg\nvar k = key\n"
-                       "func Keep(t)\n  arg = t\nfunc Now()\n  return time\n"
+                       "var item = [7, 7]\nfunc Keep(t)\n  arg = t\n  item[0] = t\n  var v = 7\n  v = t\n  item[1] = v\nfunc Now()\n  return time\n"
                        "?loc.begin\n  Keep(time)\n"
-                       ">`0,0,@time - start@ @time - list[0]@ @time - arg@ @Type(start)@ @Type(k)@ @Now()@ @time.year > 2000@",
+                       ">`0,0,@time - start@ @time - list[0]@ @time - arg@ @time - item[0]@ @time - item[1]@ @Type(start)@ @Type(k)@ @Now()@ @time.year > 2000@",
                        d));
     for (int i = 0; i < 4; ++i) rt.step();
     CHECK_EQ(rt.last_error(), std::string());
-    CHECK_EQ(rt.screen().text(), std::string("3 3 3 int string 3 true\n"));
+    CHECK_EQ(rt.screen().text(), std::string("3 3 3 3 3 int string 3 true\n"));
 }
 
 int main() {

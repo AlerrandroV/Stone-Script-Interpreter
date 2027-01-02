@@ -44,9 +44,10 @@ precisión. Los botones aparecen con el primer toque.
 
 El primer nivel de [Freedoom](https://freedoom.github.io) para recorrerlo por
 dentro: el mapa de verdad, con alturas, escaleras, puertas, ascensores, texturas
-y luz, en puntos [braille](imagens.md). El motor está escrito entero en
+y luz. Cada letra junta 2×4 puntos [braille](imagens.md) en dos colores, el de los
+puntos y el del fondo. El motor está escrito entero en
 StoneScript. Todavía no hay armas ni monstruos, y la puerta azul se abre sin
-llave. Pide 96 columnas y 28 filas:
+llave. Pide 120 columnas y 35 filas:
 
 ```sh
 mindstone --window examples/freedoom/main.ss

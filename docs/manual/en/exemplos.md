@@ -43,10 +43,11 @@ first touch.
 ## Freedoom
 
 The first level of [Freedoom](https://freedoom.github.io), to walk through: the
-real map, with heights, stairs, doors, lifts, textures and light, in
-[braille](imagens.md) dots. The engine is all StoneScript. There are no weapons
-or monsters yet, and the blue door opens without a key. It asks for 96 columns
-and 28 rows:
+real map, with heights, stairs, doors, lifts, textures and light. Each
+letter joins 2×4 [braille](imagens.md) dots in two colours, one for the dots and one
+for the background. The engine is all StoneScript. There are no weapons
+or monsters yet, and the blue door opens without a key. It asks for 120 columns
+and 35 rows:
 
 ```sh
 mindstone --window examples/freedoom/main.ss

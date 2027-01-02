@@ -3,8 +3,9 @@
 
     tools/freedoom.py freedoom1.wad E1M1 OUT_DIR
 
-Written from the public description of the format. Of the pictures only the
-light of each point is kept: see docs/superpowers/specs/2027-01-02-freedoom-design.md.
+Written from the public description of the format. The colours that
+come out are those of Freedoom's own pictures, and its palette is not copied:
+see docs/superpowers/specs/2027-01-02-freedoom-design.md.
 """
 import struct
 import sys
@@ -87,45 +88,67 @@ def compose(wad, texture):
     return columns
 
 
-SHADES = "abcdefghijklmnop"  # light from 0 to 15
+LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-"
 
 
-def shrink(columns, light, w, h):
-    """The light of each point of a w x h version, row by row."""
+def vivid(r, g, b):
+    """Lighter and stronger: the game has few dots, and two colours in each letter."""
+    grey = (r * 30 + g * 59 + b * 11) / 100
+    out = []
+    for c in (r, g, b):
+        v = min(1, (max(0, grey + (c - grey) * 1.4) / 255) ** 0.7 * 1.25)
+        out.append(255 * (v * 0.4 + v * v * (3 - 2 * v) * 0.6))  # the middle spreads to both ends
+    return tuple(out)
+
+
+def shrink(columns, colours, w, h):
+    """The colour of each point of a w x h version, row by row."""
     sw, sh = len(columns), len(columns[0])
     out = []
     for y in range(h):
         for x in range(w):
             spot = [columns[i][j] for i in range(x * sw // w, max((x + 1) * sw // w, x * sw // w + 1))
                     for j in range(y * sh // h, max((y + 1) * sh // h, y * sh // h + 1))]
-            spot = [light[v] for v in spot if v is not None]
-            out.append(sum(spot) / len(spot) if spot else 0)
+            spot = [colours[v] for v in spot if v is not None] or [(0, 0, 0)]
+            out.append(tuple(int(sum(c[i] for c in spot) / len(spot)) & 0xF8 for i in range(3)))
     return out
 
 
-def shades(values):
-    """Spreads the lights of one picture over the whole range: its drawing has to show in dots."""
-    order = sorted(values)
-    low, high = order[len(order) // 20], order[-1 - len(order) // 20]
-    if high - low < 6:
-        return SHADES[9] * len(values)
-    return "".join(SHADES[max(0, min(15, round((v - low) / (high - low) * 15)))] for v in values)
+def common(count, size):
+    """The colours that stand for all: the widest group is cut in two at its middle, until there are enough."""
+    def width(group):
+        return max((max(c[i] for c in group) - min(c[i] for c in group), i) for i in range(3))
+
+    groups = [sorted(count)]
+    while len(groups) < size:
+        widest = max(groups, key=lambda g: width(g)[0] * sum(count[c] for c in g) ** 0.3)
+        reach, axis = width(widest)
+        if not reach:
+            break
+        widest.sort(key=lambda c: (c[axis], c))
+        half, seen, at = sum(count[c] for c in widest) / 2, 0, 0
+        while at < len(widest) - 1 and seen < half:
+            seen += count[widest[at]]
+            at += 1
+        groups.remove(widest)
+        groups += [widest[:at], widest[at:]]
+    return [tuple(round(sum(c[i] * count[c] for c in g) / sum(count[c] for c in g)) for i in range(3)) for g in groups]
 
 
-def tone(columns, palette):
-    """Which of the six colours of the game goes with a picture."""
-    seen = [palette[v] for column in columns for v in column if v is not None] or [(0, 0, 0)]
-    r, g, b = (sum(c[i] for c in seen) / len(seen) for i in range(3))
-    high, low = max(r, g, b), min(r, g, b)
-    if high - low < high * 0.16:
-        return 0  # grey
-    if high == b:
-        return 3  # blue
-    if high == g:
-        return 2  # green
-    if g < (r + b) / 2 * 0.8:
-        return 4  # red
-    return 5 if high > 130 else 1  # yellow, or brown
+def nearest(colours, c):
+    return min(range(len(colours)), key=lambda i: sum((a - b) ** 2 for a, b in zip(colours[i], c)))
+
+
+def image(levels, palette, near):
+    """[w, h, its colours, rows...], in three sizes: whole, half and a quarter."""
+    count = {}
+    for _, _, points in levels:
+        for c in points:
+            count[near[c]] = count.get(near[c], 0) + 1
+    kept = sorted(count, key=lambda n: (-count[n], n))[:len(LETTERS)]
+    letter = {n: LETTERS[nearest([palette[k] for k in kept], palette[n])] for n in count}
+    lines = ", ".join(rows("".join(letter[near[c]] for c in points), w) for w, _, points in levels)
+    return "[%d, %d, [%s], %s]" % (levels[0][0], levels[0][1], ", ".join(map(str, kept)), lines)
 
 
 def rows(values, w):
@@ -139,9 +162,7 @@ def numbers(name, rows):
 
 def export(wad, level):
     """The two modules: the map and the pictures it uses."""
-    palette = wad.get("PLAYPAL")[:768]  # only to know how light each number is, and its tone
-    palette = list(struct.iter_unpack("3B", palette))
-    light = [(r * 30 + g * 59 + b * 11) / 100 for r, g, b in palette]
+    colours = [vivid(*c) for c in struct.iter_unpack("3B", wad.get("PLAYPAL")[:768])]
     sides, sectors = wad.table(level, "SIDEDEFS"), wad.table(level, "SECTORS")
     walls = sorted({name for side in sides for name in side[2:5] if name != "-"} | {"SKY1"})
     flats = sorted({name for sector in sectors for name in sector[2:4]} - {"F_SKY1"})
@@ -160,17 +181,25 @@ def export(wad, level):
     game += numbers("NOS", wad.table(level, "NODES"))
     game += numbers("COISAS", wad.table(level, "THINGS"))
 
-    art = "// Texturas do Freedoom, só a luz de cada ponto. Ver LICENCA.txt.\n"
-    art += "var PAREDES = []\nvar PISOS = []\n"
-    for name in walls:
-        w, h, _ = known[name]
-        sw, sh = max(w // 2, 1), max(h // 2, 1)
-        columns = compose(wad, known[name])
-        art += "PAREDES.Add([%d, %d, %d, %s])\n" % (sw, sh, tone(columns, palette), rows(shades(shrink(columns, light, sw, sh)), sw))
+    pictures = [(compose(wad, known[name]), known[name][0] // 2, known[name][1] // 2) for name in walls]
     for name in flats:
         raw = wad.get(name)
-        columns = [[raw[y * 64 + x] for y in range(64)] for x in range(64)]
-        art += "PISOS.Add([32, 32, %d, %s])\n" % (tone(columns, palette), rows(shades(shrink(columns, light, 32, 32)), 32))
+        pictures.append(([[raw[y * 64 + x] for y in range(64)] for x in range(64)], 32, 32))
+    pictures = [[(w, h, shrink(columns, colours, w, h)) for w, h in ((max(w >> n, 1), max(h >> n, 1)) for n in range(3))]
+                for columns, w, h in pictures]
+    count = {}
+    for levels in pictures:
+        for _, _, points in levels:
+            for c in points:
+                count[c] = count.get(c, 0) + 1
+    palette = common(count, 256)
+    near = {c: nearest(palette, c) for c in count}
+
+    art = "// Texturas do Freedoom. As cores são as das imagens dele. Ver LICENCA.txt.\n"
+    art += "var CORES = [%s]\n" % ", ".join('"#%02x%02x%02x"' % c for c in palette)
+    art += "var PAREDES = []\nvar PISOS = []\n"
+    for i, levels in enumerate(pictures):
+        art += "%s.Add(%s)\n" % ("PAREDES" if i < len(walls) else "PISOS", image(levels, palette, near))
     return game, art
 
 

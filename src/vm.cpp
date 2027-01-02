@@ -387,7 +387,7 @@ bool Interpreter::run(ScriptInstance& instance, const Code& code, Value* args, i
                 if (i.z == 1) settle(regs[i.a]);
                 break;
             case Op::Set:
-                if (Value* v = instance.vars.at(i.x); v && !i.a) {
+                if (Value* v = instance.vars.at(i.x); v && !(i.a && operand(i.y).is_object())) {
                     *v = operand(i.y);
                 } else {
                     assign(instance, i.x, kept(i.y, i.a), loc(i));
@@ -395,7 +395,8 @@ bool Interpreter::run(ScriptInstance& instance, const Code& code, Value* args, i
                 break;
             case Op::SetLocal:
                 if (!regs[i.z].is_unset()) {
-                    regs[i.z] = kept(i.y, i.a);
+                    regs[i.z] = operand(i.y);
+                    if (i.a) settle(regs[i.z]);
                 } else {
                     assign(instance, i.x, kept(i.y, i.a), loc(i));
                 }
@@ -606,7 +607,8 @@ bool Interpreter::run(ScriptInstance& instance, const Code& code, Value* args, i
             case Op::SetIndexName: {
                 const Value* object = i.op == Op::SetIndex ? &operand(i.x) : instance.vars.at(i.x);
                 const Value& at = operand(i.y);
-                if (object && !i.a && object->is_object() && at.is_int()) {
+                // Only an object may have to settle.
+                if (object && !(i.a && operand(i.z).is_object()) && object->is_object() && at.is_int()) {
                     ArrayObject* arr = object->as_object()->as_array();
                     if (const auto n = static_cast<std::uint32_t>(at.as_int()); arr && n < arr->items.size()) {
                         arr->items[n] = operand(i.z);

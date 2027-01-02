@@ -1,4 +1,4 @@
-// Freedoom: a primeira fase, em pontos braille. Ande, suba escadas e abra portas.
+// Freedoom: a primeira fase, em braille de duas cores por letra. Ande, suba escadas e abra portas.
 //
 // Teclado: WASD ou setas andam, Q e E ou as setas giram, Shift corre, Espaço abre
 // Controle: alavancas andam e giram, L1 corre, A abre
@@ -6,10 +6,11 @@
 //
 // O motor é próprio. O mapa e as texturas são do Freedoom: veja LICENCA.txt.
 // A tela é desenhada da frente para trás, pela árvore BSP do mapa: cada coluna
-// de pontos guarda o que ainda está livre entre o alto e o baixo.
+// de pontos guarda o que ainda está livre entre o alto e o baixo. Depois, cada
+// letra junta os seus 2x4 pontos em duas cores: a do fundo e a do braille.
 config.title = "Freedoom"
-config.width = 96
-config.height = 28
+config.width = 120
+config.height = 35
 config.fps = 30
 config.border = false
 config.background = "#000000"
@@ -19,21 +20,25 @@ var ARTE = import arte
 
 // ---------------------------------------------------------------- tela
 
-var W = 96               // letras
-var H = 27
-var PW = 192             // pontos
-var PH = 108
-var MEIO = 54
-var FOCO = 96.0          // 90 graus de visão
+var W = 120              // letras
+var H = 34
+var PW = 240             // pontos
+var PH = 136
+var MEIO = 68
+var FOCO = 120.0         // 90 graus de visão
 var PERTO = 4.0
 
 var BRAILLE = "⠀⠁⠂⠃⠄⠅⠆⠇⠈⠉⠊⠋⠌⠍⠎⠏⠐⠑⠒⠓⠔⠕⠖⠗⠘⠙⠚⠛⠜⠝⠞⠟⠠⠡⠢⠣⠤⠥⠦⠧⠨⠩⠪⠫⠬⠭⠮⠯⠰⠱⠲⠳⠴⠵⠶⠷⠸⠹⠺⠻⠼⠽⠾⠿⡀⡁⡂⡃⡄⡅⡆⡇⡈⡉⡊⡋⡌⡍⡎⡏⡐⡑⡒⡓⡔⡕⡖⡗⡘⡙⡚⡛⡜⡝⡞⡟⡠⡡⡢⡣⡤⡥⡦⡧⡨⡩⡪⡫⡬⡭⡮⡯⡰⡱⡲⡳⡴⡵⡶⡷⡸⡹⡺⡻⡼⡽⡾⡿⢀⢁⢂⢃⢄⢅⢆⢇⢈⢉⢊⢋⢌⢍⢎⢏⢐⢑⢒⢓⢔⢕⢖⢗⢘⢙⢚⢛⢜⢝⢞⢟⢠⢡⢢⢣⢤⢥⢦⢧⢨⢩⢪⢫⢬⢭⢮⢯⢰⢱⢲⢳⢴⢵⢶⢷⢸⢹⢺⢻⢼⢽⢾⢿⣀⣁⣂⣃⣄⣅⣆⣇⣈⣉⣊⣋⣌⣍⣎⣏⣐⣑⣒⣓⣔⣕⣖⣗⣘⣙⣚⣛⣜⣝⣞⣟⣠⣡⣢⣣⣤⣥⣦⣧⣨⣩⣪⣫⣬⣭⣮⣯⣰⣱⣲⣳⣴⣵⣶⣷⣸⣹⣺⣻⣼⣽⣾⣿"
 var LETRA = []
-var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-var BIT = [1, 8, 2, 16, 4, 32, 64, 128]
-var CORES = []           // de cada tom, 16 luzes
-var bits = []            // de cada letra: os pontos acesos
-var luzes = []           // e a cor deles
+var LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-"
+var TINTA = []           // as 32768 cores da tela, como texto
+// De cada luz, de 0 a 15, e cada cor das texturas: brilho, azul, verde e
+// vermelho num número só, um byte para cada. Somar 8 pontos não transborda.
+var SOMBRA = []
+var pontos = []          // de cada letra, os 8 pontos dela
+var ONDEX = []           // o que a coluna soma na posição de um ponto
+var ONDEY = []           // e o que a linha soma
+var LONGE = []           // a que distância a linha vê algo um acima ou abaixo dos olhos
 var alto = []            // de cada coluna de pontos: o primeiro livre
 var baixo = []           // e o primeiro que já não é
 var abertas = 0
@@ -89,13 +94,14 @@ var avisoT = 150
 func Init()
   for i = 0 .. 255
     LETRA.Add(string.Sub(BRAILLE, i, 1))
-  for c : [[176, 180, 192], [206, 150, 96], [126, 196, 104], [104, 156, 236], [236, 96, 72], [248, 214, 128]]
-    for i = 0 .. 15
-      var k = 0.3 + i * 0.05
-      CORES.Add(color.FromRGB(c[0] * k, c[1] * k, c[2] * k))
-  for i = 1 .. W * H
-    bits.Add(0)
-    luzes.Add(0)
+  InitCores()
+  for i = 1 .. W * H * 8
+    pontos.Add(0)
+  for i = 0 .. PW - 1
+    ONDEX.Add(i / 2 * 8 + i % 2)
+  for i = 0 .. PH - 1
+    ONDEY.Add(i / 4 * W * 8 + i % 4 * 2)
+    LONGE.Add(math.RoundToInt(FOCO * 1024 / (MEIO - i - 0.5)))
   for i = 1 .. PW
     alto.Add(0)
     baixo.Add(0)
@@ -120,6 +126,19 @@ func Init()
       py = c[i * 5 + 1] + 0.0
       ang = math.ToRad(c[i * 5 + 2])
   pz = CHAO[SetorDe(px, py)] + 41.0
+
+func InitCores()
+  for i = 0 .. 32767
+    TINTA.Add(color.FromRGB(i / 1024 * 33 / 4, i / 32 % 32 * 33 / 4, i % 32 * 33 / 4))
+  for l = 0 .. 15
+    var k = (0.3 + l * 0.075) * 31 / 255
+    var t = []
+    for c : ARTE.CORES
+      var r = math.Min(31, math.RoundToInt(color.ToRGB(c)[0] * k))
+      var g = math.Min(31, math.RoundToInt(color.ToRGB(c)[1] * k))
+      var b = math.Min(31, math.RoundToInt(color.ToRGB(c)[2] * k))
+      t.Add((r * 30 + g * 59 + b * 11) / 207 * 16777216 + b * 65536 + g * 256 + r)
+    SOMBRA.Add(t)
 
 func InitSegs()
   var s = MAPA.SEGS
@@ -200,14 +219,25 @@ func InitMoveis()
         aoPassar.Add(l)
     move.Add(quais)
 
-// Uma textura: [largura, altura, luz de cada ponto de 0 a 15, tom vezes 16].
+// Uma textura em três tamanhos, e de cada um [largura, altura, cor dos pontos].
+// Os menores servem ao que está longe, que senão viraria chuvisco.
 func Abre(t)
-  var luz = []
-  for y = 3 .. t.Count() - 1
-    var linha = t[y]
-    for x = 0 .. t[0] - 1
-      luz.Add(string.IndexOf("abcdefghijklmnop", string.Sub(linha, x, 1)))
-  return [t[0], t[1], luz, t[2] * 16]
+  var cores = t[2]
+  var tamanhos = []
+  var w = t[0]
+  var h = t[1]
+  var y0 = 3
+  for n = 0 .. 2
+    var p = []
+    for y = y0 .. y0 + h - 1
+      var linha = t[y]
+      for x = 0 .. w - 1
+        p.Add(cores[string.IndexOf(LETRAS, string.Sub(linha, x, 1))])
+    tamanhos.Add([w, h, p])
+    y0 = y0 + h
+    w = math.Max(w / 2, 1)
+    h = math.Max(h / 2, 1)
+  return tamanhos
 
 func Parede(i)
   ?PAREDE[i] = null
@@ -222,58 +252,74 @@ func Chapa(i)
 // ---------------------------------------------------------------- desenho
 
 // Uma tira de parede na coluna x, de y0 até antes de y1. `v` é a linha da
-// textura em y0, e `passo` o que ela anda a cada ponto.
-func Tira(x, y0, y1, t, u, v, passo, luz)
+// textura em y0, e `passo` o que ela anda a cada ponto. Dali em diante as contas
+// são com inteiros, em 65536 avos: arredondar a cada ponto custaria o dobro.
+func Tira(x, y0, y1, tamanhos, u, v, passo, luz)
   ?y0 >= y1
     return
+  var t = tamanhos[0]
+  ?passo > 3
+    t = tamanhos[2]
+    u = u / 4
+    v = v / 4
+    passo = passo / 4
+  :?passo > 1.5
+    t = tamanhos[1]
+    u = u / 2
+    v = v / 2
+    passo = passo / 2
   var w = t[0]
   var h = t[1]
-  var luzT = t[2]
+  var p = t[2]
+  var s = SOMBRA[luz]
   var col = math.FloorToInt(u) % w
-  var cx = x / 2
-  var par = x % 2
-  var bx = x % 4
-  var cor = t[3] + luz
-  var c = 0
-  ?y1 - y0 < 2
-    return
-  // O último ponto fica apagado: é o contorno.
-  for y = y0 .. y1 - 2
-    ?luzT[math.FloorToInt(v) % h * w + col] > BAYER[bx + y % 4 * 4]
-      c = y / 4 * W + cx
-      bits[c] = bits[c] + BIT[par + y % 4 * 2]
-      luzes[c] = cor
-    v = v + passo
+  var cx = ONDEX[x]
+  var vi = math.FloorToInt((v - math.Floor(v / h) * h) * 65536)
+  var anda = math.FloorToInt(passo * 65536)
+  for y = y0 .. y1 - 1
+    pontos[ONDEY[y] + cx] = s[p[vi / 65536 % h * w + col]]
+    vi = vi + anda
 
-// O chão ou o teto, na altura `h` a partir dos olhos.
+func Vazio(x, y0, y1)
+  ?y0 >= y1
+    return
+  for y = y0 .. y1 - 1
+    pontos[ONDEY[y] + ONDEX[x]] = 0
+
+// O chão ou o teto, na altura `h` a partir dos olhos. Também só com inteiros:
+// a distância em 16 avos, e o lugar na textura em 16384 avos.
 func Plano(x, y0, y1, t, h, luz)
   ?y0 >= y1
     return
-  var luzT = t[2]
-  var cx = x / 2
-  var par = x % 2
-  var bx = x % 4
-  var c = 0
+  var perto = t[0][2]
+  var medio = t[1][2]
+  var longe = t[2][2]
+  var cx = ONDEX[x]
   var l = 0
-  var z = 0.0
+  var z = 0
   var tan = (x - PW / 2 + 0.5) / FOCO
-  var rx = (co + tan * se) / 2
-  var ry = (se - tan * co) / 2
-  var k = h * FOCO
+  var rx = math.RoundToInt((co + tan * se) * 512)
+  var ry = math.RoundToInt((se - tan * co) * 512)
+  var qx = math.FloorToInt(px * 8192)
+  var qy = math.FloorToInt(py * 8192)
+  var hi = math.RoundToInt(h)
   for y = y0 .. y1 - 1
-    z = k / (MEIO - y - 0.5)
-    l = luz - math.FloorToInt(z / 170)
+    z = hi * LONGE[y] / 64
+    l = luz - z / 2720
     ?l < 0
       l = 0
-    ?luzT[math.FloorToInt(py / 2 + z * ry) % 32 * 32 + math.FloorToInt(px / 2 + z * rx) % 32] > BAYER[bx + y % 4 * 4] + 3
-      c = y / 4 * W + cx
-      bits[c] = bits[c] + BIT[par + y % 4 * 2]
-      luzes[c] = t[3] + l
+    ?z < 2400
+      pontos[ONDEY[y] + cx] = SOMBRA[l][perto[(qy + z * ry) / 16384 % 32 * 32 + (qx + z * rx) / 16384 % 32]]
+    :?z < 5120
+      pontos[ONDEY[y] + cx] = SOMBRA[l][medio[(qy + z * ry) / 32768 % 16 * 16 + (qx + z * rx) / 32768 % 16]]
+    :
+      z = math.Min(z, 60000)
+      pontos[ONDEY[y] + cx] = SOMBRA[l][longe[(qy + z * ry) / 65536 % 8 * 8 + (qx + z * rx) / 65536 % 8]]
 
 func Ceu(x, y0, y1)
   var t = Parede(MAPA.CEU)
   var u = (math.Atan((x - PW / 2) / FOCO) - ang) * 81.5
-  Tira(x, y0, y1, t, u, y0 * 0.55, 0.55, 9)
+  Tira(x, y0, y1, t, u, y0 * 0.44, 0.44, 5)
 
 func Seg(i)
   var ax = X1[i] - px
@@ -349,13 +395,13 @@ func Seg(i)
       meio = Parede(LADOS[d + 4])
       vm = tc
       ?marcas / 16 % 2 = 1         // presa no chão
-        vm = tf + meio[1] * 2
+        vm = tf + meio[0][1] * 2
   :
     ac = TETO[a] - pz
     af = CHAO[a] - pz
     ?ac < tc & !(ceu & FORRO[a] < 0) & LADOS[d + 2] >= 0
       cima = Parede(LADOS[d + 2])
-      vc = ac + cima[1] * 2
+      vc = ac + cima[0][1] * 2
       ?marcas / 8 % 2 = 1
         vc = tc
     ?af > tf & LADOS[d + 3] >= 0
@@ -366,7 +412,7 @@ func Seg(i)
     ?ceu & FORRO[a] < 0
       tc = math.Max(tc, ac)
 
-  // A primeira coluna fica apagada: é o contorno da quina.
+  // A primeira coluna é mais escura: é o contorno da quina.
   var risco = -1
   ?QUINA[i] & p1 >= 0
     risco = x1
@@ -375,7 +421,10 @@ func Seg(i)
     var b = baixo[x]
     ?t < b
       var esc = FOCO * iz
-      var luz = math.Clamp(clara + quina - math.FloorToInt(0.006 / iz), 0, 15)
+      var luz = clara + quina - math.FloorToInt(0.006 / iz)
+      ?x = risco
+        luz = luz - 5
+      luz = math.Clamp(luz, 0, 15)
       var yc = MEIO - math.RoundToInt(tc * esc)
       var yf = MEIO - math.RoundToInt(tf * esc)
       // O teto e o chão deste setor, até a parede.
@@ -383,28 +432,38 @@ func Seg(i)
       ?ceu
         Ceu(x, t, corte)
       :?forro ! null
-        Plano(x, t, corte, forro, tc, clara - 3)
+        Plano(x, t, corte, forro, tc, math.Min(clara - 2, 15))
+      :
+        Vazio(x, t, corte)
       t = corte
       corte = math.Clamp(yf, t, b)
       ?piso ! null
-        Plano(x, corte, b, piso, tf, clara - 1)
+        Plano(x, corte, b, piso, tf, math.Min(clara, 15))
+      :
+        Vazio(x, corte, b)
       b = corte
       var passo = 0.5 / esc
       var u = uz / iz / 2
       ?a < 0
-        ?meio ! null & x ! risco
+        ?meio ! null
           Tira(x, t, b, meio, u, (vm + desce) / 2.0 - (MEIO - t) * passo, passo, luz)
+        :
+          Vazio(x, t, b)
         t = b
       :
         ?ac < tc
           corte = math.Clamp(MEIO - math.RoundToInt(ac * esc), t, b)
-          ?cima ! null & x ! risco
+          ?cima ! null
             Tira(x, t, corte, cima, u, (vc + desce) / 2.0 - (MEIO - t) * passo, passo, luz)
+          :
+            Vazio(x, t, corte)
           t = corte
         ?af > tf
           corte = math.Clamp(MEIO - math.RoundToInt(af * esc), t, b)
-          ?base ! null & x ! risco
+          ?base ! null
             Tira(x, corte, b, base, u, (vb + desce) / 2.0 - (MEIO - corte) * passo, passo, luz)
+          :
+            Vazio(x, corte, b)
           b = corte
       alto[x] = t
       baixo[x] = b
@@ -455,8 +514,6 @@ func NaDireita(b, x, y)
   return NOS[b + 2] * (y - NOS[b + 1]) - NOS[b + 3] * (x - NOS[b]) < 0
 
 func Cena()
-  for i = 0 .. W * H - 1
-    bits[i] = 0
   for i = 0 .. PW - 1
     alto[i] = 0
     baixo[i] = PH
@@ -465,13 +522,75 @@ func Cena()
   se = math.Sin(ang)
   No(NOS.Count() / 14 - 1)
 
+// Os pontos mais claros que a média da letra são o braille, e os outros, o
+// fundo. Cada lado fica com a média das suas cores. Escrito por extenso, sem
+// laços nem funções, porque roda milhares de vezes por quadro.
 func Mostra()
   var i = 0
   for y = 0 .. H - 1
+    var x0 = 0
+    var fundo = -1
     for x = 0 .. W - 1
-      ?bits[i] > 0
-        >`@x@,@y@,@CORES[luzes[i]]@,@LETRA[bits[i]]@
-      i++
+      var p0 = pontos[i]
+      var p1 = pontos[i + 1]
+      var p2 = pontos[i + 2]
+      var p3 = pontos[i + 3]
+      var p4 = pontos[i + 4]
+      var p5 = pontos[i + 5]
+      var p6 = pontos[i + 6]
+      var p7 = pontos[i + 7]
+      i = i + 8
+      var s = p0 + p1 + p2 + p3 + p4 + p5 + p6 + p7
+      var corte = (s / 134217728 + 1) * 16777216
+      var c = 0
+      var n = 0
+      var b = 0
+      ?p0 >= corte
+        c = p0
+        n = 1
+        b = 1
+      ?p1 >= corte
+        c = c + p1
+        n++
+        b = b + 8
+      ?p2 >= corte
+        c = c + p2
+        n++
+        b = b + 2
+      ?p3 >= corte
+        c = c + p3
+        n++
+        b = b + 16
+      ?p4 >= corte
+        c = c + p4
+        n++
+        b = b + 4
+      ?p5 >= corte
+        c = c + p5
+        n++
+        b = b + 32
+      ?p6 >= corte
+        c = c + p6
+        n++
+        b = b + 64
+      ?p7 >= corte
+        c = c + p7
+        n++
+        b = b + 128
+      ?n > 0
+        s = s - c
+        >`@x@,@y@,@TINTA[c % 256 / n * 1024 + c / 256 % 256 / n * 32 + c / 65536 % 256 / n]@,@LETRA[b]@
+        n = 8 - n
+      :
+        n = 8
+      s = s % 256 / n * 1024 + s / 256 % 256 / n * 32 + s / 65536 % 256 / n
+      // As letras vizinhas de mesmo fundo são pintadas de uma vez.
+      ?s ! fundo
+        ?x > x0
+          draw.Bg(x0, y, TINTA[fundo], x - x0, 1)
+        x0 = x
+        fundo = s
+    draw.Bg(x0, y, TINTA[fundo], W - x0, 1)
 
 // ---------------------------------------------------------------- mundo
 

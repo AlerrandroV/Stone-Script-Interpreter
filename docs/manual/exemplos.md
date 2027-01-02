@@ -42,9 +42,9 @@ ela gira pela metade, com mais precisão. Os botões aparecem no primeiro toque.
 ## Freedoom
 
 A primeira fase do [Freedoom](https://freedoom.github.io) para andar por dentro: o
-mapa de verdade, com alturas, escadas, portas, elevadores, texturas e luz, em
-pontos [braille](imagens.md). O motor é todo em StoneScript. Ainda não há armas
-nem monstros, e a porta azul abre sem chave. Pede 96 colunas e 28 linhas:
+mapa de verdade, com alturas, escadas, portas, elevadores, texturas e luz. Cada
+letra junta 2×4 pontos [braille](imagens.md) em duas cores, a dos pontos e a do fundo. O motor é todo em StoneScript. Ainda não há armas
+nem monstros, e a porta azul abre sem chave. Pede 120 colunas e 35 linhas:
 
 ```sh
 mindstone --window examples/freedoom/main.ss
