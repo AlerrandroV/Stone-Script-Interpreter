@@ -314,8 +314,11 @@ class ToolsTest : UiTest() {
         shows("~/projects/P #", "o prompt do outro")
 
         enter("mindstone run args.ss")
-        waitFor("o jogo na tela") { frontActivity() is GameActivity }
+        waitFor("o jogo na tela") { (frontActivity() as? GameActivity)?.hasWindowFocus() == true }
         device.pressBack()
+        // The keyboard of the terminal may still be closing, and take the first one.
+        SystemClock.sleep(2_000)
+        if (frontActivity() is GameActivity) device.pressBack()
         waitFor("o terminal de volta") { linuxView() != null }
         enter("mindstone console")
         find(By.textContains("console StoneScript"), "a aba do console")
